@@ -6,4 +6,4 @@ export const socialLinks = [
 ];
 export const omarchyUrl = 'https://omarchy.org/#install';
 export const auroraInstallerUrl = 'https://github.com/aurora-silicon/aurora-installer';
-export const downloadsAvailable = false;
+export const downloadsAvailable = true;
