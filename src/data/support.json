@@ -4734,7 +4734,7 @@
       },
       "Internal display": {
         "state": "works",
-        "note": "3456x2234 at 120 Hz through the display coprocessor (#525) with the aura handoff (aura#67)"
+        "note": "3456x2234 at 120 Hz through the display coprocessor (#525) with the aura handoff (aura#67); macOS 27.2 (26B123) DCP handoff verified on merged main with aura v1.0.0b18 (linux#1954, #2492, #3687)"
       },
       "Keyboard": {
         "state": "works",
@@ -4762,11 +4762,11 @@
       },
       "GPU acceleration": {
         "state": "works",
-        "note": "M3/M4 GPU support, confirmed by the Aurora team (2026-11-07); the 32-core GPU on 25G83 firmware needs #1373, merged 2026-11-10"
+        "note": "32-core GPU verified on 25G83 (linux#1373) and macOS 27.2 (26B123, merged linux#3496 and #3745); 26B123 stats tag-32, fallback f32 relative ladders, and telemetry follow-ups in #3767/#3773/#3775"
       },
       "Vulkan": {
         "state": "works",
-        "note": "M3/M4 GPU support, confirmed by the Aurora team (2026-11-07); the 32-core GPU on 25G83 firmware needs #1373, merged 2026-11-10"
+        "note": "32-core GPU verified on 25G83 (linux#1373) and macOS 27.2 (26B123, merged linux#3496 and #3745); Borealis Vulkan gpubench-vk render and compute workloads verified with 0 GPU faults"
       },
       "Video decoding": {
         "state": "partial",
@@ -4774,7 +4774,7 @@
       },
       "Camera": {
         "state": "works",
-        "note": "front camera at 1920x1080 with the ISP handoff (aura#71, #1368)"
+        "note": "front camera at 1920x1080 with the ISP handoff (aura#71, #1368); apple-isp probes cleanly with 26B123 setfile apple/isp_2224_01XX.dat on macOS 27.2"
       },
       "Fan control": {
         "state": "works",
@@ -4782,15 +4782,15 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "suspend to idle overnight at 1.83 W, wake by lid and PMU RTC (#930, #994). Suspend to RAM (linux#1664) passed five cycles on the merged change and two on a later main build"
+        "note": "suspend to idle overnight at 1.83 W, wake by lid and PMU RTC (#930, #994). Suspend to RAM (linux#1664) verified on 25G83 (7 cycles) and on macOS 27.2 (26B123) with merged linux#3687/#3688/#3670 and aura v1.0.0b18"
       },
       "Wi-Fi": {
         "state": "works",
-        "note": "BCM4388; joins at 5 GHz with an 80 MHz channel (https://github.com/aurora-silicon/aurora-silicon.github.io/pull/56#issuecomment-7093315623)"
+        "note": "BCM4388; joins at 5 GHz 80 MHz on 25G83 and macOS 27.2 (26B123 hostomel firmware 23.10.1042.0.41.51.242, 1200.9 MBit/s, reconnects across S2R)"
       },
       "Bluetooth": {
         "state": "partial",
-        "note": "BCM4388 controller powered on in bluetoothctl on merged main; audio pairing not re-tested on merged tip (https://github.com/aurora-silicon/aurora-silicon.github.io/pull/60#issuecomment-7140354768)"
+        "note": "BCM4388 controller powered on in bluetoothctl on merged main (25G83 and 26B123, resumes across S2R); audio pairing not re-tested on merged tip (https://github.com/aurora-silicon/aurora-silicon.github.io/pull/60#issuecomment-7140354768)"
       },
       "Brightness control": {
         "state": "works",
@@ -4806,11 +4806,11 @@
       },
       "Speakers": {
         "state": "partial",
-        "note": "AppleJ616 speakers and sense enumerated with speakerguardd-v2 active (https://github.com/aurora-silicon/aurora-silicon.github.io/pull/60#issuecomment-7140354768)"
+        "note": "AppleJ616 speakers and sense enumerated with speakerguardd-v2 active (26B123 AID35 tuning on macOS 27.2; https://github.com/aurora-silicon/aurora-silicon.github.io/pull/60#issuecomment-7140354768)"
       },
       "Video encoding": {
         "state": "works",
-        "note": "H.264 and HEVC on AVE0 (1080p verified on J616C; https://github.com/aurora-silicon/aurora-silicon.github.io/pull/60#issuecomment-7140354768)"
+        "note": "H.264 and HEVC on AVE0 (1080p verified on J616C; macOS 27.2 26B123 AVE firmware admitted in merged linux#3596)"
       },
       "JPEG encoding": {
         "state": "works",
@@ -4818,7 +4818,7 @@
       },
       "Neural Engine": {
         "state": "works",
-        "note": "H16 accel with the ANE firmware handoff (linux#920, linux#1467). Both program runs matched all 16,384 fp16 output values"
+        "note": "H16 accel with the ANE firmware handoff (linux#920, linux#1467); both 25G83 program runs matched all 16,384 fp16 outputs, and 32-core 26B123 preload is admitted in merged linux#3690 (/dev/accel/accel0 ready on 27.2)"
       },
       "ProRes encoding": {
         "state": "partial",

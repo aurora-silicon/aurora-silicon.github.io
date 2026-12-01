@@ -364,6 +364,12 @@
   "j616c": {
     "graphics": [
       {
+        "date": "2026-12-01",
+        "title": "32-core GPU and DCP on macOS 27.2 (26B123)",
+        "detail": "On AxxzyWasTaken's J616C (14-core CPU, 32-core GPU, macOS 27.2 26B123 stub, mBoot-20457.41.3) with aura v1.0.0b18 and merged Linux main (linux#3496, #3745, #1954, #2492, #3687): internal DCP runs 3456x2234 at 120 Hz HDR/VRR and the 32-core GPU runs Borealis Vulkan gpubench-vk render and compute suites with 0 faults. Follow-ups for 26B123 tag-32 statistics admission (#3767), 32-core fallback f32 relative ladders (#3773, restoring 1578 MHz / 12.59 TFLOP/s), and V26B123 telemetry/stage-prefix parity (#3775) are open.",
+        "url": "https://github.com/aurora-silicon/aurora-installer/pull/296"
+      },
+      {
         "date": "2026-11-07",
         "title": "32-core GPU on 25G83 firmware",
         "detail": "On AxxzyWasTaken's J616C (14-core CPU, 32-core GPU, 25G83 firmware), a private 7.3 tree with #1050, the larger clustering metadata and a 96-block render pool runs the Hyprland desktop and x86 games under FEX; SCP:SL held about 117 fps at its cap, and 55 of 55 offscreen tests passed. Not as merged: #1050 is still open, and upstream's 44-block pool is untested here.",
@@ -391,6 +397,12 @@
       }
     ],
     "neural-engine": [
+      {
+        "date": "2026-12-01",
+        "title": "H16 26B123 preload admission on macOS 27.2",
+        "detail": "On J616c with macOS 27.2 (26B123) and merged linux#3690, ane_t6021 admits the 32-core J616c 26B123 preload, completes stage 5 startup, exposes /dev/accel/accel0 (ABI 3), and parks idle cleanly. End-to-end 27.2 inference re-verification is pending.",
+        "url": "https://github.com/aurora-silicon/linux/pull/3690"
+      },
       {
         "date": "2026-11-25",
         "title": "H16 program execution on the M4 Max",
@@ -420,6 +432,12 @@
     ],
     "suspend": [
       {
+        "date": "2026-12-01",
+        "title": "Suspend to RAM on macOS 27.2 (26B123)",
+        "detail": "J616c passed rtcwake deep suspend/resume cycles on macOS 27.2 (26B123) with aura v1.0.0b18 and merged linux#3687 (fw-27 DCP host sleep), #3688 (PMP SRAM offset), and #3670 (SEP gate). DCP, PMP, SEP, GPU, Wi-Fi, and Bluetooth recovered cleanly with 0 GPU faults and 0 failed units.",
+        "url": "https://github.com/aurora-silicon/linux/pull/3687"
+      },
+      {
         "date": "2026-11-25",
         "title": "Suspend to RAM on the M4 Max",
         "detail": "J616c passed five consecutive deep suspend cycles on the merged linux#1664 change, then two on merged Linux 11e708c6c6b8. The five-cycle run used the default command line and reported no GPU faults or failed units.",
@@ -433,6 +451,12 @@
       }
     ],
     "wifi": [
+      {
+        "date": "2026-12-01",
+        "title": "Wi-Fi on macOS 27.2 (26B123) hostomel firmware",
+        "detail": "On J616c with macOS 27.2 (26B123) and the 26B123-hostomel.json System-volume recipe (aurora-installer#296), brcmfmac loads BCM4388/6 23.10.1042.0.41.51.242 (FWID 01-ba1b359c), links at 5 GHz 80 MHz HE-MCS 11 (1200.9 MBit/s), and reconnects cleanly across deep sleep (S2R).",
+        "url": "https://github.com/aurora-silicon/aurora-installer/pull/296"
+      },
       {
         "date": "2026-11-07",
         "title": "Wi-Fi on a private 7.3 tree",
