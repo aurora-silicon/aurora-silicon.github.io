@@ -14,7 +14,7 @@ We're proud to finally present to you an alpha release of Linux support for MacB
 - Touch ID (on models that have it), and yes, it works alongside macOS.
 - Support for both USB3 and USB2 ports, with graceful hotplug support and platform quirk handling.
 - Hardware Video Decoding (via AVD).
-- Deep sleep at about 0.05 W, roughly 28× less power draw than before.
+- Deep sleep at about 0.05 W, about 1/28 of the previous draw.
 
 Beyond Neo, for every Mac we support:
 
@@ -27,7 +27,7 @@ Omarchy is the flagship experience on Neo, and we can't thank David and the Omar
 
 Our team has put in a huge amount of work, going from zero to 100% (and possibly beyond) in the bring-up of new and undocumented hardware. We're all very stoked to share this experience with you all.
 
-This is only the beginning. Our vision is big and clear, all Macs must run the operating system of your choice, and with full support for the hardware it has, exceeding wherever possible the native experience. We're also doing work on making gaming on Apple Silicon hardware better. Want to try it right away? Grab the installer from [aurorasilicon.org](https://aurorasilicon.org). Otherwise, keep reading, you're in for a whole lot of fun!
+This is only the beginning. Our vision is big and clear. All Macs must run the operating system of your choice, and with full support for the hardware it has, exceeding wherever possible the native experience. We're also doing work on making gaming on Apple Silicon hardware better. Want to try it right away? Grab the installer from [aurorasilicon.org](https://aurorasilicon.org). Otherwise, keep reading. You're in for a whole lot of fun!
 
 ## Once upon a time...
 
@@ -105,7 +105,7 @@ If you can break problems down into smaller sets of "get X working with `{constr
 
 While I bet on doing Vulkan 1.4 first since GL support comes easy with Zink (with its own set of bugs that we had to patch...), Miguel did a lot of the base OpenGL work, getting us to 3.3.
 
-After roughly 6 weeks, what we had is a GPU driver that supports Vulkan 1.4 and it performs on par with macOS in terms of raw performance[^gpubench]. Optimizing the compiler is still a long-term problem which cannot be solved at once, you need to throw many resources at it. After hitting a 100% pass rate on the Vulkan 1.4 CTS, Gallium came easy. In a matter of a few hours, OpenGL 4.6 was fully supported, however further testing showed its CTS isn't enough on its own (I mean, compared to the scale of 3.2 million tests in Vulkan 1.4 suite!) and you can run into trivial bugs in browsers, and I fixed all of the ones I could find.
+After roughly 6 weeks, what we had is a GPU driver that supports Vulkan 1.4 and it performs on par with macOS in terms of raw performance[^gpubench]. Optimizing the compiler is still a long-term problem which cannot be solved at once. You need to throw many resources at it. After hitting a 100% pass rate on the Vulkan 1.4 CTS, Gallium came easy. In a matter of a few hours, OpenGL 4.6 was fully supported. However, further testing showed its CTS isn't enough on its own (I mean, compared to the scale of 3.2 million tests in Vulkan 1.4 suite!) and you can run into trivial bugs in browsers, and I fixed all of the ones I could find.
 
 Relying on Zink early on also turned up a few Zink bugs. For example, the [Three.js WebGL clipping demo](https://threejs.org/examples/webgl_clipping.html) crashed the GPU in Chromium when it ran through Zink, but not when Chromium used its Vulkan backend directly. (Our native Gallium driver had already been fixed separately.)
 
@@ -115,7 +115,7 @@ That's what Apple is known for, and we have to say, they do a great job at it. B
 
 We have SPTM, the Secure Page Table Monitor, resident at GL2. It owns every page table on the system, for the CPU and the IOMMUs (DARTs) alike, so XNU can only change a mapping by asking it. That's an additional layer of security (after all, it's all layers...) such that an XNU kernel escalation is not enough to take over everything. And then you have the Secure Kernel (which Apple calls cL4) at GL1 and its exclave services (basically, userspace of the Secure Kernel) that are like applets handling different parts, such as the camera indicator light. Neo has no hardware indicator for it, so it must be drawn on screen, securely, isolated even from XNU.
 
-Making all of this run alongside our SPTM emulator, so the mic and webcam would work in macOS under HV and we could trace them, was the hard part. I'll let Ryan take this one, it was his rabbit hole.
+Making all of this run alongside our SPTM emulator, so the mic and webcam would work in macOS under HV and we could trace them, was the hard part. I'll let Ryan take this one. It was his rabbit hole.
 
 Ryan here! Getting macOS to userspace under the HV was only half of it. As soon as you open the camera or play a sound, macOS stops talking to the hardware directly and asks an exclave to do it instead. With an emulated SPTM and no Secure Kernel, nothing answers. No webcam, no mic, no light sensor, not even the speakers. The AOP (the always-on co-processor that owns all of audio) is powered on through a secure mailbox, and without an exclave macOS never sees a single audio device.
 
@@ -159,7 +159,7 @@ When it comes to Windows games, they'd usually run under Wine and FEX, and well,
 
 I looked further into it. Rosetta on macOS supports 4 KiB page size for apps. Hmm. Hardware clearly supports it. Kernel must be 16 KiB page size because of hardware interfaces like GPU, but userspace has no such restrictions, and clearly, Rosetta does just fine?
 
-The Linux kernel, however, supports a single page size that you pick at build time. But you have to be ambitious! So we set out on an adventure to add support for what I coined "mixed userspace ABI". 16 KiB kernel should be able to run both 16 KiB and 4 KiB userspace processes, if the hardware permits. But this breaks a lot of assumptions in the kernel, and AI was exactly the kind of tool to relentlessly work on this feature, test it thoroughly, and review it. Not only that, we also made sure it supports AArch32 and 64 KiB kernels to allow 64, 16, 4 KiB userspace support. It's a well executed series of patches for Linux kernel memory management in general that we plan to upstream, for now, it is added as an experimental option in the kernel (`CONFIG_ARM64_USER4K_EXPERIMENTAL`) and you pick 4 KiB per process with our `userpages` launcher.
+The Linux kernel, however, supports a single page size that you pick at build time. But you have to be ambitious! So we set out on an adventure to add support for what I coined "mixed userspace ABI". A 16 KiB kernel should be able to run both 16 KiB and 4 KiB userspace processes, if the hardware permits. But this breaks a lot of assumptions in the kernel, and AI was exactly the kind of tool to relentlessly work on this feature, test it thoroughly, and review it. Not only that, we also made sure it supports AArch32 and 64 KiB kernels to allow 64, 16, 4 KiB userspace support. It's a well executed series of patches for Linux kernel memory management in general that we plan to upstream. For now, it's available as an experimental option in the kernel (`CONFIG_ARM64_USER4K_EXPERIMENTAL`) and you pick 4 KiB per process with our `userpages` launcher.
 
 After like 2 days, I was able to run Steam under just FEX and Wine and run a couple of games through it like Portal 2, Fallout: New Vegas, Subnautica and Geometry Dash. Ryan validated quite a few other games such as The Binding of Isaac: Afterbirth, Five Nights at Freddy's 1, Firewatch, Goat Simulator, The Stanley Parable Ultra Deluxe and Undertale. He also spent time packaging and validating native Steam under arm64 utilizing patches where needed for FEX and Proton.
 
@@ -173,7 +173,7 @@ There are more applications of this. Not only does legacy or ARM software from o
 
 Note: It came to my attention _after_ I had developed this feature that Google engineers over at Android had come out with [something similar](https://lpc.events/event/20/contributions/2630/) for per-process page size, coincidentally literally 1-2 days later! But I'm confident what we have here is solid and upstreamable, so an RFC will be posted after more review and testing. Our branch is [up here](https://github.com/aurora-silicon/linux/tree/mm-mixed-userspace-abi).
 
-Neo is of course not a gaming device by any means. It doesn't have that many resources, so AAA games won't run that well without lowering resolution to mobile scales, and expect lower FPS as you would on an iPhone. It handles light games really well, even with an external display connected. I played Minecraft at 2K @ 120 Hz output and got a solid 120-150 FPS average gameplay! Just make sure to switch to the native Vulkan renderer :)
+Neo is of course not a gaming device by any means. It doesn't have that many resources, so AAA games won't run that well without lowering resolution to mobile scales, and expect lower FPS as you would on an iPhone. It handles light games really well, even with an external display connected. I played Minecraft at 2K @ 120 Hz output and got a solid 120–150 FPS during gameplay! Just make sure to switch to the native Vulkan renderer :)
 
 ## Newer GPU features
 
@@ -183,7 +183,7 @@ Yes, we added hardware ray tracing extensions as well as native mesh shading!
 
 ## x86 emulation is rough
 
-[FEX does an incredible job](https://fex-emu.com/Scourge-of-emulation/). On M1/M2/M3 we're able to enable TSO (Total Store Ordering) which lets FEX do more efficient x86 emulation since memory semantics of x86 are pretty much built into the CPU and just need to be enabled (Rosetta uses it). But since M4, Apple has locked that sysreg. So it's no longer available on M4 and later, including A18 Pro.
+[FEX does an incredible job](https://fex-emu.com/Scourge-of-emulation/). On M1/M2/M3 we're able to enable TSO (Total Store Ordering) which lets FEX do more efficient x86 emulation since memory semantics of x86 are pretty much built into the CPU and just need to be enabled (Rosetta uses it). But since M4, Apple has locked that sysreg. So it's no longer available under raw boot on M4 and later, including A18 Pro.
 
 But worry not! We're developing [Aura](https://github.com/aurora-silicon/aura), a new boot loader based on m1n1 that can run in normal boot mode. KVM support for Linux guests is still there, and since the virtual FIQ timer register is unlocked, VMs work fine. The HACR bits can be reconfigured too, which fixes Windows VMs that are otherwise broken. Yep, it unlocks ACTLR_EL1 too, which turns on the CPU features Rosetta uses for fast x86 emulation (TSO, APFLG, AFP and PRSV, more on these below) :D
 
@@ -221,7 +221,7 @@ TSO isn't the only thing Rosetta leans on. Apple's cores hide a few more x86 hel
 - **AFP** switches the FPU to x86 SSE behavior (NaNs, min/max, and DAZ/FTZ for denormals)
 - **PRSV** makes scalar FP ops keep the upper vector lanes, like `addss` does
 
-Without APFLG, an emulator has to work out PF and AF in software after nearly every arithmetic instruction, because `lahf`, `pushf`, `setp` and every `jp` read them.
+Without APFLG, an emulator has to work out PF and AF in software after nearly every arithmetic instruction, because `lahf` and `pushf` read both flags, while `setp` and `jp` read only parity.
 
 APFLG has one catch: on every exception the CPU stashes PF/AF in a separate register (ASPSR), and Linux never saves it, so a context switch silently corrupts the flags. We taught the kernel to save and restore all of this per task, KVM guests included, and taught [FEX](https://github.com/aurora-silicon/fex/pull/6) to keep PF/AF in hardware with APFLG.
 
@@ -282,7 +282,7 @@ All of the M5 work builds on Dj's[^dj] groundwork on M5 Pro. Thomas Glanzmann (s
 
 The M4 Pro MacBook Pro runs our kernel daily. Jonathan Goyvaerts[^jonathan] started it, and he and Ryan are taking it much further, for example refining, polishing and adding features such as working HDR and VRR on internal and external panels. Jonathan also has D3D12 fixes for vkd3d-proton and compile fixes from games like Astro Bot and Diablo IV. AxxzyWasTaken[^axxzy] has been testing and improving gaming on M4 Max and Erik is working on M3 Pro MacBook Pro and M4 MacBook Air, while Justin Pfister[^jjrpf] and Satya[^satchlj] are working on M2 and M3.
 
-On Neo, hardware video encoding is in and the thermal framework now follows macOS's policy. Deep sleep made it in just in time, more on that next. Ryan is working on a big Touch ID rework, starting with multi-user support. Fedora, Arch Linux ARM and NixOS are moving to one unified kernel, Fedora 45 packages are live, and Michal[^michal] is getting NixOS 26.11 ready.
+On Neo, hardware video encoding is in and the thermal framework now follows macOS's policy. Deep sleep made it in just in time, more on that next. Ryan is working on a big Touch ID rework, starting with multi-user support. Fedora, Arch Linux ARM and NixOS are moving to one unified kernel. Fedora 45 packages are live, and Michal[^michal] is getting NixOS 26.11 ready.
 
 ## One more thing...
 
@@ -324,7 +324,7 @@ How did I automate most of this? `sudo pmset relative wake 10 && pmset sleepnow`
 
 There were some painful things when doing bring-up on the Linux side. At first the ANS (NVMe controller) firmware would not talk, but that was because of missing GPIO state save/restore across suspend. Then it wouldn't train PCIe links due to, again, state not being restored. Debugging the vague silent errors or errors that make no sense in firmware was tricky. Another interesting bit here is that sleeping PMP or `gfx`/`gfx1` is a one-shot thing and they never come back until a full SoC power reset that PMU does on deep suspend. But I think this might be a way to improve GPU iteration times too, if GFX firmware crashes, could we just sleep and wake to fresh GFX? Not sure, maybe.
 
-Neo now averages 0.05 W in sleep, down from 1.4 W, roughly 28× less. Yeah, that's a pretty damn big difference and a huge deciding factor whether you would ever put Linux on your MacBook or not.
+Neo now averages 0.05 W in sleep, down from 1.4 W, about 1/28 of the previous draw. Yeah, that's a pretty damn big difference and a huge deciding factor whether you would ever put Linux on your MacBook or not.
 
 Deep sleep ships on day one, in this release. It runs on Aura, since raw boot keeps the sysreg it needs locked (on M1–M3 it doesn't, so nothing ever stood in the way there). Thanks to Bartosz[^niteria] and Axxzy[^axxzy], it has been ported to the M4 series and verified to work on M4, M4 Pro and M4 Max. I've also managed to make it work across M5 Macs.
 
@@ -364,8 +364,8 @@ More to come!
 [^ace]: Miguel Cruz, [Acelogic](https://github.com/Acelogic) on GitHub.
 [^satchlj]: Satya Benson, [satchlj](https://github.com/satchlj) on GitHub.
 [^niteria]: Bartosz Nitka, [niteria](https://github.com/niteria) on GitHub.
-[^iconidentify]: [iconidentify](https://github.com/iconidentify) on GitHub.
-[^cody]: Cody Ho's M4+ hypervisor work in [m1n1 #622](https://github.com/AsahiLinux/m1n1/pull/622) and his [SPTM and exclaves docs](https://github.com/ADevWithAnIdea/apple-silicon-re). He later wrote up his side in [I Came, I Prompted, I Left Part 1](https://codyho.dev/blog/hypervisor-macbook-neo/).
+[^iconidentify]: [iconidentify](https://github.com/chriskearney/omarchy-m1-video) on GitHub.
+[^cody]: Cody Ho's M4+ hypervisor work in m1n1 #622 and his [SPTM and exclaves docs](https://github.com/ADevWithAnIdea/apple-silicon-re). He later wrote up his side in [I Came, I Prompted, I Left Part 1](https://codyho.dev/blog/hypervisor-macbook-neo/).
 [^jq]: Jeff Queisser, [funkzy](https://github.com/funkzy) on GitHub.
 [^erik]: Erik, [erikwb](https://github.com/erikwb) on GitHub.
 [^joshua]: Joshua Warren, [joshuaswarren](https://github.com/joshuaswarren) on GitHub.
@@ -373,6 +373,6 @@ More to come!
 [^axxzy]: [AxxzyWasTaken](https://github.com/AxxzyWasTaken) on GitHub.
 [^jjrpf]: Justin Pfister, [JJRPF](https://github.com/JJRPF) on GitHub.
 [^jonathan]: Jonathan Goyvaerts, [jgoyvaerts](https://github.com/jgoyvaerts) on GitHub.
-[^michal]: Michal S., [mchalunderscore](https://github.com/mchalunderscore) on GitHub.
+[^michal]: Michal S., mchalunderscore.
 [^saku]: Saku, whose proof-of-concept scripts are the basis of our speaker tuning extraction.
 [^gpubench]: Benchmarks and results will be published in [aurora-silicon/gpubench](https://github.com/aurora-silicon/gpubench).
