@@ -83,9 +83,9 @@ Things get simpler with M5 and M6 GPUs, which are entirely on the new architectu
 
 The firmware itself changed a lot too, of course. Previously there was a single mailbox, but on A18 Pro it is split in two, `gfx` and `gfx1`. The primary takes all of our submissions and control messages. We set up the secondary at boot, and from then on we only read events and traces back from it. Whatever else it does inside the firmware hasn't mattered to us yet.
 
-M1 / M2 were AGX2, and M3-M6 are all AGX3 so far, with a new variant each generation since M5. We can call it a superset, but there are pretty significant changes. M3, M4, and A18 Pro are all AGX3b, M5 is AGX3c and M6 is AGX3d.
+M1 / M2 were AGX2, and M3-M6 are all AGX3 so far, with a new variant each generation since M5. We can call them branches of AGX3 ISA, since there are pretty significant changes. M3, M4, and A18 Pro are all AGX3b, M5 is AGX3c and M6 is AGX3d.
 
-AGX3 ISA is very different. The instruction packing has changed significantly. I had to make a whole new compiler backend in Mesa. Command streams look very different as well, launch programs are different... the userspace GPU drivers, simply put, were a huge undertaking. I wouldn't wish hand-writing this on any human, but if you really must, go ahead. My best wishes will be with you.
+The new ISA is very different. The instruction packing has changed significantly. I had to make a whole new compiler backend in Mesa. Command streams look very different as well - HAL200 for M3, M4 and A18 Pro & HAL300 for M5 and M6; launch programs are different... the userspace GPU drivers, simply put, were a huge undertaking. I wouldn't wish hand-writing this on any human, but if you really must, go ahead. My best wishes will be with you.
 
 The encoding is much bigger. AGX2 has 136 instruction forms, 2-10 bytes long. AGX3b on the other hand has 333 forms, 2-20 bytes. AGX3c has 404 such forms (!), up to 22 bytes.
 
