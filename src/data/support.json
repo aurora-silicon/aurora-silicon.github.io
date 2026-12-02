@@ -4762,7 +4762,7 @@
       },
       "GPU acceleration": {
         "state": "works",
-        "note": "32-core GPU verified on 25G83 (linux#1373) and macOS 27.2 (26B123, merged linux#3496 and #3745); 26B123 stats tag-32, fallback f32 relative ladders, and telemetry follow-ups in #3767/#3773/#3775"
+        "note": "32-core GPU verified on 25G83 (linux#1373) and macOS 27.2 (26B123, merged linux#3496 and #3745); 26B123 stats tag-32, fallback f32 relative ladders, and telemetry follow-ups merged in #3767/#3773/#3775"
       },
       "Vulkan": {
         "state": "works",
