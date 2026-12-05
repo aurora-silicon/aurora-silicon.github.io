@@ -3942,7 +3942,7 @@
       },
       "HDMI": {
         "state": "works",
-        "note": ""
+        "note": "1920x1080 at 60 Hz on a monitor and on a TV, with HDMI audio heard on the TV and a hot-plug from one to the other (#4300)"
       },
       "Battery / charging": {
         "state": "works",
@@ -3973,8 +3973,8 @@
         "note": "NVMe root (#936, #1082)"
       },
       "Internal display": {
-        "state": "partial",
-        "note": "boot framebuffer only; the firmware-27.3 display work (#1174) has merged but is not retested"
+        "state": "works",
+        "note": "3456x2234 at 120 Hz with GPU acceleration under KWin, on a J716s, 2026-12-05"
       },
       "Wi-Fi": {
         "state": "works",
@@ -4003,6 +4003,38 @@
       "Video decoding": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Microphone": {
+        "state": "works",
+        "note": "records through the speakerguardd v2 microphone source; level checked, not listened back"
+      },
+      "Camera": {
+        "state": "works",
+        "note": "1080p at 30 fps through the ISP; live in Firefox through PipeWire"
+      },
+      "Camera noise filter": {
+        "state": "partial",
+        "note": "the temporal filter runs on the CPU: no Neural Engine program for M5 yet, and the ISP reports no frame gain, so low light follows the measured noise only; Firefox's default camera skips the filter (camera-denoise#17)"
+      },
+      "Headset jack": {
+        "state": "partial",
+        "note": "headphone output and plug detection work; plugged in during speaker playback, the sound stays on the speakers until alsa-ucm-conf-asahi#19; headset microphone not tested"
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "H.264 and HEVC at 1080p through AVE"
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "1080p 4:2:2 through the ProRes encoder"
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "both engines"
+      },
+      "Neural Engine": {
+        "state": "untested",
+        "note": "the driver binds and exposes /dev/accel/accel0; no program run yet"
       }
     },
     "j873s": {
