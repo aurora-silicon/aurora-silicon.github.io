@@ -17,7 +17,12 @@ const SRC = process.env.HARDWARE_JSON ??
 const DEVICES = new URL('../src/data/devices.json', import.meta.url);
 const args = new Set(process.argv.slice(2));
 
-const load = async (src) => JSON.parse(/^https?:/.test(src) ? await (await fetch(src)).text() : await readFile(src, 'utf8'));
+const load = async (src) => {
+  if (!/^https?:/.test(src)) return JSON.parse(await readFile(src, 'utf8'));
+  const response = await fetch(src);
+  if (!response.ok) throw new Error(`Cannot load hardware data from ${src}: HTTP ${response.status}`);
+  return response.json();
+};
 
 const hw = await load(SRC);
 const devices = JSON.parse(await readFile(DEVICES, 'utf8'));
@@ -48,10 +53,11 @@ for (const id of boards.keys()) notes.push(`${id}: on the hardware-validation bo
 
 for (const line of changes) console.log(`change  ${line}`);
 for (const line of notes) console.log(`note    ${line}`);
-if (!changes.length) console.log('devices.json facts match the hardware-validation board');
+const hasDrift = changes.length > 0 || notes.length > 0;
+if (!hasDrift) console.log('devices.json facts match the hardware-validation board');
 
 if (args.has('--write') && changes.length) {
   await writeFile(DEVICES, JSON.stringify(devices, null, 2) + '\n');
   console.log(`wrote ${changes.length} change(s) to src/data/devices.json`);
 }
-if (args.has('--check') && changes.length) process.exit(1);
+if (args.has('--check') && hasDrift) process.exitCode = 1;
