@@ -5588,67 +5588,99 @@
     "j704": {
       "Boot": {
         "state": "works",
-        "note": "boots from NVMe with the owner's aura and U-Boot changes (#1231); reported by dmitzsaz, 2026-11-08"
+        "note": "boots from the owner's UKI (protocol: efi) with 10 CPUs and the Plasma desktop; the installer's protocol: linux entry still starts 1 CPU (#551, fix in alarm-aurora #539) (hv j704, 2026-12-05)"
       },
       "All CPU cores": {
         "state": "works",
-        "note": "10 cores with cpufreq (#1231)"
+        "note": "10 cores, 4608 MHz performance / 3048 MHz efficiency clusters, perf counters on every core (hv j704, 2026-12-05)"
       },
       "Internal storage": {
         "state": "works",
-        "note": "NVMe root (#1060, #1231)"
+        "note": "NVMe root, 15.6 GiB/s write and 10.4 GiB/s read; fstrim unsupported while dm-crypt has no allow_discards (hv j704, 2026-12-05)"
       },
       "Internal display": {
-        "state": "none",
-        "note": "stays on the boot framebuffer on the macOS 27.0 firmware (#1231)"
+        "state": "works",
+        "note": "3024x1964 mini-LED at 120 Hz, brightness steps from the desktop, notch respected (hv j704, 2026-12-05)"
+      },
+      "ProMotion": {
+        "state": "works",
+        "note": "six modes 120/60/59.94/50/48/47.95; 120<->60 switching without a DCP error; VRR capable but KWin offers no toggle (hv j704, 2026-12-05)"
+      },
+      "Brightness control": {
+        "state": "works",
+        "note": "apple-panel-bl, 0-600 nits from the desktop (hv j704, 2026-12-05)"
       },
       "Keyboard": {
         "state": "works",
-        "note": "needs a boot loader that hands the MTP over live (#1122, #1123)"
+        "note": "MTP live handoff, 4/4 devices bound (hv j704, 2026-12-05)"
+      },
+      "Keyboard backlight": {
+        "state": "works",
+        "note": "0-255 through kbd_backlight, follows the ambient light sensor via aurora-kbd-light (hv j704, 2026-12-05)"
       },
       "Trackpad": {
         "state": "works",
-        "note": "live MTP handoff (#1122, #1123); works across s2idle"
+        "note": "MTP, occasional 'Touch jump detected' from libinput (hv j704, 2026-12-05)"
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "SEP binds with a device tree that carries soc/sep; fprintd enrols right-index-finger and unlocks sudo and the lock screen; needs PR #3791 in the release kernel (hv j704, 2026-12-05)"
+      },
+      "Speakers": {
+        "state": "works",
+        "note": "speakerguardd v2 once aurora-speaker-upgrade switched this Mac to v2 (hv j704, 2026-12-05)"
+      },
+      "Microphone": {
+        "state": "works",
+        "note": "3-mic array on the HPAI card, 48 kHz capture (hv j704, 2026-12-05)"
+      },
+      "Camera": {
+        "state": "works",
+        "note": "apple-isp captures 1280x720 and 1440x1080 NV12, live preview OK (hv j704, 2026-12-05)"
+      },
+      "Headset jack": {
+        "state": "untested",
+        "note": "not plugged during the 2026-12-05 pass"
       },
       "USB-C": {
         "state": "works",
-        "note": "all three USB-C ports (#1231)"
+        "note": "all three ports bring their xHCI host up and enumerate a phone; no host without a data partner (hv j704, 2026-12-05)"
       },
       "Thunderbolt / USB4": {
         "state": "works",
-        "note": "reported by owner dmitzsaz on his J704 (#1150)"
+        "note": "reported by owner dmitzsaz (#1150); no dock to retest (hv j704, 2026-12-05)"
+      },
+      "HDMI": {
+        "state": "untested",
+        "note": "no cable during the 2026-12-05 pass"
       },
       "SDXC card slot": {
         "state": "works",
-        "note": "SDR104 with hot-plug, also after s2idle (#1124, #1231)"
+        "note": "SDR104 with hot-plug, also after s2idle (#1124, #1231); not retested"
       },
       "Wi-Fi": {
         "state": "works",
-        "note": "BCM4388 (#1124, #1231)"
+        "note": "BCM4388 on 5 GHz; the 6 GHz band is advertised but there was no AP to test (hv j704, 2026-12-05)"
       },
       "Bluetooth": {
         "state": "works",
-        "note": "BCM4388 (#1124, #1231)"
+        "note": "hci_bcm4377 with devices paired (hv j704, 2026-12-05)"
       },
       "Battery / charging": {
         "state": "works",
-        "note": "battery and AC through the SMC (#1231)"
+        "note": "61 cycles, 96.3 % health, charge limit interface present (hv j704, 2026-12-05)"
       },
       "Fan control": {
-        "state": "partial",
-        "note": "fan speed reads through the SMC (#1231); control not tested"
+        "state": "works",
+        "note": "reads and sets through the SMC: fan1_target written to 6550 rpm and handed back to auto (hv j704, 2026-12-05)"
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "s2idle with Wi-Fi, Bluetooth, NVMe and input back (#1231)"
-      },
-      "Keyboard backlight": {
-        "state": "untested",
-        "note": "enabled in the merged DT (#1231); not in its test report"
+        "note": "s2idle only; deep sleep has no device tree node on this board yet (#4531) (hv j704, 2026-12-05)"
       },
       "Video decoding": {
-        "state": "untested",
-        "note": "AVD enabled in the merged DT (#1231); not in its test report"
+        "state": "works",
+        "note": "AVD decodes H.264, VP9 and AV1 (hv j704, 2026-12-05)"
       }
     },
     "j804": {},
