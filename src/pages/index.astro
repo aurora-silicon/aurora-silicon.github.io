@@ -44,7 +44,7 @@ const latestPost = (await getCollection('blog')).sort((a, b) => b.data.date.valu
       <img class="installer-dark" src="/images/aurora-installer-dark.png" width="1904" height="1584" alt="Aurora Linux installer with distribution and desktop choices for a MacBook Neo" loading="lazy" decoding="async" />
       <img class="installer-light" src="/images/aurora-installer-light.png" width="1904" height="1584" alt="Aurora Linux installer with distribution and desktop choices for a MacBook Neo" loading="lazy" decoding="async" />
     </div>
-    <p>Feel right at home with the distro of your choice. While Omarchy is our flagship distribution, we also offer installer setups for Fedora, Arch Linux, and NixOS.</p>
+    <p>Feel right at home with the distro of your choice. While Omarchy is our flagship distribution, we also offer installer setups for Fedora, Arch Linux, Debian, and NixOS.</p>
     {downloadsAvailable ? <a class="button primary aurora-linux-download" href={auroraInstallerUrl}><DownloadIcon /> Download</a> : <button class="button primary aurora-linux-download" type="button" disabled><DownloadIcon /> Coming soon</button>}
   </section>
 
