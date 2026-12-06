@@ -8,21 +8,30 @@ import { getCollection } from 'astro:content';
 import { auroraInstallerUrl, downloadsAvailable, omarchyUrl, socialLinks } from '../config';
 const latestPost = (await getCollection('blog')).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())[0];
 ---
-<Site title="Aurora Silicon | Linux on Apple Silicon">
+<Site title="Aurora Silicon | Linux and Windows on Apple Silicon" description="Explore Linux downloads and device support for Apple Silicon Macs. Windows support is coming soon.">
   <section class="hero wrap" aria-labelledby="hero-title">
     <MacBook>
     <div class="hero-copy">
-      <div class="hero-heading"><img class="hero-logo" src="/brand/aurora-silicon-mark.svg" width="100" height="100" alt="" /><div class="hero-title-copy"><h1 id="hero-title">Linux on<br />Apple Silicon.</h1><p class="hero-subtitle">An open source platform for your Mac.</p></div></div>
+      <div class="hero-heading">
+        <img class="hero-logo" src="/brand/aurora-silicon-mark.svg" width="100" height="100" alt="" />
+        <div class="hero-title-copy">
+          <h1 id="hero-title">Linux and Windows<br /> on Apple Silicon.</h1>
+          <p class="hero-subtitle">An open source platform for your Mac.</p>
+        </div>
+      </div>
       <div class="hero-actions">
-        <a class="button primary" href="#omarchy"><DownloadIcon /> Download</a>
+        <a class="button primary" href="#omarchy"><DownloadIcon /> Download Linux</a>
         <a class="button secondary" href="/devices/">Device support</a>
       </div>
     </div>
     </MacBook>
   </section>
-  <section class="about-section wrap" aria-labelledby="about-title">
+  <section id="about" class="about-section wrap" aria-labelledby="about-title">
     <h2 id="about-title">About</h2>
-    <div class="about-copy"><p>We aim to deliver a complete and polished Linux experience on Apple Silicon, from installation to everyday use. Our work spans the kernel, graphics drivers, and the tools that make it all work together.</p></div>
+    <div class="about-copy">
+      <p>Aurora Silicon brings Linux to Apple Silicon Macs. We build installers for several Linux distributions and adapt the kernel and drivers so you can use your Mac’s display, speakers, and Wi-Fi.</p>
+      <p>We’re also developing the drivers Windows needs to run directly on Apple Silicon.</p>
+    </div>
   </section>
   {latestPost && <section class="latest-section wrap" aria-labelledby="latest-title">
     <h2 id="latest-title">From the blog</h2>
@@ -38,7 +47,7 @@ const latestPost = (await getCollection('blog')).sort((a, b) => b.data.date.valu
     <a class="omarchy-art" href={omarchyUrl} aria-label="View Omarchy Mac"><img src="/images/omarchy-desktop.webp" width="1600" height="900" alt="Omarchy desktop with the Vantablack theme, showing tiled terminals and a file manager" loading="lazy" decoding="async" /></a>
     <div class="omarchy-copy"><p>Omarchy is our flagship distribution as we worked together to bring you the best Linux experience on Apple Silicon Macs.</p><a class="button primary omarchy-download" href={omarchyUrl}><DownloadIcon /> Download</a></div>
   </section>
-  <section class="aurora-linux-section wrap" aria-labelledby="aurora-linux-title">
+  <section class="platform-section wrap" aria-labelledby="aurora-linux-title">
     <h2 id="aurora-linux-title">Aurora Linux</h2>
     <div class="aurora-installer-art">
       <img class="installer-dark" src="/images/aurora-installer-dark.png" width="1904" height="1584" alt="Aurora Linux installer with distribution and desktop choices for a MacBook Neo" loading="lazy" decoding="async" />
@@ -46,6 +55,12 @@ const latestPost = (await getCollection('blog')).sort((a, b) => b.data.date.valu
     </div>
     <p>Feel right at home with the distro of your choice. While Omarchy is our flagship distribution, we also offer installer setups for Fedora, Arch Linux, and NixOS.</p>
     {downloadsAvailable ? <a class="button primary aurora-linux-download" href={auroraInstallerUrl}><DownloadIcon /> Download</a> : <button class="button primary aurora-linux-download" type="button" disabled><DownloadIcon /> Coming soon</button>}
+  </section>
+
+  <section id="windows" class="platform-section wrap" aria-labelledby="windows-title">
+    <span class="section-kicker">Coming soon</span>
+    <h2 id="windows-title">Windows on Apple Silicon</h2>
+    <p>We’re developing the drivers that will let you boot Windows directly on your Mac.</p>
   </section>
 
   <section class="community-section wrap" aria-labelledby="community-title">

@@ -120,15 +120,15 @@ h1 { font-size: clamp(38px, 4vw, 49px); line-height: 1.16; font-weight: 500; let
 .section-kicker { display: block; font-size: 10px; letter-spacing: .02em; color: var(--muted); margin-bottom: 13px; }
 h2 { font-size: 21px; letter-spacing: -.035em; line-height: 1.3; font-weight: 500; }
 .omarchy-copy p { font-size: 14px; line-height: 1.85; color: var(--muted); margin-top: 8px; }
-.aurora-linux-section { padding-block: 60px 64px; border-top: 1px solid var(--line); text-align: center; }
-.aurora-linux-section h2 { font-size: 29px; letter-spacing: -.045em; }
+.platform-section { padding-block: 60px 64px; border-top: 1px solid var(--line); text-align: center; }
+.platform-section h2 { font-size: 29px; letter-spacing: -.045em; }
 .aurora-installer-art { width: min(100%, 900px); margin: 24px auto 0; }
 .aurora-installer-art img { display: block; width: 100%; height: auto; }
 .aurora-installer-art .installer-light { display: none; }
 :root[data-theme='light'] .aurora-installer-art .installer-dark { display: none; }
 :root[data-theme='light'] .aurora-installer-art .installer-light { display: block; filter: drop-shadow(0 6px 12px #0000000d); }
 .aurora-linux-download { margin-top: 28px; }
-.aurora-linux-section > p { max-width: 600px; margin: 22px auto 0; color: var(--muted); font-size: 14px; line-height: 1.85; }
+.platform-section > p { max-width: 600px; margin: 22px auto 0; color: var(--muted); font-size: 14px; line-height: 1.85; }
 .project-link { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; line-height: 1.6; padding-block: 8px; }
 .project-link:hover { color: var(--text); }
 .project-link .arrow { width: 14px; height: 14px; }
@@ -245,12 +245,12 @@ h2 { font-size: 21px; letter-spacing: -.035em; line-height: 1.3; font-weight: 50
   .hero { padding-block: 38px 48px; }
   .hero-copy { text-align: center; }
   h1 { font-size: 40px; }
-  .hero h1 { font-size: 34px; }
+  .hero h1 { font-size: clamp(26px, 5.4vw, 34px); }
   .hero-logo { width: 64px; height: 64px; }
   .hero-heading { gap: 14px; }
   .hero-actions { margin-top: 21px; }
   .omarchy-section { gap: 26px; padding-block: 52px; }
-  .aurora-linux-section { padding-block: 45px 48px; }
+  .platform-section { padding-block: 45px 48px; }
   .community-section { gap: 36px; padding-block: 45px 52px; }
   .about-section { gap: 36px; padding-block: 45px 48px; }
   .support-page { padding-block: 46px 60px; }
@@ -262,12 +262,12 @@ h2 { font-size: 21px; letter-spacing: -.035em; line-height: 1.3; font-weight: 50
   .brand img { width: 20px; height: 20px; }
   .site-header nav { gap: 13px; }
   .hero { width: calc(100% - 24px); padding-block: 28px 40px; }
-  .hero h1 { font-size: 26px; }
+  .hero h1 { font-size: clamp(20px, 6vw, 26px); }
   .hero-logo { width: 48px; height: 48px; }
   .hero-heading { gap: 10px; }
   .hero-subtitle { font-size: 11px; margin-top: 12px; line-height: 1.6; }
   .hero-actions { margin-top: 18px; gap: 8px; }
-  .hero-actions .button { min-height: 40px; padding: 10px 11px; font-size: 11px; }
+  .hero-actions .button { min-height: 40px; padding: 10px 8px; font-size: 11px; }
   .hero-actions .download-icon { width: 14px; height: 14px; }
   h1 { font-size: 37px; }
   .button { min-height: 41px; padding-inline: 18px; }
