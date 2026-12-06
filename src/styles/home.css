@@ -245,7 +245,7 @@ h2 { font-size: 21px; letter-spacing: -.035em; line-height: 1.3; font-weight: 50
   .hero { padding-block: 38px 48px; }
   .hero-copy { text-align: center; }
   h1 { font-size: 40px; }
-  .hero h1 { font-size: 34px; }
+  .hero h1 { font-size: clamp(26px, 5.4vw, 34px); }
   .hero-logo { width: 64px; height: 64px; }
   .hero-heading { gap: 14px; }
   .hero-actions { margin-top: 21px; }
@@ -267,7 +267,7 @@ h2 { font-size: 21px; letter-spacing: -.035em; line-height: 1.3; font-weight: 50
   .hero-heading { gap: 10px; }
   .hero-subtitle { font-size: 11px; margin-top: 12px; line-height: 1.6; }
   .hero-actions { margin-top: 18px; gap: 8px; }
-  .hero-actions .button { min-height: 40px; padding: 10px 11px; font-size: 11px; }
+  .hero-actions .button { min-height: 40px; padding: 10px 8px; font-size: 11px; }
   .hero-actions .download-icon { width: 14px; height: 14px; }
   h1 { font-size: 37px; }
   .button { min-height: 41px; padding-inline: 18px; }
