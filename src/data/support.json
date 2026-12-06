@@ -5634,6 +5634,10 @@
         "state": "works",
         "note": "3024x1964 mini-LED at 120 Hz, brightness steps from the desktop, notch respected (hv j704, 2026-12-05)"
       },
+      "External display": {
+        "state": "partial",
+        "note": "USB-C to DisplayPort drives an HKC IG27Q at 2560x1440 120/144 Hz, but window dragging stutters; GPU acceleration is active and native HDMI remains untested (linux#4774; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/945c80b/evidence/display-20261206/README.txt; 2026-12-06)"
+      },
       "ProMotion": {
         "state": "works",
         "note": "six modes 120/60/59.94/50/48/47.95; 120<->60 switching without a DCP error; VRR capable but KWin offers no toggle (hv j704, 2026-12-05)"
@@ -5708,11 +5712,39 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "s2idle previously verified (#1231); the release DTB has no deep-sleep node, and SEP-only s2idle crashed PMP on this J704 (linux#3791, linux#4531; hv j704, 2026-12-05)"
+        "note": "s2idle previously verified (#1231); the release DTB still lacks deep sleep. A matched ff4104ce635 + linux#3791 kernel/DTB with linux#4365 PMU RTC nodes completed manual and RTC-alarm deep wakes; release-kernel SEP-only s2idle crashed PMP (hv j704, 2026-12-06; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/76d518c/findings/15-ff41-rtc-alarm-wake.md)"
+      },
+      "GPU acceleration": {
+        "state": "works",
+        "note": "OpenGL 4.6 and OpenGL ES 3.2 on Apple M5 (G17G C0) with Mesa 26.3.0-devel; the 120 Hz desktop is composited on the GPU (hv j704, 2026-12-06)"
+      },
+      "Vulkan": {
+        "state": "works",
+        "note": "Borealis Vulkan 1.4.363 on Apple M5 (G17G C0), Mesa 26.3.0-devel (git-d1c183b2c3); https://github.com/wyr1028/j704-m5-linux-report/blob/main/evidence/04-gpu/vulkan-egl-20261206.txt (hv j704, 2026-12-06)"
+      },
+      "Ray tracing": {
+        "state": "partial",
+        "note": "VK_KHR_ray_query, VK_KHR_acceleration_structure and VK_EXT_mesh_shader are exposed, but no ray-tracing or mesh payload has been run (hv j704, 2026-12-05)"
       },
       "Video decoding": {
         "state": "works",
         "note": "AVD decodes H.264, VP9 and AV1 (hv j704, 2026-12-05)"
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "h264_v4l2m2m and hevc_v4l2m2m produce valid files from a test source; https://github.com/wyr1028/j704-m5-linux-report/blob/main/findings/04-prores-encode.md (hv j704, 2026-12-05)"
+      },
+      "ProRes encoding": {
+        "state": "partial",
+        "note": "apple-prores and apple-prores-decode nodes exist (video10/11), but prores_v4l2m2m returns EINVAL for nv12 and yuv422p10le (linux#4094; hv j704, 2026-12-05)"
+      },
+      "JPEG encoding": {
+        "state": "partial",
+        "note": "apple-jpeg nodes (video12/14) expose NV12/NV16/NV24/GREY; mjpeg_vaapi returns ENOSYS and no encode completed (hv j704, 2026-12-05)"
+      },
+      "Neural Engine": {
+        "state": "partial",
+        "note": "the kernel side is present, but no t8142 userspace driver exists, so no model can run (omarchy-ane#304; hv j704, 2026-12-05)"
       }
     },
     "j804": {},
