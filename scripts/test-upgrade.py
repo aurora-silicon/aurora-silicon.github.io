@@ -52,6 +52,14 @@ class SwitchPackages(unittest.TestCase):
         commands = switch(['fex-emu', 'asahi-repos'])
         self.assertEqual(commands[-2:], ['-y remove asahi-repos', '-y upgrade'])
 
+    def test_speakers_come_from_speakerguardd_v2(self):
+        # The repository has only speakerguardd-v2; dnf stops the whole
+        # transaction on a name it can't find.
+        words = ' '.join(switch([])).split()
+        self.assertIn('speakerguardd-v2', words)
+        for name in ('speakerguardd', 'speakersafetyd', 'speakersafetyd-aurora-profiles'):
+            self.assertNotIn(name, words)
+
 
 if __name__ == '__main__':
     unittest.main()
