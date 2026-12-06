@@ -22,8 +22,8 @@ MIN_BOOT_MB=300
 PACKAGES="
     kernel-aurora kernel-aurora-modules-extra aurora-userpages aura uboot-aurora
     aurora-platform aurora-release aurora-logos aurora-remix-scripts aurora-firstboot
-    aurora-sep aurora-firmware aurora-audio avd-fw alsa-ucm-conf-aurora speakerguardd
-    speakersafetyd-aurora-profiles mesa-aurora-dri-drivers mesa-aurora-vulkan-drivers
+    aurora-sep aurora-firmware aurora-audio avd-fw alsa-ucm-conf-aurora speakerguardd-v2
+    mesa-aurora-dri-drivers mesa-aurora-vulkan-drivers
     aurora-flatpak-gl
 "
 
