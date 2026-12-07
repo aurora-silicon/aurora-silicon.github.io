@@ -5707,8 +5707,8 @@
         "note": "61 cycles, 96.3 % health, charge limit interface present (hv j704, 2026-12-05)"
       },
       "Fan control": {
-        "state": "partial",
-        "note": "SMC reports fan speed and a writable target interface; manual target control and RPM response have not been tested (hv j704, 2026-12-05)"
+        "state": "works",
+        "note": "SMC reports fan speed and a writable target; target 4000 gave 4001 rpm and target 0 returned it to 0 rpm (min 2317, max 6550) (hv j704, 2026-12-07; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/main/evidence/09-smc-power/fan-control.txt)"
       },
       "Sleep / resume": {
         "state": "works",
