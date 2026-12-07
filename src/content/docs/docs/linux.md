@@ -137,9 +137,9 @@ can also affect macOS verbose startup.
 If firmware policy denies the write, use the **intended Aurora installation's
 paired recoveryOS**. Python 3 must also be available there; recoveryOS does not
 necessarily include it. The helper does not change security policy, choose a
-startup volume, or require disabling SIP. See the
-[Asahi boot-process guide](https://asahilinux.org/docs/alt/boot-process-guide/)
-for the distinction between firmware verbosity and later boot stages.
+startup volume, or require disabling SIP. NVRAM `-v` controls Apple's firmware
+and early boot console before aura hands off to U-Boot and GRUB; Linux kernel
+verbosity is controlled separately on the kernel command line.
 
 ## Source code
 
