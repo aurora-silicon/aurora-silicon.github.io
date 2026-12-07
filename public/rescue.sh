@@ -29,7 +29,7 @@ TAGS=https://api.github.com/repos/aurora-silicon/fedora-aurora/git/matching-refs
 FOLDER=aurora-kernel
 # The first kernel with the BCM4378 Wi-Fi fix (aurora-silicon/linux#1078).
 WIFI_FIX=7.3.0-20
-# Kept free for update-m1n1, which writes boot.bin.new and boot.bin.old.
+# Kept free for update-aura, which writes boot.bin.new and boot.bin.old.
 RESERVE_MB=32
 
 # Arch Linux ARM: the feed's testing channel and the releases it serves.
@@ -207,7 +207,7 @@ find_esps() {
             part_info "$dev" || continue
             mnt=$(pget "$TMP/part.plist" MountPoint) || continue
         fi
-        [ -f "$mnt/m1n1/boot.bin" ] || continue
+        [ -f "$mnt/aurora/boot.bin" ] || [ -f "$mnt/m1n1/boot.bin" ] || continue
         kind=other
         if [ -d "$mnt/EFI/fedora" ]; then
             kind=fedora
@@ -227,12 +227,12 @@ choose_esp() {
     count=$(wc -l <"$TMP/candidates" | tr -d ' ')
     if [ -n "$ESP_DEV" ]; then
         line=$(awk -F'|' -v d="$ESP_DEV" '$1 == d' "$TMP/candidates")
-        [ -n "$line" ] || die "$ESP_DEV isn't a FAT EFI system partition with m1n1/boot.bin on this Mac's internal disk"
+        [ -n "$line" ] || die "$ESP_DEV isn't a FAT EFI system partition with aurora/boot.bin or m1n1/boot.bin on this Mac's internal disk"
     elif [ "$count" = 0 ]; then
         case $WANT in
-        fedora) die "no Aurora Fedora install found: none of this Mac's EFI system partitions holds EFI/fedora and m1n1/boot.bin" ;;
-        alarm) die "no Aurora Arch Linux ARM install found: none of this Mac's EFI system partitions holds m1n1/boot.bin and GRUB at EFI/BOOT/BOOTAA64.EFI" ;;
-        *) die "no Aurora install found: none of this Mac's EFI system partitions holds m1n1/boot.bin with EFI/fedora or GRUB at EFI/BOOT/BOOTAA64.EFI" ;;
+        fedora) die "no Aurora Fedora install found: none of this Mac's EFI system partitions holds EFI/fedora and Stage 2 boot.bin" ;;
+        alarm) die "no Aurora Arch Linux ARM install found: none of this Mac's EFI system partitions holds Stage 2 boot.bin and GRUB at EFI/BOOT/BOOTAA64.EFI" ;;
+        *) die "no Aurora install found: none of this Mac's EFI system partitions holds Stage 2 boot.bin with EFI/fedora or GRUB at EFI/BOOT/BOOTAA64.EFI" ;;
         esac
     elif [ "$count" = 1 ]; then
         line=$(cat "$TMP/candidates")
@@ -467,10 +467,15 @@ check_space() {
     df_kb=$(df -k "$ESP_MNT" | awk 'NR == 2 { print $4 }')
     old_kb=0
     [ ! -d "$ESP_MNT/$FOLDER" ] || old_kb=$(du -sk "$ESP_MNT/$FOLDER" | awk '{ print $1 }')
-    boot_kb=$(du -k "$ESP_MNT/m1n1/boot.bin" | awk '{ print $1 }')
+    boot_kb=0
+    for f in "$ESP_MNT/aurora/boot.bin" "$ESP_MNT/m1n1/boot.bin"; do
+        [ -f "$f" ] || continue
+        kb=$(du -k "$f" | awk '{ print $1 }')
+        [ "$kb" -le "$boot_kb" ] || boot_kb=$kb
+    done
     need_kb=$((SIZE_KB + 2 * boot_kb + RESERVE_MB * 1024))
     [ $((df_kb + old_kb)) -ge "$need_kb" ] ||
-        die "the EFI system partition has $(((df_kb + old_kb) / 1024)) MB free; the kernel and room for update-m1n1 need $((need_kb / 1024)) MB"
+        die "the EFI system partition has $(((df_kb + old_kb) / 1024)) MB free; the kernel and room for update-aura need $((need_kb / 1024)) MB"
 }
 
 confirm() {
@@ -548,10 +553,40 @@ EOF
         cat <<'EOF'
 
 ESP=/boot/efi
-STAGE2=$ESP/m1n1/boot.bin
-AURA=/usr/lib64/m1n1/m1n1.bin
 # Aurora's package signing key.
 KEY=d6c974933c41aace00ae3c4591b639b8c6a77ac1
+
+pick_stage2() {
+    if [ -f "$ESP/aurora/boot.bin" ] && [ -f "$ESP/m1n1/boot.bin" ]; then
+        if [ "$(stat -c %Y "$ESP/aurora/boot.bin")" -ge "$(stat -c %Y "$ESP/m1n1/boot.bin")" ]; then
+            printf '%s\n' "$ESP/aurora/boot.bin"
+        else
+            printf '%s\n' "$ESP/m1n1/boot.bin"
+        fi
+    elif [ -f "$ESP/aurora/boot.bin" ]; then
+        printf '%s\n' "$ESP/aurora/boot.bin"
+    else
+        printf '%s\n' "$ESP/m1n1/boot.bin"
+    fi
+}
+
+find_aura_bin() {
+    for p in /usr/lib/aurora-boot/aura.bin /usr/lib64/aura/aura.bin /usr/lib64/m1n1/m1n1.bin; do
+        if [ -s "$p" ]; then
+            printf '%s\n' "$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+run_stage2_updater() {
+    if command -v update-aura >/dev/null 2>&1; then
+        update-aura
+    else
+        update-m1n1
+    fi
+}
 
 say() { printf '\n==> %s\n' "$*"; }
 die() {
@@ -672,8 +707,10 @@ check_boot_chain() {
     [ "$(readlink /boot/dtb)" = "dtb-$KREL" ] || ln -sfn "dtb-$KREL" /boot/dtb
 
     # boot.bin is Stage 2, the device trees from /boot/dtb, then U-Boot.
-    update-m1n1
-    [ "$(stat -c %Y "$STAGE2")" -ge $((START - 2)) ] || die "update-m1n1 didn't rewrite $STAGE2"
+    run_stage2_updater
+    STAGE2=$(pick_stage2)
+    [ "$(stat -c %Y "$STAGE2")" -ge $((START - 2)) ] || die "Stage 2 updater didn't rewrite $STAGE2"
+    AURA=$(find_aura_bin) || die "Aurora Stage 2 binary not found"
     size=$(stat -L -c %s "$AURA")
     cmp -s -n "$size" "$AURA" "$STAGE2" || die "$STAGE2 doesn't start with Aurora's Stage 2"
     for dtb in "/boot/dtb-$KREL"/apple/t6*.dtb "/boot/dtb-$KREL"/apple/t81*.dtb; do
@@ -768,11 +805,29 @@ EOF
         cat <<'EOF'
 
 ESP=/boot/efi
-STAGE2=$ESP/m1n1/boot.bin
 # Aurora's package signing key, and the keyring pacman checks it with.
 KEY=A33623FB30665BEFAA0FFB6DE35EC749219B20F7
 KEYRING=/etc/pacman.d/gnupg
-M1N1_CONFIG=/etc/default/update-m1n1
+if [ -f /etc/default/update-aura ]; then
+    STAGE2_CONFIG=/etc/default/update-aura
+else
+    STAGE2_CONFIG=/etc/default/update-m1n1
+fi
+
+pick_stage2() {
+    if [ -f "$ESP/aurora/boot.bin" ] && [ -f "$ESP/m1n1/boot.bin" ]; then
+        if [ "$(stat -c %Y "$ESP/aurora/boot.bin")" -ge "$(stat -c %Y "$ESP/m1n1/boot.bin")" ]; then
+            printf '%s\n' "$ESP/aurora/boot.bin"
+        else
+            printf '%s\n' "$ESP/m1n1/boot.bin"
+        fi
+    elif [ -f "$ESP/aurora/boot.bin" ]; then
+        printf '%s\n' "$ESP/aurora/boot.bin"
+    else
+        printf '%s\n' "$ESP/m1n1/boot.bin"
+    fi
+}
+STAGE2=$(pick_stage2)
 
 say() { printf '\n==> %s\n' "$*"; }
 die() {
@@ -849,7 +904,7 @@ confirm() {
     if [ "$CURRENT" = "$NEW" ]; then
         echo
         echo "Aurora kernel $NEW is already installed. This checks that the initramfs,"
-        echo "GRUB and m1n1/boot.bin are up to date."
+        echo "GRUB and Stage 2 ($STAGE2) are up to date."
     else
         older=
         [ "$(vercmp "$CURRENT" "$NEW")" -lt 0 ] || older="older "
@@ -884,15 +939,29 @@ install_kernel() {
     echo "pacman reported an error after installing the kernel; checking the boot chain."
 }
 
-# Prints a setting from update-m1n1's configuration, read as update-m1n1 does.
-m1n1_setting() {
-    [ -f "$M1N1_CONFIG" ] || return 0
+# Prints a setting from update-aura's configuration, read as the updater does.
+stage2_setting() {
+    [ -f "$STAGE2_CONFIG" ] || return 0
     (
         set +eu
         # shellcheck disable=SC1090
-        . "$M1N1_CONFIG" >/dev/null 2>&1
-        eval "printf '%s' \"\${$1-}\""
+        . "$STAGE2_CONFIG" >/dev/null 2>&1
+        for var in "$@"; do
+            val=$(eval "printf '%s' \"\${$var-}\"")
+            if [ -n "$val" ]; then
+                printf '%s' "$val"
+                return 0
+            fi
+        done
     )
+}
+
+run_stage2_updater() {
+    if command -v update-aura >/dev/null 2>&1; then
+        update-aura
+    else
+        update-m1n1
+    fi
 }
 
 # Fails unless the first device tree after Stage 2 ($1 bytes) is one of the
@@ -942,24 +1011,34 @@ check_boot_chain() {
         echo "There's no $cfg, so GRUB's configuration stays as it is."
     fi
 
-    # asahi-scripts' pacman hook runs update-m1n1: Stage 2, the device trees
-    # of the newest kernel, then U-Boot.
-    if [ -n "$(m1n1_setting M1N1_UPDATE_DISABLED)" ]; then
-        echo "update-m1n1 is turned off in $M1N1_CONFIG, so $STAGE2 stays as it is."
+    # The Stage 2 pacman hook runs update-aura (or legacy update-m1n1): Stage 2,
+    # the device trees of the newest kernel, then U-Boot.
+    STAGE2=$(pick_stage2)
+    if [ -n "$(stage2_setting AURA_UPDATE_DISABLED M1N1_UPDATE_DISABLED)" ]; then
+        echo "Stage 2 updates are turned off in $STAGE2_CONFIG, so $STAGE2 stays as it is."
         return
     fi
-    [ "$(stat -c %Y "$STAGE2")" -ge $((START - 2)) ] || update-m1n1
-    [ "$(stat -c %Y "$STAGE2")" -ge $((START - 2)) ] || die "update-m1n1 didn't rewrite $STAGE2"
-    pinned=$(m1n1_setting M1N1)
-    stage=${pinned:-/usr/lib/asahi-boot/m1n1.bin}
+    if [ ! -f "$STAGE2" ] || [ "$(stat -c %Y "$STAGE2")" -lt $((START - 2)) ]; then
+        run_stage2_updater
+        STAGE2=$(pick_stage2)
+    fi
+    [ "$(stat -c %Y "$STAGE2")" -ge $((START - 2)) ] || die "Stage 2 updater didn't rewrite $STAGE2"
+    pinned=$(stage2_setting AURA M1N1)
+    if [ -n "$pinned" ]; then
+        stage=$pinned
+    elif [ -s /usr/lib/aurora-boot/aura.bin ]; then
+        stage=/usr/lib/aurora-boot/aura.bin
+    else
+        stage=/usr/lib/asahi-boot/m1n1.bin
+    fi
     size=$(stat -L -c %s "$stage")
     [ "$(head -c "$size" "$STAGE2" | sha)" = "$(sha <"$stage")" ] || die "$STAGE2 doesn't start with $stage"
     if [ -n "$pinned" ] && [ -n "$need" ]; then
-        echo "Stage 2 is $pinned, set by M1N1 in $M1N1_CONFIG, not the aura package's."
+        echo "Stage 2 is $pinned, pinned in $STAGE2_CONFIG, not the aura package's."
         echo "This kernel needs aura $need or newer; with an older one, the speakers stay off."
     fi
-    if [ -n "$(m1n1_setting DTBS)" ]; then
-        echo "$STAGE2 takes its device trees from DTBS in $M1N1_CONFIG."
+    if [ -n "$(stage2_setting DTBS)" ]; then
+        echo "$STAGE2 takes its device trees from DTBS in $STAGE2_CONFIG."
     else
         check_dtb "$size"
     fi
@@ -1061,8 +1140,8 @@ terminal and run:
     sudo sh /boot/efi/$FOLDER/install.sh
 
 It checks the packages' signatures against pacman's keyring, installs them
-with pacman without a network, checks that the initramfs, GRUB and
-m1n1/boot.bin were updated, and removes the folder.
+with pacman without a network, checks that the initramfs, GRUB and Stage 2
+boot.bin were updated, and removes the folder.
 EOF
         return
     fi
@@ -1076,7 +1155,7 @@ and run:
     sudo sh /boot/efi/$FOLDER/install.sh
 
 It checks the packages' signatures, installs them without a network, makes the
-kernel GRUB's default, updates m1n1/boot.bin and removes the folder.
+kernel GRUB's default, updates Stage 2 boot.bin and removes the folder.
 EOF
 }
 

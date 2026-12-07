@@ -14,9 +14,26 @@ FEED=https://aurorasilicon.org/fedora-aurora
 ESP=/boot/efi
 STAGE2=$ESP/m1n1/boot.bin
 BACKUP=$ESP/m1n1/boot.bin.pre-aurora
-AURA=/usr/lib64/m1n1/m1n1.bin
 MIN_ROOT_MB=4096
 MIN_BOOT_MB=300
+
+find_aura_bin() {
+    for p in /usr/lib/aurora-boot/aura.bin /usr/lib64/aura/aura.bin /usr/lib64/m1n1/m1n1.bin; do
+        if $SUDO test -s "$p"; then
+            printf '%s\n' "$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+run_stage2_updater() {
+    if command -v update-aura >/dev/null 2>&1; then
+        $SUDO update-aura
+    else
+        $SUDO update-m1n1
+    fi
+}
 
 # The set an Aurora Fedora image is built from.
 PACKAGES="
@@ -91,7 +108,7 @@ EOF
 back_up_stage2() {
     # Only root can read the ESP.
     $SUDO test -s "$STAGE2" || die "$STAGE2 not found"
-    # update-m1n1 keeps only the previous boot.bin, and it runs several times here.
+    # update-aura keeps only the previous boot.bin, and it runs several times here.
     $SUDO test -e "$BACKUP" || $SUDO cp --preserve=timestamps "$STAGE2" "$BACKUP"
 }
 
@@ -170,7 +187,8 @@ check_boot_chain() {
     esac
     [ "$(readlink /boot/dtb)" = "dtb-$kernel" ] || $SUDO ln -sfn "dtb-$kernel" /boot/dtb
 
-    $SUDO update-m1n1
+    run_stage2_updater
+    AURA=$(find_aura_bin) || die "Aurora Stage 2 binary not found"
     # boot.bin starts with the Stage 2 binary, followed by device trees and U-Boot.
     $SUDO cmp -s -n "$(stat -L -c %s "$AURA")" "$AURA" "$STAGE2" || die "$STAGE2 is not Aurora's Stage 2"
 }

@@ -60,6 +60,25 @@ class SwitchPackages(unittest.TestCase):
         for name in ('speakerguardd', 'speakersafetyd', 'speakersafetyd-aurora-profiles'):
             self.assertNotIn(name, words)
 
+    def test_stage2_updater_prefers_update_aura_with_legacy_fallback(self):
+        source = SCRIPT.read_text()
+        assert source.rstrip().endswith('main "$@"')
+        source = source.rstrip()[:-len('main "$@"')]
+        for present, expected in (
+            (('update-aura', 'update-m1n1'), 'update-aura'),
+            (('update-m1n1',), 'update-m1n1'),
+        ):
+            with self.subTest(present=present), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                log = tmp / 'called'
+                for tool in present:
+                    p = tmp / tool
+                    p.write_text(f'#!/bin/sh\necho {tool} >> "{log}"\n')
+                    p.chmod(0o755)
+                env = {'PATH': f'{tmp}:/usr/bin:/bin'}
+                subprocess.run(['sh', '-c', source + '\nSUDO=\nrun_stage2_updater\n'], env=env, check=True)
+                self.assertEqual(log.read_text().strip(), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
