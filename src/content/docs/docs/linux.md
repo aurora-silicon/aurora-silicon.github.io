@@ -95,7 +95,7 @@ if you prefer nano. These editors run with root permissions.
 
 For Fedora's BLS configuration, the helper edits `loader/entries/*.conf`.
 It resolves `$kernelopts` from that installation's `grubenv` when needed. For
-ordinary GRUB configurations (including ALARM and NixOS), it edits `linux` /
+ordinary GRUB configurations (including ALARM, Debian and NixOS), it edits `linux` /
 `linuxefi` lines. Presets apply to **all discovered entries**, including recovery
 or older kernels. Complex quoted lines require `edit`; the helper does not
 execute configuration text. Manual edits are not validated by a GRUB parser.
