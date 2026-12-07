@@ -1541,16 +1541,16 @@
         "note": "VK_KHR_acceleration_structure, VK_KHR_ray_query and VK_KHR_ray_tracing_pipeline advertised by Borealis on Apple M6 (G18G B1); dedicated RT CTS qualification pending (2026-12-07)"
       },
       "Video encoding": {
-        "state": "partial",
-        "note": "Apple AVE Gen 19 H.264 and HEVC encoding verified live on J873g (1080p H.264 CBR 40.50 dB PSNR, HEVC CQP 45.60 dB PSNR, Chromium/Firefox WebRTC); pending merge in linux#5047 (2026-12-07)"
+        "state": "works",
+        "note": "Apple AVE Gen 19 H.264 and HEVC encoding merged in linux#5047 and verified live on J873g (1080p H.264 CBR 40.50 dB PSNR, HEVC CQP 45.60 dB PSNR, Chromium/Firefox WebRTC, 2026-12-07)"
       },
       "ProRes encoding": {
-        "state": "none",
-        "note": "hardware block (apr,o0) is present in the J873g 27.2 ADT but not yet wired in Linux T8152 DT/driver (2026-12-07)"
+        "state": "partial",
+        "note": "T8152 Apple ProRes hardware codec (apr,o0) merged in linux#5071 and verified live on J873g; APRI firmware extraction approved in open aurora-installer#376 (2026-12-07)"
       },
       "JPEG encoding": {
-        "state": "none",
-        "note": "two jpeg,t8101 engines are present in the J873g 27.2 ADT but not yet wired in Linux T8152 DT (2026-12-07)"
+        "state": "works",
+        "note": "dual apple-jpeg engines merged in linux#5060 and verified live on J873g (2026-12-07)"
       },
       "Neural Engine": {
         "state": "none",
@@ -1565,12 +1565,12 @@
         "note": "not yet wired on T8152"
       },
       "Passkeys": {
-        "state": "none",
-        "note": "T8152 Secure Enclave is not yet wired in t8152-j873g.dts (2026-12-07)"
+        "state": "partial",
+        "note": "T8152 Secure Enclave kernel driver and DT merged in linux#5078 (apple_sep, apple,no-biometric-sensor, 12 endpoints, keystore=open, /dev/sep-key, /dev/sep-pnon, live /dev/hwrng on J873g); end-to-end passkey userspace flow not yet tested (2026-12-07)"
       },
       "Encrypted disk unlock": {
-        "state": "none",
-        "note": "T8152 Secure Enclave is not yet wired in t8152-j873g.dts (2026-12-07)"
+        "state": "partial",
+        "note": "T8152 Secure Enclave kernel driver and DT merged in linux#5078 (apple_sep, /dev/sep-key, /dev/sep-pnon, live /dev/hwrng on J873g); end-to-end LUKS unlock flow not yet tested (2026-12-07)"
       },
       "Secure boot": {
         "state": "none",
@@ -1951,8 +1951,8 @@
         "note": "both apple-jpeg engines (/dev/video10 and /dev/video13, HWREV 0xd2013) verified live encoding 640x480 JPEGs on J313 running 7.3.0-9-aurora (2026-12-07)"
       },
       "Neural Engine": {
-        "state": "untested",
-        "note": "ane driver binds (26bc04000.ane, DART containment armed) and exposes /dev/accel/accel0 on 7.3.0-9-aurora; model execution not yet tested on this board (2026-12-07)"
+        "state": "works",
+        "note": "H13 ANE (/dev/accel/accel0, 26bc04000.ane) verified live on J313 running 7.3.0-9-aurora with omarchy-ane-smoke add-fixture (20/20 calls bit-exact, min 0.063 ms, median 0.067 ms, 0 errors, 2026-12-07)"
       },
       "Secure boot": {
         "state": "none",
@@ -2913,8 +2913,8 @@
         "note": ""
       },
       "Secure Enclave": {
-        "state": "partial",
-        "note": "apple-sep driver builds for T8103, but &sep is not yet enabled in t8103-j274.dts (unlike sibling J313; 2026-12-07)"
+        "state": "works",
+        "note": "apple_sep enabled in t8103-j274.dts (linux#5062, apple,no-biometric-sensor); /dev/sep-key, /dev/sep-pnon and live /dev/hwrng verified on J274 (2026-12-07)"
       },
       "USB-C display": {
         "state": "works",
@@ -2966,7 +2966,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "s2idle works; T8103 suspend-to-RAM (linux#3172) is wired on sibling J313 but &sleep is not yet enabled in t8103-j274.dts (2026-12-07)"
+        "note": "s2idle works on merged main; T8103 suspend-to-RAM (deep sleep) verified 3/3 consecutive RTC cycles on J274 with Aura 1.0.0b20 and pending merge in linux#5087 (2026-12-07)"
       },
       "GPU acceleration": {
         "state": "works",
@@ -2985,12 +2985,12 @@
         "note": "H.264 and HEVC up to 1080p via Apple AVE on macOS 27.2 (26B123) firmware (linux#5057; live FFmpeg VA-API 1080p H.264 CBR 40.57 dB PSNR and HEVC CQP 49.16 dB PSNR, 0 DART/AVE errors, 2026-12-07)"
       },
       "JPEG encoding": {
-        "state": "untested",
-        "note": "both apple-jpeg engines are described in t8103-peripherals.dtsi and verified on sibling T8103 J313; not yet tested on J274"
+        "state": "works",
+        "note": "both apple-jpeg engines verified live encoding baseline JPEGs on J274 (2026-12-07)"
       },
       "Neural Engine": {
-        "state": "untested",
-        "note": "ane driver binds and exposes /dev/accel/accel0 on J274; model execution not yet tested on this board (2026-12-07)"
+        "state": "works",
+        "note": "H13 ANE (/dev/accel/accel0, 26bc04000.ane) verified live on J274 with omarchy-ane-smoke add-fixture (20/20 calls bit-exact, min 0.048 ms, median 0.069 ms, 0 errors, 2026-12-07)"
       },
       "Secure boot": {
         "state": "none",
