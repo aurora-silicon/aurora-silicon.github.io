@@ -5672,7 +5672,7 @@
       },
       "Camera": {
         "state": "works",
-        "note": "apple-isp captures and previews 1280x720 NV12; 1440x1080 is advertised but not capture-tested (hv j704, 2026-12-05)"
+        "note": "apple-isp captures and previews 1280x720 NV12; 1440x1080 and 1920x1080 frames also captured (1440 uses a 1472-byte stride; dim room, no quality comparison) (hv j704, 2026-12-07; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/main/evidence/06-camera/full-res-capture.txt)"
       },
       "Headset jack": {
         "state": "untested",
@@ -5736,11 +5736,11 @@
       },
       "ProRes encoding": {
         "state": "partial",
-        "note": "apple-prores and apple-prores-decode nodes exist (video10/11), but prores_v4l2m2m returns EINVAL for nv12 and yuv422p10le (linux#4094; hv j704, 2026-12-05)"
+        "note": "apple-prores encoder and decoder nodes exist; prores_v4l2m2m returns EINVAL for nv12/yuv422p10le, but the raw V4L2 encoder with NV16 input produces an icpf frame that the decoder round-trips (linux#4094; hv j704, 2026-12-07; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/main/evidence/12-codec/raw-v4l2-prores-jpeg-scaler.txt)"
       },
       "JPEG encoding": {
         "state": "partial",
-        "note": "apple-jpeg nodes (video12/14) expose NV12/NV16/NV24/GREY; mjpeg_vaapi returns ENOSYS and no encode completed (hv j704, 2026-12-05)"
+        "note": "apple-jpeg nodes expose NV12/NV16/NV24/GREY; mjpeg_vaapi returns ENOSYS, but the raw V4L2 encoder with NV12 input produces a 1280x720 JPEG that ffmpeg decodes (linux#4094; hv j704, 2026-12-07; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/main/evidence/12-codec/raw-v4l2-prores-jpeg-scaler.txt)"
       },
       "Neural Engine": {
         "state": "partial",
