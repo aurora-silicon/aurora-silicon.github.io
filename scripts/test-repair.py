@@ -121,10 +121,16 @@ class RepairScriptTests(unittest.TestCase):
                 p = bindir / name
                 p.write_text(f'#!/bin/sh\necho {name} >> "{log}"\n')
                 p.chmod(0o755)
-            # Restrict PATH so host update-aura/update-m1n1 cannot interfere.
+            # Link only the required POSIX tools into bindir so host update-aura/update-m1n1
+            # on an Aurora system can never leak into PATH.
+            import shutil
+            for util in ('sh', 'date', 'grep', 'sort', 'tail', 'test'):
+                src = shutil.which(util)
+                if src:
+                    (bindir / util).symlink_to(src)
             r = subprocess.run(
-                ['sh', '-c', script_body() + f'\nSUDO=\nBOOT={boot}\nENTRIES={entries}\ncheck_boot_chain\n'],
-                env={'PATH': f'{bindir}:/usr/bin:/bin'},
+                [str(bindir / 'sh'), '-c', script_body() + f'\nSUDO=\nBOOT={boot}\nENTRIES={entries}\ncheck_boot_chain\n'],
+                env={'PATH': str(bindir)},
                 capture_output=True, text=True,
             )
             ran = log.read_text().splitlines() if log.exists() else []
