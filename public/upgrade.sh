@@ -12,11 +12,100 @@ set -eu
 
 FEED=https://aurorasilicon.org/fedora-aurora
 ESP=/boot/efi
-STAGE2=$ESP/m1n1/boot.bin
-BACKUP=$ESP/m1n1/boot.bin.pre-aurora
-AURA=/usr/lib64/m1n1/m1n1.bin
+STAGE2=
+BACKUP=
+STAGE2_UPDATER=
 MIN_ROOT_MB=4096
 MIN_BOOT_MB=300
+
+find_aura_bin() {
+    for p in /usr/lib/aurora-boot/aura.bin /usr/lib64/aura/aura.bin /usr/lib64/m1n1/m1n1.bin; do
+        if $SUDO test -s "$p"; then
+            printf '%s\n' "$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+stage2_hash() {
+    if $SUDO test -f "$1"; then
+        $SUDO sha256sum "$1" | awk '{ print $1 }'
+    fi
+}
+
+stage2_newer() {
+    t_a=$($SUDO stat -c '%.9Y' "$1")
+    t_b=$($SUDO stat -c '%.9Y' "$2")
+    awk -v a="$t_a" -v b="$t_b" 'BEGIN { exit !(a + 0 > b + 0) }'
+}
+
+pick_stage2() {
+    pre_a=${1:-}
+    pre_m=${2:-}
+    bin=${3:-}
+    has_a=0
+    has_m=0
+    $SUDO test -s "$ESP/aurora/boot.bin" && has_a=1
+    $SUDO test -s "$ESP/m1n1/boot.bin" && has_m=1
+    if [ "$has_a" = 1 ] && [ "$has_m" = 1 ]; then
+        if [ -n "$pre_a" ] || [ -n "$pre_m" ]; then
+            now_a=$(stage2_hash "$ESP/aurora/boot.bin")
+            now_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+            if [ "$now_a" != "$pre_a" ] && [ "$now_m" = "$pre_m" ]; then
+                printf '%s\n' "$ESP/aurora/boot.bin"
+                return 0
+            elif [ "$now_m" != "$pre_m" ] && [ "$now_a" = "$pre_a" ]; then
+                printf '%s\n' "$ESP/m1n1/boot.bin"
+                return 0
+            fi
+        fi
+        if [ -n "$bin" ]; then
+            sz=$($SUDO stat -L -c %s "$bin")
+            match_a=0
+            match_m=0
+            $SUDO cmp -s -n "$sz" "$bin" "$ESP/aurora/boot.bin" && match_a=1
+            $SUDO cmp -s -n "$sz" "$bin" "$ESP/m1n1/boot.bin" && match_m=1
+            if [ "$match_a" = 1 ] && [ "$match_m" = 0 ]; then
+                printf '%s\n' "$ESP/aurora/boot.bin"
+                return 0
+            elif [ "$match_m" = 1 ] && [ "$match_a" = 0 ]; then
+                printf '%s\n' "$ESP/m1n1/boot.bin"
+                return 0
+            fi
+        fi
+        if stage2_newer "$ESP/aurora/boot.bin" "$ESP/m1n1/boot.bin"; then
+            printf '%s\n' "$ESP/aurora/boot.bin"
+        elif stage2_newer "$ESP/m1n1/boot.bin" "$ESP/aurora/boot.bin"; then
+            printf '%s\n' "$ESP/m1n1/boot.bin"
+        elif [ -n "$STAGE2_UPDATER" ]; then
+            case $STAGE2_UPDATER in
+            update-aura) printf '%s\n' "$ESP/aurora/boot.bin" ;;
+            *) printf '%s\n' "$ESP/m1n1/boot.bin" ;;
+            esac
+        elif command -v update-aura >/dev/null 2>&1; then
+            printf '%s\n' "$ESP/aurora/boot.bin"
+        else
+            printf '%s\n' "$ESP/m1n1/boot.bin"
+        fi
+    elif [ "$has_a" = 1 ]; then
+        printf '%s\n' "$ESP/aurora/boot.bin"
+    elif [ "$has_m" = 1 ]; then
+        printf '%s\n' "$ESP/m1n1/boot.bin"
+    else
+        return 1
+    fi
+}
+
+run_stage2_updater() {
+    if command -v update-aura >/dev/null 2>&1; then
+        STAGE2_UPDATER=update-aura
+        $SUDO update-aura
+    else
+        STAGE2_UPDATER=update-m1n1
+        $SUDO update-m1n1
+    fi
+}
 
 # The set an Aurora Fedora image is built from.
 PACKAGES="
@@ -89,10 +178,21 @@ EOF
 }
 
 back_up_stage2() {
-    # Only root can read the ESP.
-    $SUDO test -s "$STAGE2" || die "$STAGE2 not found"
-    # update-m1n1 keeps only the previous boot.bin, and it runs several times here.
-    $SUDO test -e "$BACKUP" || $SUDO cp --preserve=timestamps "$STAGE2" "$BACKUP"
+    # Only root can read the ESP. Back up every existing Stage 2 image so
+    # aurora/boot.bin-only, m1n1/boot.bin-only, and dual-layout ESPs all work.
+    backed=0
+    for rel in aurora/boot.bin m1n1/boot.bin; do
+        src="$ESP/$rel"
+        dst="$src.pre-aurora"
+        if $SUDO test -s "$src"; then
+            # update-aura keeps only the previous boot.bin, and it runs several times here.
+            $SUDO test -e "$dst" || $SUDO cp --preserve=timestamps "$src" "$dst"
+            backed=1
+        fi
+    done
+    [ "$backed" = 1 ] || die "Stage 2 boot.bin not found at $ESP/aurora/boot.bin or $ESP/m1n1/boot.bin"
+    STAGE2=$(pick_stage2) || die "Stage 2 boot.bin not found on $ESP"
+    BACKUP="$STAGE2.pre-aurora"
 }
 
 add_repository() {
@@ -155,6 +255,19 @@ EOF
     done
 }
 
+resolve_backup() {
+    if $SUDO test -s "$STAGE2.pre-aurora"; then
+        BACKUP="$STAGE2.pre-aurora"
+    elif [ -z "$BACKUP" ] || ! $SUDO test -s "$BACKUP"; then
+        for rel in aurora/boot.bin.pre-aurora m1n1/boot.bin.pre-aurora; do
+            if $SUDO test -s "$ESP/$rel"; then
+                BACKUP="$ESP/$rel"
+                break
+            fi
+        done
+    fi
+}
+
 check_boot_chain() {
     say "Checking the boot chain"
     kernel=$(rpm -q kernel-aurora-core --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' | sort -V | tail -n 1)
@@ -170,12 +283,19 @@ check_boot_chain() {
     esac
     [ "$(readlink /boot/dtb)" = "dtb-$kernel" ] || $SUDO ln -sfn "dtb-$kernel" /boot/dtb
 
-    $SUDO update-m1n1
+    pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
+    pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+    run_stage2_updater
+    AURA=$(find_aura_bin) || die "Aurora Stage 2 binary not found"
+    STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "$AURA") || die "Stage 2 boot.bin not found on $ESP"
+    resolve_backup
     # boot.bin starts with the Stage 2 binary, followed by device trees and U-Boot.
-    $SUDO cmp -s -n "$(stat -L -c %s "$AURA")" "$AURA" "$STAGE2" || die "$STAGE2 is not Aurora's Stage 2"
+    $SUDO cmp -s -n "$($SUDO stat -L -c %s "$AURA")" "$AURA" "$STAGE2" || die "$STAGE2 is not Aurora's Stage 2"
 }
 
 finish() {
+    stage2_rel=${STAGE2#"$ESP"/}
+    backup_rel=${BACKUP#"$ESP"/}
     cat <<EOF
 
 Done: kernel $kernel with Aurora's Stage 2.
@@ -183,8 +303,8 @@ Done: kernel $kernel with Aurora's Stage 2.
 Touch ID sets itself up on the next boot. Enroll with: fprintd-enroll
 
 If the Mac doesn't boot Linux after this, boot macOS or recoveryOS, mount this
-install's EFI system partition and copy m1n1/boot.bin.pre-aurora over
-m1n1/boot.bin. The Asahi kernel is still in the GRUB menu for repairs, but
+install's EFI system partition and copy ${backup_rel:-m1n1/boot.bin.pre-aurora} over
+${stage2_rel:-m1n1/boot.bin}. The Asahi kernel is still in the GRUB menu for repairs, but
 its graphics don't work with Aurora's Mesa.
 
 EOF
