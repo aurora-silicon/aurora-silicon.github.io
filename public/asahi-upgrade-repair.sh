@@ -3,38 +3,39 @@
 # with upgrade.sh, that keeps booting an older kernel after updates. Run it in
 # Linux on that install:
 #
-#   curl -fsSL https://aurorasilicon.org/asahi-upgrade-repair.sh | sh
+#   curl -fsSL https://aurorasilicon.org/fedora-upgrade-repair.sh | sh
 #
 # To answer yes to both questions, including the reboot:
-#   curl -fsSL https://aurorasilicon.org/asahi-upgrade-repair.sh | sh -s -- --yes
+#   curl -fsSL https://aurorasilicon.org/fedora-upgrade-repair.sh | sh -s -- --yes
 #
 # The sign: a kernel update printed "15-update-m1n1.install failed with exit
-# status 1", and `uname -r` is older than the newest `rpm -q kernel-aurora-core`.
+# status 1" (or "15-update-aura.install"), and `uname -r` is older than the
+# newest `rpm -q kernel-aurora-core`.
 # The Stage 2 updater had refused, so kernel-install stopped before the new
-# kernel's initramfs and boot entry. update-m1n1 20261107-6 fixes the cause;
-# this script repairs what it left behind:
+# kernel's initramfs and boot entry. update-aura (formerly update-m1n1
+# 20261107-6) fixes the cause; this script repairs what it left behind:
 #
 # - boot entries whose kernel is gone (an Asahi kernel removed while the
 #   updater refused) move to /var/lib/aurora-repair;
 # - the /boot files and entries of kernels whose package is gone (dnf removed
 #   it, but the updater stopped kernel-install's cleanup) move there too;
 # - kernels from before the DT ABI marker (kernel-aurora 7.3.0-22 and older,
-#   Asahi kernels) are declared generation 1, as update-m1n1 20261107-6 does;
+#   Asahi kernels) are declared generation 1, as update-aura does;
 # - the system is updated, then each Aurora kernel newer than every kernel
 #   with a boot entry is installed again, so the newest one boots next.
 #
-# Nothing changes until you confirm. The current Stage 2 is kept on the ESP as
-# m1n1/boot.bin.pre-repair.
+# Nothing changes until you confirm. Each existing Stage 2 image on the ESP is
+# kept with a .pre-repair suffix (aurora/boot.bin.pre-repair and/or
+# m1n1/boot.bin.pre-repair).
 
 set -eu
 
 ESP=/boot/efi
-STAGE2=$ESP/m1n1/boot.bin
-BACKUP=$ESP/m1n1/boot.bin.pre-repair
 BOOT=/boot
 ENTRIES=$BOOT/loader/entries
 MODULES=/usr/lib/modules
 SAVE=/var/lib/aurora-repair/$(date +%Y%m%d-%H%M%S)
+BACKED_UP=
 
 say() { printf '\n==> %s\n' "$*"; }
 die() {
@@ -171,9 +172,17 @@ EOF
 }
 
 back_up_stage2() {
-    # Only root can read the ESP.
-    $SUDO test -s "$STAGE2" || die "$STAGE2 not found"
-    $SUDO test -e "$BACKUP" || $SUDO cp --preserve=timestamps "$STAGE2" "$BACKUP"
+    # Only root can read the ESP. Back up every existing Stage 2 image.
+    BACKED_UP=
+    for rel in aurora/boot.bin m1n1/boot.bin; do
+        src=$ESP/$rel
+        dst=$ESP/$rel.pre-repair
+        if $SUDO test -s "$src"; then
+            $SUDO test -e "$dst" || $SUDO cp --preserve=timestamps "$src" "$dst"
+            BACKED_UP="${BACKED_UP:+$BACKED_UP }$rel"
+        fi
+    done
+    [ -n "$BACKED_UP" ] || die "neither $ESP/aurora/boot.bin nor $ESP/m1n1/boot.bin found"
     $SUDO mkdir -p "$SAVE"
 }
 
@@ -243,10 +252,22 @@ check_boot_chain() {
     *"/vmlinuz-$kernel") ;;
     *) $SUDO grubby --set-default="/boot/vmlinuz-$kernel" ;;
     esac
-    $SUDO update-m1n1 || die "update-m1n1 refused; see its message above"
+    if command -v update-aura >/dev/null 2>&1; then
+        updater=update-aura
+    elif command -v update-m1n1 >/dev/null 2>&1; then
+        # LEGACY-ASAHI(2027-02-28): older installs ship only update-m1n1.
+        updater=update-m1n1
+    else
+        die "neither update-aura nor update-m1n1 is installed"
+    fi
+    $SUDO "$updater" || die "$updater refused; see its message above"
 }
 
 finish() {
+    restore_hint=
+    for rel in ${BACKED_UP:-aurora/boot.bin}; do
+        restore_hint="${restore_hint:+$restore_hint, or }${rel}.pre-repair over ${rel}"
+    done
     cat <<EOF
 
 Done: kernel $kernel boots next, with a matching Stage 2.
@@ -254,7 +275,7 @@ Done: kernel $kernel boots next, with a matching Stage 2.
 What was moved or added is listed in $SAVE. If the Mac doesn't boot
 Linux after this, pick the previous kernel in the GRUB menu, or boot macOS or
 recoveryOS, mount this install's EFI system partition and copy
-m1n1/boot.bin.pre-repair over m1n1/boot.bin.
+$restore_hint.
 
 EOF
 }
