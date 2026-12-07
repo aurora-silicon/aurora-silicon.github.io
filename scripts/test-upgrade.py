@@ -75,8 +75,8 @@ class SwitchPackages(unittest.TestCase):
                     p = tmp / tool
                     p.write_text(f'#!/bin/sh\necho {tool} >> "{log}"\n')
                     p.chmod(0o755)
-                env = {'PATH': f'{tmp}:/usr/bin:/bin'}
-                subprocess.run(['sh', '-c', source + '\nSUDO=\nrun_stage2_updater\n'], env=env, check=True)
+                env = {'PATH': str(tmp)}
+                subprocess.run(['/bin/sh', '-c', source + '\nSUDO=\nrun_stage2_updater\n'], env=env, check=True)
                 self.assertEqual(log.read_text().strip(), expected)
 
     def test_backup_and_pick_stage2_handle_aurora_only_and_dual_esps(self):
