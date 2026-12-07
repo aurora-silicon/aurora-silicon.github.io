@@ -79,6 +79,89 @@ class SwitchPackages(unittest.TestCase):
                 subprocess.run(['sh', '-c', source + '\nSUDO=\nrun_stage2_updater\n'], env=env, check=True)
                 self.assertEqual(log.read_text().strip(), expected)
 
+    def test_backup_and_pick_stage2_handle_aurora_only_and_dual_esps(self):
+        source = SCRIPT.read_text()
+        assert source.rstrip().endswith('main "$@"')
+        source = source.rstrip()[:-len('main "$@"')]
+        # 1. Renamed-only ESP (aurora/boot.bin only, no m1n1/boot.bin).
+        with tempfile.TemporaryDirectory() as tmp:
+            esp = pathlib.Path(tmp) / 'esp'
+            (esp / 'aurora').mkdir(parents=True)
+            (esp / 'aurora/boot.bin').write_bytes(b'AURORA-STAGE2-OLD')
+            cmd = (
+                source
+                + f'\nSUDO=\nESP="{esp}"\nback_up_stage2\n'
+                + 'printf "%s|%s\\n" "$STAGE2" "$BACKUP"\n'
+            )
+            out = subprocess.check_output(['sh', '-c', cmd], text=True).strip()
+            self.assertEqual(out, f'{esp}/aurora/boot.bin|{esp}/aurora/boot.bin.pre-aurora')
+            self.assertEqual((esp / 'aurora/boot.bin.pre-aurora').read_bytes(), b'AURORA-STAGE2-OLD')
+
+        # 2. Dual-layout ESP: update-aura rewrites aurora/boot.bin with equal mtime.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            esp = root / 'esp'
+            (esp / 'aurora').mkdir(parents=True)
+            (esp / 'm1n1').mkdir(parents=True)
+            (esp / 'aurora/boot.bin').write_bytes(b'OLD-AURORA')
+            (esp / 'm1n1/boot.bin').write_bytes(b'OLD-M1N1')
+            aura_bin = root / 'aura.bin'
+            aura_bin.write_bytes(b'NEW-AURA-PREFIX')
+            cmd = (
+                source
+                + f'\nSUDO=\nESP="{esp}"\n'
+                + 'pre_a=$(stage2_hash "$ESP/aurora/boot.bin")\n'
+                + 'pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")\n'
+                + 'printf "NEW-AURA-PREFIX+DTB" > "$ESP/aurora/boot.bin"\n'
+                + 'touch -r "$ESP/m1n1/boot.bin" "$ESP/aurora/boot.bin"\n'
+                + f'pick_stage2 "$pre_a" "$pre_m" "{aura_bin}"\n'
+            )
+            out = subprocess.check_output(['sh', '-c', cmd], text=True).strip()
+            self.assertEqual(out, f'{esp}/aurora/boot.bin')
+
+    def test_rescue_pick_stage2_selects_written_legacy_image_on_equal_mtime(self):
+        rescue = (ROOT / 'public' / 'rescue.sh').read_text()
+        # Extract both embedded install.sh scripts (Fedora and ALARM).
+        marker = "        cat <<'EOF'\n#!/bin/sh\n"
+        parts = rescue.split(marker)
+        self.assertEqual(len(parts), 3)
+        for idx, part in enumerate(parts[1:], start=1):
+            # Pull stage2_hash/stage2_newer/pick_stage2 from the second heredoc of each installer.
+            body = part.split("        cat <<'EOF'\n", 1)[1].split('\nEOF\n', 1)[0]
+            fn_start = body.index('stage2_hash()')
+            fn_end = body.index('\n}', body.index('pick_stage2()')) + 2
+            funcs = body[fn_start:fn_end]
+            with self.subTest(installer=idx), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                esp = root / 'esp'
+                (esp / 'aurora').mkdir(parents=True)
+                (esp / 'm1n1').mkdir(parents=True)
+                (esp / 'aurora/boot.bin').write_bytes(b'STALE-AURORA')
+                (esp / 'm1n1/boot.bin').write_bytes(b'BEFORE-M1N1')
+                stage_bin = root / 'stage2.bin'
+                stage_bin.write_bytes(b'FRESH-STAGE2')
+                # Model a legacy updater writing m1n1/boot.bin with equal mtime (no update-aura in PATH).
+                bindir = root / 'bin'
+                bindir.mkdir()
+                for tool in ('sha256sum', 'cut', 'stat', 'awk', 'cmp', 'touch', 'printf'):
+                    p = subprocess.check_output(['which', tool], text=True).strip()
+                    (bindir / tool).symlink_to(p)
+                script = (
+                    f'ESP="{esp}"\nSTAGE2_UPDATER=\n'
+                    + funcs
+                    + '\npre_a=$(stage2_hash "$ESP/aurora/boot.bin")\n'
+                    + 'pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")\n'
+                    + 'printf "FRESH-STAGE2+DTB" > "$ESP/m1n1/boot.bin"\n'
+                    + 'touch -r "$ESP/aurora/boot.bin" "$ESP/m1n1/boot.bin"\n'
+                    + f'a=$(pick_stage2 "$pre_a" "$pre_m" "{stage_bin}")\n'
+                    + 'b=$(pick_stage2)\n'
+                    + 'printf "%s|%s\\n" "$a" "$b"\n'
+                )
+                out = subprocess.check_output(
+                    ['/bin/sh', '-c', script], env={'PATH': str(bindir)}, text=True
+                ).strip()
+                self.assertEqual(out, f'{esp}/m1n1/boot.bin|{esp}/m1n1/boot.bin')
+
 
 if __name__ == '__main__':
     unittest.main()

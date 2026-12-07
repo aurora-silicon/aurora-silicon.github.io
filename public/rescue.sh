@@ -555,10 +555,58 @@ EOF
 ESP=/boot/efi
 # Aurora's package signing key.
 KEY=d6c974933c41aace00ae3c4591b639b8c6a77ac1
+STAGE2_UPDATER=
+
+stage2_hash() {
+    if [ -f "$1" ]; then
+        sha256sum "$1" | cut -d' ' -f1
+    fi
+}
+
+stage2_newer() {
+    awk -v a="$(stat -c '%.9Y' "$1")" -v b="$(stat -c '%.9Y' "$2")" 'BEGIN { exit !(a + 0 > b + 0) }'
+}
 
 pick_stage2() {
+    pre_a=${1:-}
+    pre_m=${2:-}
+    bin=${3:-}
     if [ -f "$ESP/aurora/boot.bin" ] && [ -f "$ESP/m1n1/boot.bin" ]; then
-        if [ "$(stat -c %Y "$ESP/aurora/boot.bin")" -ge "$(stat -c %Y "$ESP/m1n1/boot.bin")" ]; then
+        if [ -n "$pre_a" ] || [ -n "$pre_m" ]; then
+            now_a=$(stage2_hash "$ESP/aurora/boot.bin")
+            now_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+            if [ "$now_a" != "$pre_a" ] && [ "$now_m" = "$pre_m" ]; then
+                printf '%s\n' "$ESP/aurora/boot.bin"
+                return 0
+            elif [ "$now_m" != "$pre_m" ] && [ "$now_a" = "$pre_a" ]; then
+                printf '%s\n' "$ESP/m1n1/boot.bin"
+                return 0
+            fi
+        fi
+        if [ -n "$bin" ] && [ -s "$bin" ]; then
+            sz=$(stat -L -c %s "$bin")
+            match_a=0
+            match_m=0
+            cmp -s -n "$sz" "$bin" "$ESP/aurora/boot.bin" && match_a=1
+            cmp -s -n "$sz" "$bin" "$ESP/m1n1/boot.bin" && match_m=1
+            if [ "$match_a" = 1 ] && [ "$match_m" = 0 ]; then
+                printf '%s\n' "$ESP/aurora/boot.bin"
+                return 0
+            elif [ "$match_m" = 1 ] && [ "$match_a" = 0 ]; then
+                printf '%s\n' "$ESP/m1n1/boot.bin"
+                return 0
+            fi
+        fi
+        if stage2_newer "$ESP/aurora/boot.bin" "$ESP/m1n1/boot.bin"; then
+            printf '%s\n' "$ESP/aurora/boot.bin"
+        elif stage2_newer "$ESP/m1n1/boot.bin" "$ESP/aurora/boot.bin"; then
+            printf '%s\n' "$ESP/m1n1/boot.bin"
+        elif [ -n "$STAGE2_UPDATER" ]; then
+            case $STAGE2_UPDATER in
+            update-aura) printf '%s\n' "$ESP/aurora/boot.bin" ;;
+            *) printf '%s\n' "$ESP/m1n1/boot.bin" ;;
+            esac
+        elif command -v update-aura >/dev/null 2>&1; then
             printf '%s\n' "$ESP/aurora/boot.bin"
         else
             printf '%s\n' "$ESP/m1n1/boot.bin"
@@ -582,8 +630,10 @@ find_aura_bin() {
 
 run_stage2_updater() {
     if command -v update-aura >/dev/null 2>&1; then
+        STAGE2_UPDATER=update-aura
         update-aura
     else
+        STAGE2_UPDATER=update-m1n1
         update-m1n1
     fi
 }
@@ -708,9 +758,9 @@ check_boot_chain() {
 
     # boot.bin is Stage 2, the device trees from /boot/dtb, then U-Boot.
     run_stage2_updater
-    STAGE2=$(pick_stage2)
-    [ "$(stat -c %Y "$STAGE2")" -ge $((START - 2)) ] || die "Stage 2 updater didn't rewrite $STAGE2"
     AURA=$(find_aura_bin) || die "Aurora Stage 2 binary not found"
+    STAGE2=$(pick_stage2 "${PRE_AURORA_SHA:-}" "${PRE_M1N1_SHA:-}" "$AURA")
+    [ "$(stat -c %Y "$STAGE2")" -ge $((START - 2)) ] || die "Stage 2 updater didn't rewrite $STAGE2"
     size=$(stat -L -c %s "$AURA")
     cmp -s -n "$size" "$AURA" "$STAGE2" || die "$STAGE2 doesn't start with Aurora's Stage 2"
     for dtb in "/boot/dtb-$KREL"/apple/t6*.dtb "/boot/dtb-$KREL"/apple/t81*.dtb; do
@@ -770,6 +820,8 @@ main() {
     verify
     plan
     confirm
+    PRE_AURORA_SHA=$(stage2_hash "$ESP/aurora/boot.bin")
+    PRE_M1N1_SHA=$(stage2_hash "$ESP/m1n1/boot.bin")
     install_kernel
     check_boot_chain
     remove_folder
@@ -814,9 +866,60 @@ else
     STAGE2_CONFIG=/etc/default/update-m1n1
 fi
 
+STAGE2_UPDATER=
+PRE_AURORA_SHA=
+PRE_M1N1_SHA=
+
+stage2_hash() {
+    if [ -f "$1" ]; then
+        sha256sum "$1" | cut -d' ' -f1
+    fi
+}
+
+stage2_newer() {
+    awk -v a="$(stat -c '%.9Y' "$1")" -v b="$(stat -c '%.9Y' "$2")" 'BEGIN { exit !(a + 0 > b + 0) }'
+}
+
 pick_stage2() {
+    pre_a=${1:-}
+    pre_m=${2:-}
+    bin=${3:-}
     if [ -f "$ESP/aurora/boot.bin" ] && [ -f "$ESP/m1n1/boot.bin" ]; then
-        if [ "$(stat -c %Y "$ESP/aurora/boot.bin")" -ge "$(stat -c %Y "$ESP/m1n1/boot.bin")" ]; then
+        if [ -n "$pre_a" ] || [ -n "$pre_m" ]; then
+            now_a=$(stage2_hash "$ESP/aurora/boot.bin")
+            now_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+            if [ "$now_a" != "$pre_a" ] && [ "$now_m" = "$pre_m" ]; then
+                printf '%s\n' "$ESP/aurora/boot.bin"
+                return 0
+            elif [ "$now_m" != "$pre_m" ] && [ "$now_a" = "$pre_a" ]; then
+                printf '%s\n' "$ESP/m1n1/boot.bin"
+                return 0
+            fi
+        fi
+        if [ -n "$bin" ] && [ -s "$bin" ]; then
+            sz=$(stat -L -c %s "$bin")
+            match_a=0
+            match_m=0
+            cmp -s -n "$sz" "$bin" "$ESP/aurora/boot.bin" && match_a=1
+            cmp -s -n "$sz" "$bin" "$ESP/m1n1/boot.bin" && match_m=1
+            if [ "$match_a" = 1 ] && [ "$match_m" = 0 ]; then
+                printf '%s\n' "$ESP/aurora/boot.bin"
+                return 0
+            elif [ "$match_m" = 1 ] && [ "$match_a" = 0 ]; then
+                printf '%s\n' "$ESP/m1n1/boot.bin"
+                return 0
+            fi
+        fi
+        if stage2_newer "$ESP/aurora/boot.bin" "$ESP/m1n1/boot.bin"; then
+            printf '%s\n' "$ESP/aurora/boot.bin"
+        elif stage2_newer "$ESP/m1n1/boot.bin" "$ESP/aurora/boot.bin"; then
+            printf '%s\n' "$ESP/m1n1/boot.bin"
+        elif [ -n "$STAGE2_UPDATER" ]; then
+            case $STAGE2_UPDATER in
+            update-aura) printf '%s\n' "$ESP/aurora/boot.bin" ;;
+            *) printf '%s\n' "$ESP/m1n1/boot.bin" ;;
+            esac
+        elif command -v update-aura >/dev/null 2>&1; then
             printf '%s\n' "$ESP/aurora/boot.bin"
         else
             printf '%s\n' "$ESP/m1n1/boot.bin"
@@ -958,8 +1061,10 @@ stage2_setting() {
 
 run_stage2_updater() {
     if command -v update-aura >/dev/null 2>&1; then
+        STAGE2_UPDATER=update-aura
         update-aura
     else
+        STAGE2_UPDATER=update-m1n1
         update-m1n1
     fi
 }
@@ -1013,16 +1118,6 @@ check_boot_chain() {
 
     # The Stage 2 pacman hook runs update-aura (or legacy update-m1n1): Stage 2,
     # the device trees of the newest kernel, then U-Boot.
-    STAGE2=$(pick_stage2)
-    if [ -n "$(stage2_setting AURA_UPDATE_DISABLED M1N1_UPDATE_DISABLED)" ]; then
-        echo "Stage 2 updates are turned off in $STAGE2_CONFIG, so $STAGE2 stays as it is."
-        return
-    fi
-    if [ ! -f "$STAGE2" ] || [ "$(stat -c %Y "$STAGE2")" -lt $((START - 2)) ]; then
-        run_stage2_updater
-        STAGE2=$(pick_stage2)
-    fi
-    [ "$(stat -c %Y "$STAGE2")" -ge $((START - 2)) ] || die "Stage 2 updater didn't rewrite $STAGE2"
     pinned=$(stage2_setting AURA M1N1)
     if [ -n "$pinned" ]; then
         stage=$pinned
@@ -1031,6 +1126,18 @@ check_boot_chain() {
     else
         stage=/usr/lib/asahi-boot/m1n1.bin
     fi
+    STAGE2=$(pick_stage2 "$PRE_AURORA_SHA" "$PRE_M1N1_SHA" "$stage")
+    if [ -n "$(stage2_setting AURA_UPDATE_DISABLED M1N1_UPDATE_DISABLED)" ]; then
+        echo "Stage 2 updates are turned off in $STAGE2_CONFIG, so $STAGE2 stays as it is."
+        return
+    fi
+    if [ ! -f "$STAGE2" ] || [ "$(stat -c %Y "$STAGE2")" -lt $((START - 2)) ]; then
+        pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
+        pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+        run_stage2_updater
+        STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "$stage")
+    fi
+    [ "$(stat -c %Y "$STAGE2")" -ge $((START - 2)) ] || die "Stage 2 updater didn't rewrite $STAGE2"
     size=$(stat -L -c %s "$stage")
     [ "$(head -c "$size" "$STAGE2" | sha)" = "$(sha <"$stage")" ] || die "$STAGE2 doesn't start with $stage"
     if [ -n "$pinned" ] && [ -n "$need" ]; then
@@ -1094,6 +1201,8 @@ main() {
     verify
     plan
     confirm
+    PRE_AURORA_SHA=$(stage2_hash "$ESP/aurora/boot.bin")
+    PRE_M1N1_SHA=$(stage2_hash "$ESP/m1n1/boot.bin")
     install_kernel
     check_boot_chain
     remove_folder
