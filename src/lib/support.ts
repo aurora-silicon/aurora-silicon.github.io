@@ -63,16 +63,24 @@ export function getGroups(device: Device): FeatureGroup[] {
   let groups = support.profiles[device.profile] ?? support.profiles.laptop;
   if (device.generation === 'M1' || device.generation === 'M2') {
     groups = groups.map(group => {
-      const features = group.features.filter(feature => feature !== 'Ray tracing');
+      const features = group.features.filter(feature =>
+        feature !== 'Ray tracing' && !(device.soc === 't8103' && feature === 'ProRes encoding'));
       if (group.name === 'Platform') return { ...group, features: [...features, 'Secure Enclave'] };
       if (group.name === 'Display' || group.name === 'Display and input') return { ...group, features: [...features, 'USB-C display', 'Variable refresh rate'] };
       return { ...group, features };
     });
   }
+  if (device.model === 'Mac mini' && ['M4', 'M6'].includes(device.generation)) {
+    groups = groups.map(group =>
+      group.name === 'Connectivity'
+        ? { ...group, features: group.features.filter(feature => feature !== 'USB-A') }
+        : group);
+  }
   if (device.generation === 'M4' && device.profile === 'imac') {
     groups = groups.map(group => group.name === 'Display' ? { ...group, features: [...new Set([...group.features, 'External display'])] } : group);
   }
-  if ((device.generation === 'M4' && ['desktop', 'imac'].includes(device.profile)) ||
+  if ((['M1', 'M4', 'M6'].includes(device.generation) && device.profile === 'desktop') ||
+      (device.generation === 'M4' && device.profile === 'imac') ||
       (['M5 Pro', 'M5 Max'].includes(device.chip) && device.profile === 'desktop')) {
     groups = groups.map(group => group.name === 'Power' ? { ...group, features: [...new Set([...group.features, 'Fan control'])] } : group);
   }

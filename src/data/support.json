@@ -590,7 +590,7 @@
       },
       "Speakers": {
         "state": "works",
-        "note": "AppleJ813 AOP audio with 4 SN012776 amps (linux#1000, linux#1423)"
+        "note": "AppleJ813 AOP audio with 4 SN012776 amps under speakerguardd v2 (linux#1000, linux#1423, speakerguardd#309, 2026-12-07)"
       },
       "Microphone": {
         "state": "works",
@@ -609,16 +609,16 @@
         "note": "H.264, HEVC and VP9 on AVD (/dev/video11, hw version 40020) match software decoding (#1026)"
       },
       "Video encoding": {
-        "state": "partial",
-        "note": "Apple AVE encoder enabled in linux#1923 and linux#2325; probes and exposes /dev/video10 (firmware 26B123) on merged main (065904c137fa); live encode not yet re-tested on merged tip"
+        "state": "works",
+        "note": "H.264 and HEVC hardware encoding via Apple AVE (/dev/video14, firmware 26B123, h264_v4l2m2m and hevc_v4l2m2m) verified live on J813 (linux#1923, linux#2325, 2026-12-07)"
       },
       "Neural Engine": {
-        "state": "partial",
-        "note": "T8142 ANE enabled in linux#2325 with CLPC floor and engine bridge setup (linux#2865, linux#3008, linux#3009); 6 models bit-exact on J813 before merge in linux#3008, not yet re-run on merged main"
+        "state": "works",
+        "note": "H17 ANE (ane_t6021, ABI 3, firmware 27.2 26B123) runs on merged main (linux#2325, linux#2865, linux#3008, linux#3009, linux#4466) and drives live ISP MLVNR peer execution on J813 (2026-12-07)"
       },
       "External display": {
         "state": "works",
-        "note": "USB-C DisplayPort output with deep sleep recovery (linux#2135)"
+        "note": "USB-C DisplayPort output with DisplayPort audio (linux#3563) and deep sleep recovery (linux#2135, linux#4013)"
       },
       "Touch ID": {
         "state": "works",
@@ -627,6 +627,30 @@
       "Thunderbolt / USB4": {
         "state": "partial",
         "note": "native USB4 / PCIe tunneling (20 Gb/s x2, 3.0-3.3 GB/s NVMe) on the rear USB-C port across hotplug and deep sleep (linux#2142, aura#302, aura#435); front port pending"
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Apple ProRes hardware encoder (/dev/video11) and decoder (/dev/video12, id 0x40018) verified live encoding and decoding 1280x720 NV16 ProRes frames on J813 (2026-12-07)"
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "both apple-jpeg engines (/dev/video10 and /dev/video13, HWREV 0x110010) verified live encoding 1280x720 baseline JPEGs on J813 (2026-12-07)"
+      },
+      "Camera noise filter": {
+        "state": "works",
+        "note": "ISP-ANE MLVNR temporal/spatial denoising wired and active on T8142 J813 via H17 ANE peer endpoint (linux#4466, 2026-12-07)"
+      },
+      "Wake-on-WLAN": {
+        "state": "none",
+        "note": "Centauri N1 WoWLAN support is pending in open linux#3921 / linux#4873 (2026-12-07)"
+      },
+      "Low Power Mode": {
+        "state": "partial",
+        "note": "CLPC idle sampling, CPU floor and GPU busy-share ladder merged (linux#3710); capacity-scaled LPM ceiling remains in open linux#3873 (2026-12-07)"
+      },
+      "Secure boot": {
+        "state": "none",
+        "note": "not enforced yet; aura can sign and measure each boot stage (aura#133), but no release turns the check on"
       }
     },
     "j714s": {
@@ -1458,15 +1482,15 @@
       },
       "Display output": {
         "state": "works",
-        "note": "native drm/apple (apple-dcpib) USB-C DisplayPort alt mode on rear ports via tipd with mode setting, hotplug and flipped replug up to 2560x1440@60 (linux#1800, linux#2486, linux#2873, aura#498)"
+        "note": "native drm/apple (apple-dcpib) USB-C DisplayPort alt mode with DP audio on rear ports via tipd (linux#1800, linux#2486, linux#2873, linux#3613, aura#498, aura#722)"
       },
       "HDMI": {
         "state": "works",
-        "note": "native drm/apple (apple-dcpib) HDMI output alongside rear USB-C displays (linux#1800, linux#2486, linux#2873)"
+        "note": "native drm/apple (apple-dcpib) HDMI output with HDMI audio alongside rear USB-C displays (linux#1800, linux#2486, linux#2873, linux#3613)"
       },
       "Speaker": {
-        "state": "none",
-        "note": "disabled on purpose until speaker protection is set up for the J873g (aura#115, linux#1051)"
+        "state": "works",
+        "note": "internal speaker protected by speakerguardd v2 on AppleJ873 with AID48 Atsp and V/I sense gating (speakerguardd#298, live on J873g, 2026-12-07)"
       },
       "Headset jack": {
         "state": "partial",
@@ -1474,7 +1498,7 @@
       },
       "USB-C": {
         "state": "works",
-        "note": "USB 2 and USB 3.1 (10 Gb/s) on the front ports via ATC2 PHY (linux#1205, linux#1799, aura#498), and rear USB-C PD controllers with DisplayPort alt mode via tipd (linux#2486)"
+        "note": "USB 2 and USB 3.1 (10 Gb/s) on front and rear ports with SuperSpeed switching and DP alt mode via tipd (linux#1205, linux#1799, linux#2486, linux#3566, linux#3617, aura#498, aura#565)"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -1497,16 +1521,60 @@
         "note": "system suspend is not supported yet on T8152 (linux#2385)"
       },
       "GPU acceleration": {
-        "state": "partial",
-        "note": "OpenGL 4.6 Core and OpenGL ES 3.2 on Apple M6 (G18G B1) with Mesa aurora-wip (876b22c82bd) and linux main (linux#1652, linux#2850, linux#1851); 75 s GLES 3.1 render+compute smoke passed (427/427 readback checks, 0 GPU faults), full CTS not yet run"
+        "state": "works",
+        "note": "OpenGL 4.6 Core and OpenGL ES 3.2 on Apple M6 (G18G B1) enabled by default without bring-up flags (linux#3963, Mesa aurora-wip, 2026-12-07)"
       },
       "Vulkan": {
-        "state": "partial",
-        "note": "Borealis Vulkan 1.4.363 enumerates Apple M6 (G18G B1) with ray-tracing extensions advertised on merged main (065904c137fa) + Mesa aurora-wip (876b22c82bd); Vulkan CTS not yet run on M6"
+        "state": "works",
+        "note": "Borealis Vulkan 1.4.363 on Apple M6 (G18G B1) enabled by default (linux#3963); 99.98% pass rate on Vulkan CTS Stack 5 with Mesa aurora-wip"
       },
       "Video decoding": {
         "state": "partial",
         "note": "Kopsia V4L2 Request decoder 0x40030 merged in linux#2139 (/dev/video10, polled completion); H.264, HEVC/Main10, VP9 and AV1 verified in #2139, suspend and fault recovery not qualified"
+      },
+      "Fan control": {
+        "state": "works",
+        "note": "SMC hwmon exposes fan1_input/fan1_min/fan1_max/fan1_target (1000-4900 RPM, live 1000 RPM on J873g, 2026-12-07)"
+      },
+      "Ray tracing": {
+        "state": "partial",
+        "note": "VK_KHR_acceleration_structure, VK_KHR_ray_query and VK_KHR_ray_tracing_pipeline advertised by Borealis on Apple M6 (G18G B1); dedicated RT CTS qualification pending (2026-12-07)"
+      },
+      "Video encoding": {
+        "state": "partial",
+        "note": "Apple AVE Gen 19 H.264 and HEVC encoding verified live on J873g (1080p H.264 CBR 40.50 dB PSNR, HEVC CQP 45.60 dB PSNR, Chromium/Firefox WebRTC); pending merge in linux#5047 (2026-12-07)"
+      },
+      "ProRes encoding": {
+        "state": "none",
+        "note": "hardware block (apr,o0) is present in the J873g 27.2 ADT but not yet wired in Linux T8152 DT/driver (2026-12-07)"
+      },
+      "JPEG encoding": {
+        "state": "none",
+        "note": "two jpeg,t8101 engines are present in the J873g 27.2 ADT but not yet wired in Linux T8152 DT (2026-12-07)"
+      },
+      "Neural Engine": {
+        "state": "none",
+        "note": "T8152 ANE (iop-ane,ascwrap-v8) is present in the J873g 27.2 ADT but not yet wired in Linux (2026-12-07)"
+      },
+      "Wake-on-WLAN": {
+        "state": "none",
+        "note": "depends on T8152 system suspend and Centauri N1 WoWLAN (linux#2385, linux#3921)"
+      },
+      "Low Power Mode": {
+        "state": "none",
+        "note": "not yet wired on T8152"
+      },
+      "Passkeys": {
+        "state": "none",
+        "note": "T8152 Secure Enclave is not yet wired in t8152-j873g.dts (2026-12-07)"
+      },
+      "Encrypted disk unlock": {
+        "state": "none",
+        "note": "T8152 Secure Enclave is not yet wired in t8152-j873g.dts (2026-12-07)"
+      },
+      "Secure boot": {
+        "state": "none",
+        "note": "not enforced yet; aura can sign and measure each boot stage (aura#133), but no release turns the check on"
       }
     },
     "j413": {
@@ -1788,7 +1856,7 @@
       },
       "Secure Enclave": {
         "state": "works",
-        "note": ""
+        "note": "apple-sep enabled in t8103-j313.dts, exposing /dev/sep-bio, /dev/sep-key and /dev/sep-pnon on 7.3.0-9-aurora (2026-12-07)"
       },
       "USB-C display": {
         "state": "works",
@@ -1828,7 +1896,7 @@
       },
       "Speakers": {
         "state": "works",
-        "note": "Confirmed by Aurora, 2026-10-21"
+        "note": "stereo speakers under speakerguardd v2 on AppleJ313 (speakerguardd#310, live on 7.3.0-9-aurora, 2026-12-07)"
       },
       "Microphone": {
         "state": "works",
@@ -1859,8 +1927,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "s2idle and suspend-to-RAM (deep sleep) enabled by default on T8103 J313 (linux#3172, linux#3970, live apple-sleep deep default on 7.3.0-9-aurora, 2026-12-07)"
       },
       "GPU acceleration": {
         "state": "works",
@@ -1872,7 +1940,23 @@
       },
       "Video decoding": {
         "state": "works",
-        "note": "Confirmed by Aurora, 2026-10-21"
+        "note": "H.264, HEVC and VP9 via apple-avd with DMA coherency (linux#3839)"
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "H.264 and HEVC hardware encoding via Apple AVE (/dev/video15, h264_v4l2m2m and hevc_v4l2m2m) verified live on J313 running 7.3.0-9-aurora (2026-12-07)"
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "both apple-jpeg engines (/dev/video10 and /dev/video13, HWREV 0xd2013) verified live encoding 640x480 JPEGs on J313 running 7.3.0-9-aurora (2026-12-07)"
+      },
+      "Neural Engine": {
+        "state": "untested",
+        "note": "ane driver binds (26bc04000.ane, DART containment armed) and exposes /dev/accel/accel0 on 7.3.0-9-aurora; model execution not yet tested on this board (2026-12-07)"
+      },
+      "Secure boot": {
+        "state": "none",
+        "note": "not enforced yet; aura can sign and measure each boot stage (aura#133), but no release turns the check on"
       }
     },
     "j316s": {
@@ -2814,7 +2898,7 @@
     "j274": {
       "Display output": {
         "state": "works",
-        "note": "USB-C and HDMI"
+        "note": "USB-C DisplayPort alt mode and HDMI with macOS 27.2 (26B123) live handoff (aura#564, aura#566, linux#3567, linux#3554)"
       },
       "HDMI": {
         "state": "works",
@@ -2822,15 +2906,15 @@
       },
       "Video decoding": {
         "state": "works",
-        "note": "4K H.264"
+        "note": "4K H.264, HEVC and VP9 via apple-avd with DMA coherency (linux#3839)"
       },
       "Thunderbolt / USB4": {
         "state": "works",
         "note": ""
       },
       "Secure Enclave": {
-        "state": "works",
-        "note": ""
+        "state": "partial",
+        "note": "apple-sep driver builds for T8103, but &sep is not yet enabled in t8103-j274.dts (unlike sibling J313; 2026-12-07)"
       },
       "USB-C display": {
         "state": "works",
@@ -2854,7 +2938,7 @@
       },
       "Speaker": {
         "state": "works",
-        "note": "Confirmed by Aurora, 2026-10-21"
+        "note": "internal speaker under speakerguardd v2 on AppleJ274 (2026-12-07)"
       },
       "Headset jack": {
         "state": "works",
@@ -2882,7 +2966,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": "s2idle works; T8103 suspend-to-RAM (linux#3172) is wired on sibling J313 but &sleep is not yet enabled in t8103-j274.dts (2026-12-07)"
       },
       "GPU acceleration": {
         "state": "works",
@@ -2891,6 +2975,26 @@
       "Vulkan": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Fan control": {
+        "state": "works",
+        "note": "SMC hwmon exposes fan1_input/fan1_min/fan1_max/fan1_target (1700-4499 RPM, live 1702 RPM on J274, 2026-12-07)"
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "H.264 and HEVC up to 1080p via Apple AVE on macOS 27.2 (26B123) firmware (linux#5057; live FFmpeg VA-API 1080p H.264 CBR 40.57 dB PSNR and HEVC CQP 49.16 dB PSNR, 0 DART/AVE errors, 2026-12-07)"
+      },
+      "JPEG encoding": {
+        "state": "untested",
+        "note": "both apple-jpeg engines are described in t8103-peripherals.dtsi and verified on sibling T8103 J313; not yet tested on J274"
+      },
+      "Neural Engine": {
+        "state": "untested",
+        "note": "ane driver binds and exposes /dev/accel/accel0 on J274; model execution not yet tested on this board (2026-12-07)"
+      },
+      "Secure boot": {
+        "state": "none",
+        "note": "not enforced yet; aura can sign and measure each boot stage (aura#133), but no release turns the check on"
       }
     },
     "j493": {
