@@ -119,6 +119,33 @@ class SwitchPackages(unittest.TestCase):
             out = subprocess.check_output(['sh', '-c', cmd], text=True).strip()
             self.assertEqual(out, f'{esp}/aurora/boot.bin')
 
+        # 3. Legacy-only ESP backed up under m1n1/, updater then writes aurora/boot.bin:
+        # rollback instructions must keep pointing at the existing m1n1/boot.bin.pre-aurora.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            esp = root / 'esp'
+            (esp / 'm1n1').mkdir(parents=True)
+            (esp / 'm1n1/boot.bin').write_bytes(b'OLD-M1N1-STAGE2')
+            aura_bin = root / 'aura.bin'
+            aura_bin.write_bytes(b'NEW-AURA-PREFIX')
+            cmd = (
+                source
+                + f'\nSUDO=\nESP="{esp}"\nkernel=7.3.0-aurora\n'
+                + 'back_up_stage2\n'
+                + 'pre_a=$(stage2_hash "$ESP/aurora/boot.bin")\n'
+                + 'pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")\n'
+                + 'mkdir -p "$ESP/aurora"\n'
+                + 'printf "NEW-AURA-PREFIX+DTB" > "$ESP/aurora/boot.bin"\n'
+                + f'STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "{aura_bin}")\n'
+                + 'resolve_backup\n'
+                + 'finish\n'
+            )
+            out = subprocess.check_output(['sh', '-c', cmd], text=True)
+            self.assertTrue((esp / 'm1n1/boot.bin.pre-aurora').is_file())
+            self.assertFalse((esp / 'aurora/boot.bin.pre-aurora').exists())
+            self.assertIn('copy m1n1/boot.bin.pre-aurora over', out)
+            self.assertNotIn('aurora/boot.bin.pre-aurora', out)
+
     def test_rescue_pick_stage2_selects_written_legacy_image_on_equal_mtime(self):
         rescue = (ROOT / 'public' / 'rescue.sh').read_text()
         # Extract both embedded install.sh scripts (Fedora and ALARM).

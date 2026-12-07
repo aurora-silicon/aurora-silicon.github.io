@@ -255,6 +255,19 @@ EOF
     done
 }
 
+resolve_backup() {
+    if $SUDO test -s "$STAGE2.pre-aurora"; then
+        BACKUP="$STAGE2.pre-aurora"
+    elif [ -z "$BACKUP" ] || ! $SUDO test -s "$BACKUP"; then
+        for rel in aurora/boot.bin.pre-aurora m1n1/boot.bin.pre-aurora; do
+            if $SUDO test -s "$ESP/$rel"; then
+                BACKUP="$ESP/$rel"
+                break
+            fi
+        done
+    fi
+}
+
 check_boot_chain() {
     say "Checking the boot chain"
     kernel=$(rpm -q kernel-aurora-core --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' | sort -V | tail -n 1)
@@ -275,7 +288,7 @@ check_boot_chain() {
     run_stage2_updater
     AURA=$(find_aura_bin) || die "Aurora Stage 2 binary not found"
     STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "$AURA") || die "Stage 2 boot.bin not found on $ESP"
-    BACKUP="$STAGE2.pre-aurora"
+    resolve_backup
     # boot.bin starts with the Stage 2 binary, followed by device trees and U-Boot.
     $SUDO cmp -s -n "$($SUDO stat -L -c %s "$AURA")" "$AURA" "$STAGE2" || die "$STAGE2 is not Aurora's Stage 2"
 }
