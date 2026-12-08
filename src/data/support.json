@@ -625,8 +625,8 @@
         "note": "Secure Enclave SPI2 fingerprint sensor (linux#1732); enrollment and matching survive reboots and deep sleep"
       },
       "Thunderbolt / USB4": {
-        "state": "partial",
-        "note": "native USB4 / PCIe tunneling (20 Gb/s x2, 3.0-3.3 GB/s NVMe) on the rear USB-C port across hotplug and deep sleep (linux#2142, aura#302, aura#435); front port pending"
+        "state": "works",
+        "note": "native USB4 / PCIe tunneling (20 Gb/s x2, 3.0-3.3 GB/s NVMe) on both rear (linux#2142) and front (linux#2238) USB-C ports across hotplug and deep sleep (aura#302, aura#435); both acio0 (front, Gen2/3 CL0 + thunderbolt0 peer link) and acio1 (rear) verified live on J813 (2026-12-08)"
       },
       "ProRes encoding": {
         "state": "works",
@@ -1545,8 +1545,8 @@
         "note": "Apple AVE Gen 19 H.264 and HEVC encoding merged in linux#5047 and verified live on J873g (1080p H.264 CBR 40.50 dB PSNR, HEVC CQP 45.60 dB PSNR, Chromium/Firefox WebRTC, 2026-12-07)"
       },
       "ProRes encoding": {
-        "state": "partial",
-        "note": "T8152 Apple ProRes hardware codec (apr,o0) merged in linux#5071 and verified live on J873g; APRI firmware extraction approved in open aurora-installer#376 (2026-12-07)"
+        "state": "works",
+        "note": "T8152 Apple ProRes hardware codec (apr,o0) merged in linux#5071 with APRI firmware extraction merged in aurora-installer#376 and verified live on J873g (2026-12-08)"
       },
       "JPEG encoding": {
         "state": "works",
@@ -1561,8 +1561,8 @@
         "note": "depends on T8152 system suspend and Centauri N1 WoWLAN (linux#2385, linux#3921)"
       },
       "Low Power Mode": {
-        "state": "partial",
-        "note": "CLPC low-power profile and SMC zETM notice merged in linux#5089 and verified live on J873g (P/M 3696 MHz ceiling, 12-core PHPC held at 8.27-8.42 W vs 24.82 W balanced); Aura T8152 ADT injection pending in open aura#726 (2026-12-08)"
+        "state": "works",
+        "note": "CLPC low-power profile and SMC zETM notice merged in linux#5089 with Aura T8152 ADT injection merged in aura#726 and verified live on J873g (P/M 3696 MHz ceiling, 12-core PHPC held at 8.27-8.42 W vs 24.82 W balanced, 2026-12-08)"
       },
       "Passkeys": {
         "state": "partial",
