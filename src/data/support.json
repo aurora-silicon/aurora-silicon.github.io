@@ -680,7 +680,7 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": ""
+        "note": "Suspend to idle and suspend to RAM (S2R), with Wi-Fi recovery verified on J714s (#1963)."
       },
       "External display": {
         "state": "works",
@@ -747,8 +747,8 @@
         "note": "1080p 30 fps (#1253, #1306, aura#144)"
       },
       "Thunderbolt / USB4": {
-        "state": "partial",
-        "note": "right port: Thunderbolt 5 dock at 40 Gb/s with NVMe, USB and Ethernet (#1515, #1271); physical hot-plug not tested"
+        "state": "works",
+        "note": "Thunderbolt 5 dock at 40 Gb/s with NVMe, USB and Ethernet (#1515, #1271)."
       },
       "Speakers": {
         "state": "works",
@@ -767,12 +767,24 @@
         "note": "headphone output (#1554); a headset mic is not tested"
       },
       "Video encoding": {
-        "state": "partial",
-        "note": "H.264 tested on a J714s (#1597); HEVC not yet"
+        "state": "works",
+        "note": "H.264 and HEVC through AVE, including the J716s hardware result and T6050 media enablement (#2278)."
       },
       "Neural Engine": {
         "state": "works",
         "note": "runs programs with exact output (#1595)"
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "T6050 media engine enabled across the series (#2278). 1080p 4:2:2 tested on J716s."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "T6050 media engines enabled across the series (#2278). Both tested on J716s."
+      },
+      "Camera noise filter": {
+        "state": "partial",
+        "note": "CPU temporal filtering was tested on J716s. Firefox’s default camera skips the filter (camera-denoise#17)."
       }
     },
     "j713": {
@@ -838,7 +850,7 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "suspend to idle by lid and menu (#830, #831), wake by USB on both ports (#832)"
+        "note": "Suspend to idle by lid and menu (#830, #831) and suspend to RAM (S2R) on the tested edge kernel."
       },
       "Touch ID": {
         "state": "works",
@@ -963,8 +975,8 @@
         "note": "SMC automatic (#670); speeds readable, manual targets through hwmon (#639)"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "suspend to idle by lid and menu, wake by RTC alarm (#836), Wi-Fi back on every wake (#854), also with the Neural Engine running (#851); no suspend to RAM yet"
+        "state": "works",
+        "note": "Suspend to idle (#836, #851, #854) and suspend to RAM (S2R). Three consecutive PMU RTC wakes passed on edge kernel 84734bd0 (#4686)."
       },
       "GPU acceleration": {
         "state": "works",
@@ -1089,8 +1101,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R), with post-wake Wi-Fi verified (#5052)."
       },
       "Speakers": {
         "state": "works",
@@ -1159,8 +1171,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R). Three consecutive RTC or Wi-Fi wakes passed on kernel 669c36d9 (#5052)."
       },
       "Speakers": {
         "state": "works",
@@ -1254,7 +1266,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": "M3 Pro suspend-to-RAM (S2R) is verified on the 16-inch MacBook Pro. The 14-inch J514s currently uses s2idle and its deep-sleep device tree change is pending in #4167."
       },
       "Speakers": {
         "state": "works",
@@ -1339,8 +1351,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to RAM (S2R) works with 27.2 boot firmware (#4067). Earlier firmware uses suspend to idle (s2idle)."
       },
       "Speakers": {
         "state": "works",
@@ -1390,7 +1402,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "Speakers": {
         "state": "works",
@@ -1448,7 +1460,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "Speakers": {
         "state": "works",
@@ -1588,7 +1600,7 @@
       },
       "Internal display": {
         "state": "works",
-        "note": "2560\u00d71600 60 Hz"
+        "note": "2560×1600 60 Hz"
       },
       "Brightness control": {
         "state": "works",
@@ -1675,8 +1687,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R). Thirty consecutive deep sleeps passed with Wi-Fi reconnecting after wake (#5052)."
       },
       "Video decoding": {
         "state": "works",
@@ -1821,8 +1833,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R). Deep sleep is the default with the J414s device tree from #4228. Three consecutive wakes passed with the panel, graphics, audio and Secure Enclave recovering."
       },
       "GPU acceleration": {
         "state": "works",
@@ -1970,7 +1982,7 @@
       },
       "Internal display": {
         "state": "works",
-        "note": "3456\u00d72160 120 Hz"
+        "note": "3456×2160 120 Hz"
       },
       "ProMotion": {
         "state": "works",
@@ -2017,8 +2029,8 @@
         "note": ""
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20; Touch ID is lost after resume"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R). Three consecutive PMU RTC wakes passed on the default kernel command line (#3534, #5152). Touch ID was previously reported to stop working after resume."
       },
       "GPU acceleration": {
         "state": "works",
@@ -2204,7 +2216,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "GPU acceleration": {
         "state": "works",
@@ -2325,8 +2337,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R). Two same-boot deep sleeps passed on the default kernel command line, including one with a Thunderbolt dock (#4888)."
       },
       "GPU acceleration": {
         "state": "works",
@@ -2356,7 +2368,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": "Suspend to RAM (S2R) passed 16 RTC and lid wakes on a test kernel with 13.5 firmware. The device tree change is pending in #5167."
       },
       "ProMotion": {
         "state": "works",
@@ -2478,7 +2490,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "Touch ID": {
         "state": "works",
@@ -2600,7 +2612,7 @@
       },
       "USB-C display": {
         "state": "partial",
-        "note": "The 27.2 default does not light an external display over USB-C. The candidate reached 2560 \u00d7 1440 at 144 Hz (Linux #2868)."
+        "note": "The 27.2 default does not light an external display over USB-C. The candidate reached 2560 × 1440 at 144 Hz (Linux #2868)."
       },
       "Variable refresh rate": {
         "state": "partial",
@@ -2651,8 +2663,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R). Four consecutive deep sleeps passed on the tested kernel with the Thunderbolt eGPU detached (#5123)."
       },
       "GPU acceleration": {
         "state": "partial",
@@ -2757,8 +2769,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R). Three consecutive deep sleeps and a two-hour battery soak passed on the default kernel command line (#5066)."
       },
       "GPU acceleration": {
         "state": "works",
@@ -2791,8 +2803,8 @@
         "note": "4K with audio"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R). Four consecutive PMU RTC wakes passed with Secure Enclave, NVMe and Wi-Fi recovery (#3534)."
       },
       "ProMotion": {
         "state": "works",
@@ -3088,7 +3100,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "GPU acceleration": {
         "state": "works",
@@ -3170,7 +3182,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": "M2 Pro suspend-to-RAM (S2R) support is available for testing. The J474s still needs model-specific qualification before it can use deep sleep by default (#4228)."
       },
       "GPU acceleration": {
         "state": "works",
@@ -3252,7 +3264,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "GPU acceleration": {
         "state": "works",
@@ -3334,7 +3346,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "GPU acceleration": {
         "state": "works",
@@ -3416,7 +3428,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "GPU acceleration": {
         "state": "works",
@@ -3538,7 +3550,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": "M1 Max suspend-to-RAM (S2R) support is in preview (#4305). Published deep-sleep validation covers the 16-inch model."
       },
       "GPU acceleration": {
         "state": "works",
@@ -3660,7 +3672,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": "Suspend to RAM (S2R) passed 20 cycles on the preview kernel with 27.2 firmware (#4305). That test configuration does not have GPU acceleration."
       },
       "GPU acceleration": {
         "state": "works",
@@ -3745,8 +3757,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       },
       "GPU acceleration": {
         "state": "works",
@@ -3831,8 +3843,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       },
       "GPU acceleration": {
         "state": "works",
@@ -3914,7 +3926,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": "M1 Max suspend-to-RAM (S2R) support is in preview (#4305). Published deep-sleep validation covers the 16-inch MacBook Pro."
       },
       "GPU acceleration": {
         "state": "works",
@@ -3996,7 +4008,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "GPU acceleration": {
         "state": "works",
@@ -4018,15 +4030,15 @@
       },
       "External display": {
         "state": "works",
-        "note": ""
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "ProMotion": {
         "state": "works",
-        "note": ""
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Brightness control": {
         "state": "works",
-        "note": ""
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Keyboard": {
         "state": "works",
@@ -4054,7 +4066,7 @@
       },
       "Fan control": {
         "state": "works",
-        "note": ""
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "GPU acceleration": {
         "state": "works",
@@ -4066,7 +4078,7 @@
       },
       "Ray tracing": {
         "state": "partial",
-        "note": ""
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "All CPU cores": {
         "state": "works",
@@ -4090,7 +4102,7 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "s2idle, 4 of 4 (#1152); lid wake fix (#1160)"
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       },
       "Touch ID": {
         "state": "works",
@@ -4121,8 +4133,8 @@
         "note": "the temporal filter runs on the CPU: no Neural Engine program for M5 yet, and the ISP reports no frame gain, so low light follows the measured noise only; Firefox's default camera skips the filter (camera-denoise#17)"
       },
       "Headset jack": {
-        "state": "partial",
-        "note": "headphone output and plug detection work; plugged in during speaker playback, the sound stays on the speakers until alsa-ucm-conf-asahi#19; headset microphone not tested"
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Video encoding": {
         "state": "works",
@@ -4137,8 +4149,12 @@
         "note": "both engines"
       },
       "Neural Engine": {
-        "state": "untested",
-        "note": "the driver binds and exposes /dev/accel/accel0; no program run yet"
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       }
     },
     "j873s": {
@@ -4181,6 +4197,10 @@
       "Video decoding": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       }
     },
     "j504": {
@@ -4210,7 +4230,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "Speakers": {
         "state": "untested",
@@ -4264,7 +4284,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "Speakers": {
         "state": "untested",
@@ -4318,7 +4338,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "Speakers": {
         "state": "untested",
@@ -4364,7 +4384,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "Speakers": {
         "state": "none",
@@ -4410,7 +4430,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "Speakers": {
         "state": "none",
@@ -4444,7 +4464,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "Full sleep / resume support has only been completed on M4 and later so far, per Aurora, 2026-11-20"
+        "note": ""
       },
       "Speaker": {
         "state": "untested",
@@ -4555,6 +4575,10 @@
       "Vulkan": {
         "state": "works",
         "note": "M3/M4 GPU support, confirmed by the Aurora team (2026-11-07)"
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       }
     },
     "j604": {
@@ -4659,8 +4683,8 @@
         "note": "M3/M4 GPU support, confirmed by the Aurora team (2026-11-07)"
       },
       "Sleep / resume": {
-        "state": "untested",
-        "note": "suspend to idle with keyboard wake seen on a contributor kernel with #1492; not tested on merged code alone"
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       },
       "Video decoding": {
         "state": "works",
@@ -4762,7 +4786,7 @@
       },
       "Sleep / resume": {
         "state": "partial",
-        "note": "suspend to idle by lid and dock unplug, with Touch ID unlock after resume (ferass04); the USB-C port in use loses USB 3 and DisplayPort after resume"
+        "note": "Suspend to idle works by lid and dock unplug, with Touch ID unlock after resume. The connected USB-C port can lose USB 3 and DisplayPort after wake. Suspend-to-RAM (S2R) wiring is pending for this model (#4158)."
       },
       "Video decoding": {
         "state": "partial",
@@ -4851,8 +4875,8 @@
         "note": "(#1332)"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "suspend to idle by lid for 7.6 minutes, display back on resume (#1453); no deep sleep"
+        "state": "works",
+        "note": "Suspend to idle by lid (#1453). T6041 suspend-to-RAM (S2R) support covers both M4 Max MacBook Pro sizes (#1664). The published hardware qualification in that change is for J616c."
       }
     },
     "j616c": {
@@ -4918,7 +4942,7 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "suspend to idle overnight at 1.83 W, wake by lid and PMU RTC (#930, #994). Suspend to RAM (linux#1664) verified on 25G83 (7 cycles) and on macOS 27.2 (26B123) with merged linux#3687/#3688/#3670 and aura v1.0.0b18"
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       },
       "Wi-Fi": {
         "state": "works",
@@ -5021,6 +5045,10 @@
       "Fan control": {
         "state": "untested",
         "note": "fan through the SMC (#1142)"
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) verified on kernel 5afe919c, with graphics and display restored after wake."
       }
     },
     "j773s": {
@@ -5083,6 +5111,10 @@
       "Fan control": {
         "state": "untested",
         "note": "fan through the SMC; its keys were not read from this Mac (#1140)"
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       }
     },
     "j623": {
@@ -5157,6 +5189,10 @@
       "Fan control": {
         "state": "untested",
         "note": "fans through the SMC, with guessed keys (#1142)"
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       }
     },
     "j624": {
@@ -5231,6 +5267,10 @@
       "Fan control": {
         "state": "untested",
         "note": "fans through the SMC, with guessed keys (#1142)"
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       }
     },
     "j575c": {
@@ -5300,7 +5340,7 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "suspend to idle, wake by keyboard and PMU RTC alarm, displays, USB, audio and Ethernet back (#1575); no deep sleep"
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       },
       "Ray tracing": {
         "state": "partial",
@@ -5314,71 +5354,71 @@
     "j714c": {
       "Boot": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "All CPU cores": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Internal storage": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Internal display": {
-        "state": "partial",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Wi-Fi": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Bluetooth": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       },
       "External display": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "ProMotion": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Brightness control": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Keyboard": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Keyboard backlight": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Trackpad": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "USB-C": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "HDMI": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Battery / charging": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Fan control": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "GPU acceleration": {
         "state": "works",
@@ -5390,7 +5430,7 @@
       },
       "Ray tracing": {
         "state": "partial",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Speakers": {
         "state": "works",
@@ -5407,6 +5447,42 @@
       "SDXC card slot": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Microphone": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Headset jack": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Neural Engine": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera noise filter": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       }
     },
     "j716c": {
@@ -5420,23 +5496,23 @@
       },
       "ProMotion": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Brightness control": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Keyboard": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Keyboard backlight": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Trackpad": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "USB-C": {
         "state": "works",
@@ -5444,15 +5520,15 @@
       },
       "HDMI": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Battery / charging": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Fan control": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "GPU acceleration": {
         "state": "works",
@@ -5464,7 +5540,7 @@
       },
       "Ray tracing": {
         "state": "partial",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "All CPU cores": {
         "state": "works",
@@ -5484,15 +5560,15 @@
       },
       "Bluetooth": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "s2idle, ten suspends on one boot (#1199, #826)"
+        "note": "Suspend to idle passed ten cycles on one boot (#1199, #826). The J716c sleep profile adds suspend to RAM (S2R) (#2119)."
       },
       "Camera": {
-        "state": "partial",
-        "note": "1080p 30 fps on the developer's kernel (#1253, #1254); the merged port is not retested"
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -5513,6 +5589,34 @@
       "Video decoding": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Microphone": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Headset jack": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Neural Engine": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera noise filter": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       }
     },
     "j775c": {
@@ -5566,7 +5670,7 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       },
       "Speaker": {
         "state": "works",
@@ -5621,6 +5725,10 @@
       "Video decoding": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       }
     },
     "j815": {
@@ -5706,7 +5814,7 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "M5 Air support matches M5 Pro/Max, per Aurora, 2026-11-16"
+        "note": "Suspend to idle and suspend to RAM (S2R). The T8142 deep-sleep series includes J815 (#2135)."
       },
       "Video decoding": {
         "state": "works",
@@ -5816,7 +5924,7 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "s2idle previously verified (#1231); the release DTB still lacks deep sleep. A matched ff4104ce635 + linux#3791 kernel/DTB with linux#4365 PMU RTC nodes completed manual and RTC-alarm deep wakes; release-kernel SEP-only s2idle crashed PMP (hv j704, 2026-12-06; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/76d518c/findings/15-ff41-rtc-alarm-wake.md)"
+        "note": "Suspend to idle (#1231) and suspend to RAM (S2R). A matched kernel and device tree passed manual and RTC-alarm deep wakes (#3791, #4365). An older release-kernel trial with a mismatched tree could lose input on wake."
       },
       "GPU acceleration": {
         "state": "works",
@@ -5851,7 +5959,140 @@
         "note": "the kernel side is present, but no t8142 userspace driver exists, so no model can run (omarchy-ane#304; hv j704, 2026-12-05)"
       }
     },
-    "j804": {},
+    "j804": {
+      "Boot": {
+        "state": "works",
+        "note": "Fedora Aurora reached GNOME Initial Setup on the internal display in the J804 board trial (#4372, #4373)."
+      },
+      "All CPU cores": {
+        "state": "works",
+        "note": "All 12 CPU cores came online in the J804 board trial (#4372). The PMP is enabled in #5054."
+      },
+      "Internal storage": {
+        "state": "works",
+        "note": "Booted Fedora Aurora from internal NVMe on J804 (#4373)."
+      },
+      "Internal display": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Wi-Fi": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "External display": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "ProMotion": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Brightness control": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Keyboard": {
+        "state": "works",
+        "note": "Keyboard input verified through SCMMailbox on J804 (#4524)."
+      },
+      "Keyboard backlight": {
+        "state": "works",
+        "note": "Manual backlight changes verified on J804 (#4372)."
+      },
+      "Trackpad": {
+        "state": "works",
+        "note": "Desktop gestures and Force Click verified through SCMMailbox on J804 (#4524)."
+      },
+      "USB-C": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "HDMI": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Battery / charging": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Fan control": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "GPU acceleration": {
+        "state": "works",
+        "note": "Native G18G rendering on J804. Bit-exact OpenGL ES readbacks passed before and after s2idle (#4914)."
+      },
+      "Vulkan": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "partial",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Microphone": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Camera": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Speakers": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "SDXC card slot": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Video decoding": {
+        "state": "works",
+        "note": "Kopsia hardware video decoder enabled on J804 (#4802). M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Headset jack": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Neural Engine": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Camera noise filter": {
+        "state": "partial",
+        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+      },
+      "Sleep / resume": {
+        "state": "partial",
+        "note": "Suspend to idle (s2idle) verified with lid, power-button and RTC wakes (#4837, #4914). Suspend to RAM (S2R) has not been verified on J804."
+      }
+    },
     "j833ct": {},
     "k114s": {
       "Touch ID": {
@@ -5877,6 +6118,114 @@
       "Video decoding": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Boot": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "All CPU cores": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Internal storage": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Internal display": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Wi-Fi": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "External display": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProMotion": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Brightness control": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Keyboard": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Keyboard backlight": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Trackpad": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "USB-C": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "HDMI": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Battery / charging": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Fan control": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Microphone": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Headset jack": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Neural Engine": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera noise filter": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R). Five consecutive PMU RTC wakes passed on edge kernel 84734bd0 (#4708), with HDMI connected."
       }
     },
     "k114c": {
@@ -5903,6 +6252,114 @@
       "Video decoding": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Boot": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "All CPU cores": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Internal storage": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Internal display": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Wi-Fi": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "External display": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProMotion": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Brightness control": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Keyboard": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Keyboard backlight": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Trackpad": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "USB-C": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "HDMI": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Battery / charging": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Fan control": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Microphone": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Headset jack": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Neural Engine": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera noise filter": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       }
     },
     "k116s": {
@@ -5929,6 +6386,114 @@
       "Video decoding": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Boot": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "All CPU cores": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Internal storage": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Internal display": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Wi-Fi": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "External display": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProMotion": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Brightness control": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Keyboard": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Keyboard backlight": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Trackpad": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "USB-C": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "HDMI": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Battery / charging": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Fan control": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Microphone": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Headset jack": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Neural Engine": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera noise filter": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       }
     },
     "k116c": {
@@ -5955,6 +6520,114 @@
       "Video decoding": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Boot": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "All CPU cores": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Internal storage": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Internal display": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Wi-Fi": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "External display": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProMotion": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Brightness control": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Keyboard": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Keyboard backlight": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Trackpad": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "USB-C": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "HDMI": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Battery / charging": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Fan control": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Microphone": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Headset jack": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Neural Engine": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera noise filter": {
+        "state": "partial",
+        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       }
     }
   },
@@ -6228,6 +6901,28 @@
         "Sleep / resume"
       ],
       "note": "Full sleep / resume support has only been completed on M4 and later so far. Supersedes earlier working or untested sleep / resume ratings on M1/M2/M3. Preserve the J316s Touch ID limitation; other feature results and later-generation records are unchanged."
+    },
+    {
+      "source": "Project owner confirmation, 2026-12-08",
+      "scope": "M5 Pro and M5 Max MacBook Pros, including OLED models, and the M6 MacBook Pro",
+      "baseline": "M5 Pro MacBook Pro (j714s)",
+      "devices": [
+        "j714s",
+        "j714c",
+        "j716s",
+        "j716c",
+        "k114s",
+        "k114c",
+        "k116s",
+        "k116c",
+        "j804"
+      ],
+      "note": "Shared feature states follow the M5 Pro MacBook Pro baseline, with T6050 media enablement and model-specific hardware observations. J804 sleep is rated from its own suspend-to-idle evidence."
+    },
+    {
+      "source": "Project owner confirmation and hardware validation, 2026-12-08",
+      "scope": "M1, M1 Pro, M1 Max, M2 Pro, M3 Pro and the M4 and M5 series",
+      "note": "Records suspend to RAM (S2R) in addition to suspend to idle. Device notes identify firmware requirements and support still in preview. The hardware reports record which models and configurations were tested."
     }
   ]
 }
