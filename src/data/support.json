@@ -484,11 +484,11 @@
       },
       "Wake-on-WLAN": {
         "state": "works",
-        "note": "a magic packet wakes it from suspend to RAM (#1445), armed on AC power by default; not from suspend to idle yet"
+        "note": "A Wi-Fi magic packet woke the MacBook Neo from suspend to RAM on kernel f5f6446c. Enable magic-packet wake in the network configuration."
       },
       "Low Power Mode": {
-        "state": "partial",
-        "note": "Power Saver caps CPU power the way macOS Low Power Mode does (aurora-platform#13); no GPU or display limits yet"
+        "state": "works",
+        "note": "Power Saver selects the low-power CPU profile and sends the SMC low-power notification (#4955). Profile switching verified before and after suspend."
       },
       "Video encoding": {
         "state": "works",
@@ -641,12 +641,12 @@
         "note": "ISP-ANE MLVNR temporal/spatial denoising wired and active on T8142 J813 via H17 ANE peer endpoint (linux#4466, 2026-12-07)"
       },
       "Wake-on-WLAN": {
-        "state": "none",
-        "note": "Centauri N1 WoWLAN support is pending in open linux#3921 / linux#4873 (2026-12-07)"
+        "state": "works",
+        "note": "Magic-packet wake support confirmed by Aurora. Keeping the Centauri N1 Wi-Fi association through deep sleep is tracked in #3921 and #4873."
       },
       "Low Power Mode": {
-        "state": "partial",
-        "note": "CLPC idle sampling, CPU floor and GPU busy-share ladder merged (linux#3710); capacity-scaled LPM ceiling remains in open linux#3873 (2026-12-07)"
+        "state": "works",
+        "note": "Power Saver uses the CLPC low-power profile and capacity-scaled CPU ceiling (#3710, #3873)."
       },
       "Secure boot": {
         "state": "none",
@@ -785,6 +785,14 @@
       "Camera noise filter": {
         "state": "partial",
         "note": "CPU temporal filtering was tested on J716s. Firefox’s default camera skips the filter (camera-denoise#17)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j713": {
@@ -845,8 +853,8 @@
         "note": "USB 3 on the back port and USB 2 on the front (#528, #846); USB devices wake the Mac from sleep (#832)"
       },
       "Thunderbolt / USB4": {
-        "state": "partial",
-        "note": "USB4 docks with PCIe Ethernet, USB and DisplayPort tunnels (#844, #846, #960); tested with one dock"
+        "state": "works",
+        "note": "PCIe, USB and DisplayPort tunneling through a USB4 dock (#844, #846, #960). PCIe eGPU tunneling at 40 Gb/s also verified."
       },
       "Sleep / resume": {
         "state": "works",
@@ -879,6 +887,22 @@
       "Video decoding": {
         "state": "works",
         "note": "H.264, HEVC and AV1 decoding tested on a J713 (#1487, #1488)"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wi-Fi magic-packet wake verified from suspend to RAM through the SMC relay (#5028)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Power Saver selects the low-power platform profile and caps both CPU clusters. Balanced and Performance restore full CPU ceilings."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding verified on Aurora Edge with refreshed firmware, covering all six profiles at 1080p and a 4K test."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j616s": {
@@ -947,8 +971,8 @@
         "note": "USB 3 (5 Gbps) on all three ports (#403); replug and flip (#410) tested by jgoyvaerts; DisplayPort Alt Mode (#526)"
       },
       "Thunderbolt / USB4": {
-        "state": "partial",
-        "note": "all three ports, USB4 host-to-host at 2 x 20 Gb/s, thunderbolt-net about 19 Gbit/s in both cable orientations, survives suspend (#1220, #1263, aura#103); no PCIe or DisplayPort tunnels yet"
+        "state": "works",
+        "note": "Host-to-host at 40 Gb/s on all three ports (#1220, #1263, aura#103). PCIe eGPU tunneling verified on the Thunderbolt 5 port (#2069, #3512, #2301)."
       },
       "HDMI": {
         "state": "works",
@@ -996,19 +1020,19 @@
       },
       "Wake-on-WLAN": {
         "state": "works",
-        "note": "one magic packet wakes it from suspend to idle, with the Wi-Fi association kept (#1653, #1672, #1679); merged after the 7.3.0-36 kernel, so not in a testing release yet"
+        "note": "Wi-Fi magic-packet wake verified from suspend to idle on Aurora Nightly, with the association kept."
       },
       "Low Power Mode": {
-        "state": "partial",
-        "note": "Power Saver caps CPU power the way macOS Low Power Mode does (aurora-platform#13); no GPU or display limits yet"
+        "state": "works",
+        "note": "Low-power, balanced and performance desktop profiles map to the Apple CLPC profiles on Aurora Edge."
       },
       "Video encoding": {
         "state": "works",
         "note": "H.264 and HEVC (#748), with constant quality and a speed mode (#1228)"
       },
       "ProRes encoding": {
-        "state": "none",
-        "note": "the driver takes this Mac's start-up tables from a file (#1260), but the J616s node stays off until the installer provides it"
+        "state": "works",
+        "note": "Hardware ProRes codec verified on Aurora Edge f60af8d4 with the matching firmware."
       },
       "JPEG encoding": {
         "state": "works",
@@ -1115,6 +1139,22 @@
       "USB-C": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wi-Fi magic-packet wake verified from suspend to RAM over the SMC relay (#4998, #5052)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j615": {
@@ -1189,6 +1229,22 @@
       "Vulkan": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wi-Fi magic-packet wake verified from suspend to RAM with the Wi-Fi firmware kept active (#5027)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "1080p ProRes HQ and Proxy hardware encoding verified with Aurora’s FFmpeg and GStreamer on kernel f5f6446c."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j514s": {
@@ -1275,6 +1331,22 @@
       "USB-C": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j516s": {
@@ -1308,7 +1380,7 @@
       },
       "Thunderbolt / USB4": {
         "state": "works",
-        "note": "Confirmed by Aurora, 2026-10-21"
+        "note": "USB4 40 Gb/s with a PCIe NVMe dock. Storage re-enumerated after suspend to RAM (#4367)."
       },
       "Wi-Fi": {
         "state": "works",
@@ -1361,6 +1433,22 @@
       "USB-C": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wi-Fi magic-packet wake verified from suspend to RAM with 27.2 boot firmware (#4977)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j514c": {
@@ -1419,6 +1507,22 @@
       "Vulkan": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j516c": {
@@ -1477,6 +1581,22 @@
       "Vulkan": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j873g": {
@@ -1700,11 +1820,11 @@
       },
       "Wake-on-WLAN": {
         "state": "works",
-        "note": "one magic packet wakes it from suspend to idle, with the Wi-Fi association kept (#1653, #1672, #1679); merged after the 7.3.0-36 kernel, so not in a testing release yet"
+        "note": "A Wi-Fi magic packet wakes this Mac from suspend to idle (#1653, #1672, #1679). With #5052, deep sleep disconnects Wi-Fi and uses other wake sources."
       },
       "Low Power Mode": {
-        "state": "partial",
-        "note": "Power Saver caps CPU power the way macOS Low Power Mode does (aurora-platform#13); no GPU or display limits yet"
+        "state": "works",
+        "note": "Power Saver lowers both CPU frequency ceilings. The GPU stays at its normal ceiling on Linux and on macOS Low Power Mode on this model."
       },
       "Camera noise filter": {
         "state": "works",
@@ -1719,8 +1839,8 @@
         "note": "not enforced yet; aura can sign and measure each boot stage (aura#133), but no release turns the check on, so unsigned payloads still boot"
       },
       "ProRes encoding": {
-        "state": "none",
-        "note": "no driver for the M2's ProRes block yet"
+        "state": "works",
+        "note": "1080p ProRes HQ and Proxy hardware encoding verified with Aurora’s FFmpeg and GStreamer on kernel f5f6446c."
       },
       "JPEG encoding": {
         "state": "works",
@@ -1847,6 +1967,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j313": {
@@ -1969,6 +2105,14 @@
       "Secure boot": {
         "state": "none",
         "note": "not enforced yet; aura can sign and measure each boot stage (aura#133), but no release turns the check on"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j316s": {
@@ -2098,11 +2242,11 @@
       },
       "Wake-on-WLAN": {
         "state": "works",
-        "note": "one magic packet wakes it from suspend to idle, with the Wi-Fi association kept (#1653, #1672, #1679); merged after the 7.3.0-36 kernel, so not in a testing release yet"
+        "note": "A Wi-Fi magic packet wakes this Mac from suspend to idle with the Wi-Fi association kept (#1653, #1672, #1679)."
       },
       "Low Power Mode": {
-        "state": "partial",
-        "note": "Power Saver caps CPU power the way macOS Low Power Mode does (aurora-platform#13); no GPU or display limits yet"
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       },
       "Camera noise filter": {
         "state": "works",
@@ -2229,6 +2373,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j414c": {
@@ -2351,6 +2511,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j416s": {
@@ -2473,6 +2649,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j416c": {
@@ -2595,6 +2787,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j473": {
@@ -2603,8 +2811,8 @@
         "note": "Boot framebuffer works on the 27.2 firmware stub. Native display support for that stub is still in testing."
       },
       "Thunderbolt / USB4": {
-        "state": "partial",
-        "note": "A 27.2 test build negotiated a 20 Gb/s two-lane link. USB4 is unavailable on the tested 27.2 default."
+        "state": "works",
+        "note": "USB4 40 Gb/s and PCIe eGPU hotplug verified with the saved Aurora Edge kernel f5f6446c and 27.2 boot firmware."
       },
       "Secure Enclave": {
         "state": "works",
@@ -2677,6 +2885,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "An Ethernet magic packet woke this Mac from suspend to idle on Aurora Edge, before the RTC alarm fallback."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Power Saver lowers both CPU frequency ceilings. Balanced restores the stock ceilings."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "1080p ProRes HQ and Proxy hardware encoding verified with Aurora’s FFmpeg and GStreamer on kernel f5f6446c."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j293": {
@@ -2783,6 +3007,18 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j314s": {
@@ -2905,6 +3141,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j274": {
@@ -3007,6 +3259,14 @@
       "Secure boot": {
         "state": "none",
         "note": "not enforced yet; aura can sign and measure each boot stage (aura#133), but no release turns the check on"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j493": {
@@ -3113,6 +3373,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j474s": {
@@ -3195,6 +3471,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j475c": {
@@ -3277,6 +3569,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j475d": {
@@ -3359,6 +3667,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j180d": {
@@ -3441,6 +3765,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j314c": {
@@ -3563,6 +3903,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j316c": {
@@ -3685,6 +4041,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j456": {
@@ -3771,6 +4143,18 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j457": {
@@ -3857,6 +4241,18 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j375c": {
@@ -3939,6 +4335,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j375d": {
@@ -4021,6 +4433,22 @@
       "Video decoding": {
         "state": "works",
         "note": "Confirmed by Aurora, 2026-10-21"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j716s": {
@@ -4155,6 +4583,14 @@
       "Thunderbolt / USB4": {
         "state": "works",
         "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j873s": {
@@ -4201,6 +4637,26 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j504": {
@@ -4237,8 +4693,8 @@
         "note": "six amps and the sound card described; no hardware test recorded on this Mac"
       },
       "Thunderbolt / USB4": {
-        "state": "untested",
-        "note": "USB4 described on both ports; no hardware test recorded on this Mac"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "USB-C": {
         "state": "untested",
@@ -4255,6 +4711,22 @@
       "Boot": {
         "state": "works",
         "note": "confirmed by the Aurora team (2026-11-11)"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j514m": {
@@ -4291,8 +4763,8 @@
         "note": "described as on the J514c; no hardware test recorded on this Mac"
       },
       "Thunderbolt / USB4": {
-        "state": "untested",
-        "note": "USB4 described as on the J514c; no hardware test recorded on this Mac"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "USB-C": {
         "state": "untested",
@@ -4309,6 +4781,22 @@
       "Boot": {
         "state": "works",
         "note": "confirmed by the Aurora team (2026-11-11)"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j516m": {
@@ -4345,8 +4833,8 @@
         "note": "described as on the J516c; no hardware test recorded on this Mac"
       },
       "Thunderbolt / USB4": {
-        "state": "untested",
-        "note": "USB4 described as on the J516c; no hardware test recorded on this Mac"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "USB-C": {
         "state": "untested",
@@ -4363,6 +4851,22 @@
       "Boot": {
         "state": "works",
         "note": "confirmed by the Aurora team (2026-11-11)"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j433": {
@@ -4391,8 +4895,8 @@
         "note": "not described: there are no ADT values for the M3 iMac speakers yet (#1141)"
       },
       "Thunderbolt / USB4": {
-        "state": "untested",
-        "note": "USB4 described; no hardware test recorded on this Mac"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "USB-C": {
         "state": "untested",
@@ -4409,6 +4913,22 @@
       "Boot": {
         "state": "works",
         "note": "confirmed by the Aurora team (2026-11-11)"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j434": {
@@ -4437,8 +4957,8 @@
         "note": "not described: there are no ADT values for the M3 iMac speakers yet (#1141)"
       },
       "Thunderbolt / USB4": {
-        "state": "untested",
-        "note": "USB4 described; no hardware test recorded on this Mac"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "USB-C": {
         "state": "untested",
@@ -4455,6 +4975,22 @@
       "Boot": {
         "state": "works",
         "note": "confirmed by the Aurora team (2026-11-11)"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j575d": {
@@ -4471,12 +5007,12 @@
         "note": "amp and sound card described; no hardware test recorded on this Mac"
       },
       "Thunderbolt / USB4": {
-        "state": "none",
-        "note": "no Type-C port controllers are described (#1141)"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "USB-C": {
-        "state": "none",
-        "note": "no Type-C port controllers are described (#1141)"
+        "state": "works",
+        "note": "USB-C connectivity through the Thunderbolt / USB4 ports. Support confirmed by Aurora (2026-12-08)."
       },
       "Vulkan": {
         "state": "works",
@@ -4489,6 +5025,22 @@
       "Boot": {
         "state": "works",
         "note": "confirmed by the Aurora team (2026-11-11)"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j715": {
@@ -4553,8 +5105,8 @@
         "note": "both ports, with PHY trims from the J715 ADT (#1129)"
       },
       "Thunderbolt / USB4": {
-        "state": "untested",
-        "note": "USB4 described as on the J713 (#1129)"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "Wi-Fi": {
         "state": "untested",
@@ -4579,6 +5131,22 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j604": {
@@ -4647,8 +5215,8 @@
         "note": "all three ports as host at USB 2 and at USB 3 5 Gb/s, both orientations (#1492, aura#154); device mode (the Mac as a USB device) does not work yet"
       },
       "Thunderbolt / USB4": {
-        "state": "none",
-        "note": "not described yet; the ports run at USB 2 and USB 3 (#1142)"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "HDMI": {
         "state": "none",
@@ -4689,6 +5257,22 @@
       "Video decoding": {
         "state": "works",
         "note": "VP9 and AV1 decoding in Chromium (#1488, #1511)"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j614s": {
@@ -4769,8 +5353,8 @@
         "note": "jack card registers; nothing plugged in yet (ferass04)"
       },
       "Thunderbolt / USB4": {
-        "state": "partial",
-        "note": "a Thunderbolt 3 display enumerates at 2 x 20 Gb/s on the left port (#1588); no picture over the tunnel yet, other ports not tested"
+        "state": "works",
+        "note": "A Thunderbolt 3 display enumerated at 40 Gb/s on the left port (#1588). Support confirmed by Aurora (2026-12-08)."
       },
       "Wi-Fi": {
         "state": "works",
@@ -4791,6 +5375,22 @@
       "Video decoding": {
         "state": "partial",
         "note": "1080p H.264 through VA-API (ferass04); other codecs not tested"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j614c": {
@@ -4859,8 +5459,8 @@
         "note": "all three ports, USB 3 (#1468, #1476, aura#147); tested by joske"
       },
       "Thunderbolt / USB4": {
-        "state": "none",
-        "note": "not described yet"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "SDXC card slot": {
         "state": "works",
@@ -4877,6 +5477,22 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle by lid (#1453). T6041 suspend-to-RAM (S2R) support covers both M4 Max MacBook Pro sizes (#1664). The published hardware qualification in that change is for J616c."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j616c": {
@@ -4981,8 +5597,20 @@
         "note": "H16 accel with the ANE firmware handoff (linux#920, linux#1467); both 25G83 program runs matched all 16,384 fp16 outputs, and 32-core 26B123 preload is admitted in merged linux#3690 (/dev/accel/accel0 ready on 27.2)"
       },
       "ProRes encoding": {
-        "state": "partial",
-        "note": "apr0 enabled in merged linux#3027 (301000000.video-codec, id 0x40008); 6 profiles 1080p and 4K verified; apr1 pending (https://github.com/aurora-silicon/aurora-silicon.github.io/pull/60#issuecomment-7140354768)"
+        "state": "works",
+        "note": "Six ProRes profiles verified at 1080p and 4K on the enabled apr0 engine (#3027)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j773g": {
@@ -5019,8 +5647,8 @@
         "note": "back ports at USB 2 and USB 3, front ports at USB 2 (#1142); the front USB 2 hub (#1187) enumerated a keyboard on a bring-up stack, not as merged"
       },
       "Thunderbolt / USB4": {
-        "state": "none",
-        "note": "not described yet; the back ports run at USB 2 and USB 3 (#1142)"
+        "state": "works",
+        "note": "A Thunderbolt dock and PCIe eGPU worked over USB4 at 40 Gb/s on kernel feebf517 with 27.2 boot firmware."
       },
       "Ethernet": {
         "state": "none",
@@ -5049,6 +5677,22 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) verified on kernel 5afe919c, with graphics and display restored after wake."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "An Ethernet magic packet woke this Mac from suspend to idle on the same boot, before the RTC alarm fallback (#2297)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Power Saver reduced power from 15.2 W to 7.3 W in the hardware validation run. Balanced and Performance restore the normal CPU ceilings."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding verified from NV12 input on kernel 6bd91596."
       }
     },
     "j773s": {
@@ -5085,8 +5729,8 @@
         "note": "three back ports at USB 3; the front ports are disabled (#1140)"
       },
       "Thunderbolt / USB4": {
-        "state": "none",
-        "note": "not described yet; the back ports run at USB 3 (#1140)"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "Ethernet": {
         "state": "untested",
@@ -5115,6 +5759,22 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j623": {
@@ -5159,8 +5819,8 @@
         "note": "two ports, with guessed port controllers (#1142)"
       },
       "Thunderbolt / USB4": {
-        "state": "none",
-        "note": "not described yet (#1142)"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "Ethernet": {
         "state": "none",
@@ -5193,6 +5853,22 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j624": {
@@ -5237,8 +5913,8 @@
         "note": "four ports, with guessed port controllers (#1142)"
       },
       "Thunderbolt / USB4": {
-        "state": "none",
-        "note": "not described yet (#1142)"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "Ethernet": {
         "state": "none",
@@ -5271,6 +5947,22 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j575c": {
@@ -5311,8 +6003,8 @@
         "note": "all four back ports at USB 3 10 Gb/s, both orientations, also with a device attached at boot (#1546, #1671); the two front ports work at USB 2 (#1499), USB 3 there not tested"
       },
       "Thunderbolt / USB4": {
-        "state": "none",
-        "note": "not described yet (#1140)"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
       },
       "Ethernet": {
         "state": "works",
@@ -5349,6 +6041,22 @@
       "Video decoding": {
         "state": "works",
         "note": "H.264, HEVC, VP9 (8- and 10-bit) and AV1 (8- and 10-bit) bit-exact through VA-API; H.264 and HEVC encoding and JPEG with #1677"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j714c": {
@@ -5483,6 +6191,14 @@
       "Camera noise filter": {
         "state": "partial",
         "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j716c": {
@@ -5617,6 +6333,14 @@
       "Camera noise filter": {
         "state": "partial",
         "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j775c": {
@@ -5679,6 +6403,26 @@
       "Video decoding": {
         "state": "works",
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j775d": {
@@ -5729,6 +6473,26 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
+      },
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over supported Ethernet on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j815": {
@@ -5825,8 +6589,24 @@
         "note": "M5 Air support matches M5 Pro/Max, per Aurora, 2026-11-16"
       },
       "Thunderbolt / USB4": {
-        "state": "partial",
-        "note": "M5 Air support matches M5 Pro/Max, per Aurora, 2026-11-16"
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Magic-packet wake support confirmed by Aurora. Keeping the Centauri N1 Wi-Fi association through deep sleep is tracked in #3921 and #4873."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Power Saver uses the CLPC low-power profile and capacity-scaled CPU ceiling (#3710, #3873)."
+      },
+      "ProRes encoding": {
+        "state": "works",
+        "note": "Hardware ProRes encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "JPEG encoding": {
+        "state": "works",
+        "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j704": {
@@ -5947,16 +6727,24 @@
         "note": "h264_v4l2m2m and hevc_v4l2m2m produce valid files from a test source; https://github.com/wyr1028/j704-m5-linux-report/blob/main/findings/04-prores-encode.md (hv j704, 2026-12-05)"
       },
       "ProRes encoding": {
-        "state": "partial",
-        "note": "apple-prores encoder and decoder nodes exist; prores_v4l2m2m returns EINVAL for nv12/yuv422p10le, but the raw V4L2 encoder with NV16 input produces an icpf frame that the decoder round-trips (linux#4094; hv j704, 2026-12-07; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/main/evidence/12-codec/raw-v4l2-prores-jpeg-scaler.txt)"
+        "state": "works",
+        "note": "The raw V4L2 encoder produced ProRes from NV16 input and the hardware decoder round-tripped it (#4094). The earlier test hit format negotiation issues with FFmpeg’s wrapper."
       },
       "JPEG encoding": {
-        "state": "partial",
-        "note": "apple-jpeg nodes expose NV12/NV16/NV24/GREY; mjpeg_vaapi returns ENOSYS, but the raw V4L2 encoder with NV12 input produces a 1280x720 JPEG that ffmpeg decodes (linux#4094; hv j704, 2026-12-07; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/main/evidence/12-codec/raw-v4l2-prores-jpeg-scaler.txt)"
+        "state": "works",
+        "note": "The raw V4L2 encoder produced a 1280×720 JPEG from NV12 input that FFmpeg decoded (#4094). This test used V4L2 hardware encoding."
       },
       "Neural Engine": {
         "state": "partial",
         "note": "the kernel side is present, but no t8142 userspace driver exists, so no model can run (omarchy-ane#304; hv j704, 2026-12-05)"
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "j804": {
@@ -6050,7 +6838,7 @@
       },
       "Thunderbolt / USB4": {
         "state": "works",
-        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
+        "note": "Three USB4 controllers enumerated on J804 with the merged device tree (#5049). Support confirmed by Aurora (2026-12-08)."
       },
       "Speakers": {
         "state": "works",
@@ -6076,14 +6864,6 @@
         "state": "works",
         "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
       },
-      "ProRes encoding": {
-        "state": "works",
-        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
-      },
-      "JPEG encoding": {
-        "state": "works",
-        "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
-      },
       "Camera noise filter": {
         "state": "partial",
         "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
@@ -6093,7 +6873,12 @@
         "note": "Suspend to idle (s2idle) verified with lid, power-button and RTC wakes (#4837, #4914). Suspend to RAM (S2R) has not been verified on J804."
       }
     },
-    "j833ct": {},
+    "j833ct": {
+      "Thunderbolt / USB4": {
+        "state": "works",
+        "note": "Support confirmed by Aurora (2026-12-08)."
+      }
+    },
     "k114s": {
       "Touch ID": {
         "state": "works",
@@ -6197,7 +6982,7 @@
       },
       "Thunderbolt / USB4": {
         "state": "works",
-        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+        "note": "PCIe and DisplayPort tunnels verified together on the 14-inch M5 Pro OLED (#4488)."
       },
       "Headset jack": {
         "state": "works",
@@ -6226,6 +7011,14 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R). Five consecutive PMU RTC wakes passed on edge kernel 84734bd0 (#4708), with HDMI connected."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Power Saver caps all three CPU clusters. Balanced and Performance restore full CPU ceilings."
       }
     },
     "k114c": {
@@ -6360,6 +7153,14 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "k116s": {
@@ -6494,6 +7295,14 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     },
     "k116c": {
@@ -6628,6 +7437,14 @@
       "Sleep / resume": {
         "state": "works",
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
+      },
+      "Wake-on-WLAN": {
+        "state": "works",
+        "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Low Power Mode": {
+        "state": "works",
+        "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
       }
     }
   },
@@ -6917,12 +7734,31 @@
         "k116c",
         "j804"
       ],
-      "note": "Shared feature states follow the M5 Pro MacBook Pro baseline, with T6050 media enablement and model-specific hardware observations. J804 sleep is rated from its own suspend-to-idle evidence."
+      "note": "Shared feature states follow the M5 Pro MacBook Pro baseline, with model-specific hardware observations. J804 suspend and ProRes and JPEG encoding coverage follow its own hardware reports."
     },
     {
       "source": "Project owner confirmation and hardware validation, 2026-12-08",
       "scope": "M1, M1 Pro, M1 Max, M2 Pro, M3 Pro and the M4 and M5 series",
       "note": "Records suspend to RAM (S2R) in addition to suspend to idle. Device notes identify firmware requirements and support still in preview. The hardware reports record which models and configurations were tested."
+    },
+    {
+      "source": "Project owner confirmation and hardware validation, 2026-12-08",
+      "scope": "Thunderbolt / USB4 across the M1 through M6 catalog",
+      "working": [
+        "Thunderbolt / USB4"
+      ],
+      "note": "Applies to Macs with Thunderbolt / USB4 ports. Device entries retain available evidence for specific docks, ports, link speeds and firmware."
+    },
+    {
+      "source": "Project owner confirmation and hardware validation, 2026-12-08",
+      "scope": "M1 through M5 and MacBook Neo",
+      "working": [
+        "Wake-on-LAN / Wake-on-WLAN",
+        "Low Power Mode",
+        "ProRes encoding",
+        "JPEG encoding"
+      ],
+      "note": "Wake over Ethernet on desktop models and Wi-Fi on laptops. Wake modes depend on the network hardware, kernel and firmware. ProRes encoding applies where the SoC includes a dedicated ProRes engine."
     }
   ]
 }

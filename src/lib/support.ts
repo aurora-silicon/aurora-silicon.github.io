@@ -18,6 +18,8 @@ export function getDeviceClass(device: Device): string {
   return deviceClasses.find(name => device.model.startsWith(name)) ?? device.model;
 }
 export function featureLabel(device: Device, feature: string): string {
+  if (feature === 'Wake-on-WLAN' && device.generation !== 'M6' &&
+      (device.profile === 'desktop' || device.profile === 'imac')) return 'Wake-on-LAN';
   return feature === 'Variable refresh rate' && getDeviceClass(device) !== 'MacBook Pro'
     ? 'Variable refresh rate on external displays'
     : feature;
@@ -52,6 +54,8 @@ const historyKeys: { [feature: string]: string } = {
   'Sleep / resume': 'suspend', 'Neural Engine': 'neural-engine',
   'Display output': 'display', HDMI: 'hdmi', Speaker: 'audio', 'Headset jack': 'audio',
   Ethernet: 'ethernet', 'All CPU cores': 'cpu',
+  'Wake-on-WLAN': 'wake-on-lan', 'Low Power Mode': 'low-power-mode',
+  'ProRes encoding': 'prores', 'JPEG encoding': 'jpeg',
 };
 export function getHistory(device: string, feature: string): History[] {
   return history[device]?.[historyKeys[feature]] ?? [];

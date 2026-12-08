@@ -245,6 +245,14 @@
         "detail": "MobileNetV1 got 16 of 16 images right at 0.68 ms per image (macOS Core ML: 0.30 ms), add-128 was exact, and 12 load cycles passed. The remaining speed gap is most likely the DRAM rail. Not repeated on jgoyvaerts's J616s.",
         "url": "https://github.com/aurora-silicon/linux/pull/824"
       }
+    ],
+    "thunderbolt": [
+      {
+        "date": "2026-12-07",
+        "title": "PCIe tunneling over Thunderbolt 5 on M4 Pro",
+        "detail": "An eGPU enumerated and bound behind a Thunderbolt dock, and the combination passed three suspend-to-idle cycles.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j616s/20261128-egpu-summary.txt"
+      }
     ]
   },
   "j873g": {
@@ -416,6 +424,14 @@
         "title": "Microphones, headphone jack and speakers in the kernel",
         "detail": "On a J713 test kernel, all three sound cards registered. The microphones recorded, the jack played left and right correctly with plug detection, and the speakers played with speaker protection running. The J713 speaker protection profile, UCM and DSP graph are still open, so a stock install keeps the speakers locked.",
         "url": "https://github.com/aurora-silicon/linux/pull/820"
+      }
+    ],
+    "low-power-mode": [
+      {
+        "date": "2026-12-08",
+        "title": "Low Power Mode on the M4 MacBook Air",
+        "detail": "Power Saver applied the low-power profile and lowered both CPU cluster limits. Returning to Balanced or Performance restored the stock ceilings.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j713/20261207-hw-validate-night.log"
       }
     ]
   },
@@ -595,6 +611,22 @@
         "detail": "The mono amplifier sense-switch check passed. speakerguardd v2 then refused the playback grant because the voicing check failed, so the internal speaker stayed muted.",
         "url": "https://github.com/aurora-silicon/speakerguardd/pull/138#issuecomment-7101371282"
       }
+    ],
+    "thunderbolt": [
+      {
+        "date": "2026-12-07",
+        "title": "USB4 eGPU hotplug on the M2 Mac mini",
+        "detail": "The Thunderbolt dock negotiated a two-lane 40 Gb/s USB4 link. The GPU enumerated without a reboot and drove two displays.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j473/20261207-usb4-pcie-egpu-ro.log"
+      }
+    ],
+    "wake-on-lan": [
+      {
+        "date": "2026-12-08",
+        "title": "Ethernet magic-packet wake on the M2 Mac mini",
+        "detail": "A wired magic packet resumed suspend to idle four seconds after transmission, ahead of the RTC fallback.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j473/20261208-hw-validate-night-r2.log"
+      }
     ]
   },
   "j704": {
@@ -639,6 +671,14 @@
         "detail": "A hardware-accelerated OpenGL ES workload produced bit-exact readbacks before and after RTC-woken s2idle.",
         "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j804/20261207-linux-4914-466f8c91-g18-s2idle.md"
       }
+    ],
+    "thunderbolt": [
+      {
+        "date": "2026-12-08",
+        "title": "USB4 controllers on the M6 MacBook Pro",
+        "detail": "All three J804 USB4 controllers registered with the new device tree on firmware 27.2.1. This hardware row covers controller enumeration.",
+        "url": "https://github.com/aurora-silicon/linux/pull/5049"
+      }
     ]
   },
   "j316s": {
@@ -669,6 +709,30 @@
         "detail": "The M4 Mac mini resumed on the same boot with graphics restored and the DisplayPort monitor enabled.",
         "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j773g/20261206-pass8-main-5afe919c.log"
       }
+    ],
+    "thunderbolt": [
+      {
+        "date": "2026-12-08",
+        "title": "USB4 PCIe tunnel and eGPU DMA on the M4 Mac mini",
+        "detail": "A Thunderbolt dock negotiated USB4 at 40 Gb/s and the eGPU passed a 256 MiB round-trip DMA check without mismatches or PCIe and DART faults.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j773g/20261208-main-feebf517-egpu-usb4.log"
+      }
+    ],
+    "wake-on-lan": [
+      {
+        "date": "2026-12-06",
+        "title": "Ethernet magic-packet wake on the M4 Mac mini",
+        "detail": "A wired magic packet resumed the same Linux boot from suspend to idle, ahead of the RTC fallback.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j773g/20261206-board-sync.log"
+      }
+    ],
+    "jpeg": [
+      {
+        "date": "2026-12-06",
+        "title": "M4 Mac mini hardware JPEG encoding",
+        "detail": "The JPEG engine encoded an NV12 test frame and returned a valid JFIF JPEG.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j773g/20261206-board-sync.log"
+      }
     ]
   },
   "j714s": {
@@ -678,6 +742,16 @@
         "title": "Suspend to RAM on the 14-inch M5 Pro",
         "detail": "The J714s suspend-to-RAM series verifies firmware-assisted deep sleep with Wi-Fi recovery.",
         "url": "https://github.com/aurora-silicon/linux/pull/1963"
+      }
+    ]
+  },
+  "j413": {
+    "prores": [
+      {
+        "date": "2026-12-07",
+        "title": "M2 hardware ProRes encoding",
+        "detail": "The 1080p ProRes HQ FFmpeg and Proxy GStreamer hardware encodes each completed without decode errors.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j413/20261207-venc-prores-f5f6446c.log"
       }
     ]
   }
