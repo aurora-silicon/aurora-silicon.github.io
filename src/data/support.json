@@ -1517,8 +1517,8 @@
         "note": "N1 Bluetooth (btcentauri, hci0 UP RUNNING) with LE discovery (linux#1013, linux#2330); pairing and audio not tested"
       },
       "Sleep / resume": {
-        "state": "none",
-        "note": "system suspend is not supported yet on T8152 (linux#2385)"
+        "state": "partial",
+        "note": "s2idle works on merged main (5/5 consecutive RTC-woken cycles verified on J873g via apple-pmu-rtc with Wi-Fi, GbE, Bluetooth, G18G Vulkan/GL, AVE, bit-exact Kopsia AVD, SEP /dev/sep-key + /dev/hwrng, and all 12 CPUs recovering cleanly, 2026-12-08); deep sleep (S2R) not yet supported on T8152"
       },
       "GPU acceleration": {
         "state": "works",
@@ -1530,7 +1530,7 @@
       },
       "Video decoding": {
         "state": "partial",
-        "note": "Kopsia V4L2 Request decoder 0x40030 merged in linux#2139 (/dev/video10, polled completion); H.264, HEVC/Main10, VP9 and AV1 verified in #2139, suspend and fault recovery not qualified"
+        "note": "Kopsia V4L2 Request decoder 0x40030 merged in linux#2139 (polled completion); H.264, HEVC/Main10, VP9 and AV1 verified in #2139, and bit-exact H.264 v4l2request decode verified across s2idle suspend/resume on J873g (2026-12-08); fault recovery not qualified"
       },
       "Fan control": {
         "state": "works",
@@ -1561,12 +1561,12 @@
         "note": "depends on T8152 system suspend and Centauri N1 WoWLAN (linux#2385, linux#3921)"
       },
       "Low Power Mode": {
-        "state": "none",
-        "note": "not yet wired on T8152"
+        "state": "partial",
+        "note": "CLPC low-power profile and SMC zETM notice merged in linux#5089 and verified live on J873g (P/M 3696 MHz ceiling, 12-core PHPC held at 8.27-8.42 W vs 24.82 W balanced); Aura T8152 ADT injection pending in open aura#726 (2026-12-08)"
       },
       "Passkeys": {
         "state": "partial",
-        "note": "T8152 Secure Enclave kernel driver and DT merged in linux#5078 (apple_sep, apple,no-biometric-sensor, 12 endpoints, keystore=open, /dev/sep-key, /dev/sep-pnon, live /dev/hwrng on J873g); end-to-end passkey userspace flow not yet tested (2026-12-07)"
+        "note": "T8152 Secure Enclave kernel driver and DT merged in linux#5078 (apple_sep, apple,no-biometric-sensor, 12 endpoints, keystore=open, /dev/sep-key hardware P-256 K_CREATE/K_PUBLIC/K_SIGN verified live on J873g before and after s2idle, 2026-12-08); end-to-end userspace passkey flow not yet tested"
       },
       "Encrypted disk unlock": {
         "state": "partial",
@@ -1588,7 +1588,7 @@
       },
       "Internal display": {
         "state": "works",
-        "note": "2560×1600 60 Hz"
+        "note": "2560\u00d71600 60 Hz"
       },
       "Brightness control": {
         "state": "works",
@@ -1970,7 +1970,7 @@
       },
       "Internal display": {
         "state": "works",
-        "note": "3456×2160 120 Hz"
+        "note": "3456\u00d72160 120 Hz"
       },
       "ProMotion": {
         "state": "works",
@@ -2600,7 +2600,7 @@
       },
       "USB-C display": {
         "state": "partial",
-        "note": "The 27.2 default does not light an external display over USB-C. The candidate reached 2560 × 1440 at 144 Hz (Linux #2868)."
+        "note": "The 27.2 default does not light an external display over USB-C. The candidate reached 2560 \u00d7 1440 at 144 Hz (Linux #2868)."
       },
       "Variable refresh rate": {
         "state": "partial",
@@ -2965,8 +2965,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "s2idle works on merged main; T8103 suspend-to-RAM (deep sleep) verified 3/3 consecutive RTC cycles on J274 with Aura 1.0.0b20 and pending merge in linux#5087 (2026-12-07)"
+        "state": "works",
+        "note": "s2idle and T8103 suspend-to-RAM (deep sleep) enabled by default on J274 (linux#5087; 3/3 consecutive RTC-woken deep sleep cycles verified on J274 with Aura 1.0.0b20, 2026-12-07)"
       },
       "GPU acceleration": {
         "state": "works",
