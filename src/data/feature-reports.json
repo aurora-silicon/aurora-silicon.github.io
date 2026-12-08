@@ -33,6 +33,14 @@
         "detail": "On J293 the external module only binds. On J316C an encoder inference test matched its reference hash, but SET0 readback is still missing, and the Mac rebooted unexpectedly after a raw debug dump. The proposed kernel was never boot-tested.",
         "url": "https://github.com/aurora-silicon/linux/pull/65"
       }
+    ],
+    "suspend": [
+      {
+        "date": "2026-12-07",
+        "title": "Deep sleep on the 13-inch M1 MacBook Pro",
+        "detail": "Three consecutive suspend-to-RAM cycles and a battery soak passed on the default kernel command line.",
+        "url": "https://github.com/aurora-silicon/linux/pull/5066"
+      }
     ]
   },
   "j314s": {
@@ -51,6 +59,14 @@
         "detail": "An LG UltraFine 5K ran at 3840×2160, 60 Hz and 10-bit from both left-hand ports. Plugging, replugging and a 10-second suspend to idle were tested. The M1 Max path was not tried on hardware.",
         "url": "https://github.com/aurora-silicon/linux/pull/64"
       }
+    ],
+    "suspend": [
+      {
+        "date": "2026-12-08",
+        "title": "Four suspend-to-RAM cycles on the 14-inch M1 Pro",
+        "detail": "All four PMU RTC wakes passed. Secure Enclave, Wi-Fi and NVMe I/O recovered after resume.",
+        "url": "https://github.com/aurora-silicon/linux/pull/3534#issuecomment-7489607990"
+      }
     ]
   },
   "j316c": {
@@ -60,6 +76,14 @@
         "title": "Neural Engine driver research (external module)",
         "detail": "On J293 the external module only binds. On J316C an encoder inference test matched its reference hash, but SET0 readback is still missing, and the Mac rebooted unexpectedly after a raw debug dump. The proposed kernel was never boot-tested.",
         "url": "https://github.com/aurora-silicon/linux/pull/65"
+      }
+    ],
+    "suspend": [
+      {
+        "date": "2026-12-04",
+        "title": "M1 Max suspend-to-RAM preview hardware results",
+        "detail": "Twenty deep-sleep cycles on fresh trial boots passed on 27.2 firmware with the same boot ID per cycle. The trial ran with GPU acceleration disabled.",
+        "url": "https://github.com/aurora-silicon/linux/pull/4305"
       }
     ]
   },
@@ -97,6 +121,14 @@
         "detail": "J414S (draft #46) sits on the review/pr14-base stack and J416C (#50) on the dual-dock branch. Both are development stacks; neither has been qualified on the merged working tree.",
         "url": "https://github.com/aurora-silicon/linux/pull/46"
       }
+    ],
+    "suspend": [
+      {
+        "date": "2026-12-03",
+        "title": "Suspend to RAM enabled by default on J414s",
+        "detail": "Three successive deep sleeps on the 14-inch M2 Pro passed, with graphics, panel, audio and Secure Enclave recovery.",
+        "url": "https://github.com/aurora-silicon/linux/pull/4228"
+      }
     ]
   },
   "j416s": {
@@ -112,6 +144,14 @@
         "title": "Thunderbolt display and resume work",
         "detail": "This T602x board is the one tested in #8. The code also covers other Pro and Max laptops, but those boards have not been tested.",
         "url": "https://github.com/aurora-silicon/linux/pull/8"
+      }
+    ],
+    "suspend": [
+      {
+        "date": "2026-12-08",
+        "title": "M2 Pro suspend-to-RAM preview on J416s",
+        "detail": "Sixteen deep sleeps on the trial device tree woke by RTC or lid. The longest trial lasted over eight hours.",
+        "url": "https://github.com/aurora-silicon/linux/pull/5167"
       }
     ]
   },
@@ -164,6 +204,12 @@
     ],
     "suspend": [
       {
+        "date": "2026-12-08",
+        "title": "Three consecutive deep-sleep wakes on Aurora Edge",
+        "detail": "All three PMU RTC wake cycles succeeded on edge kernel 84734bd0 and the firmware resume counter advanced each time.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j616s/20261208-deep-sleep-edge-84734bd0.log"
+      },
+      {
         "date": "2026-11-02",
         "title": "RTC wake, Wi-Fi and the Neural Engine",
         "detail": "rtcwake on the PMU RTC suspended and woke the machine 3 of 3 times (#836). 21 of 21 RTC cycles with the Neural Engine up brought Wi-Fi back in 1.3 to 3.4 s with no bus errors, and Bluetooth stayed up (#854). On jgoyvaerts's J616s, last run 2026-10-30, a lid sleep woke cleanly but the speakers stayed silent until speakersafetyd restarted (#820). Battery drain over a long sleep was not measured.",
@@ -198,6 +244,14 @@
         "title": "MobileNet on the M4 Pro Neural Engine",
         "detail": "MobileNetV1 got 16 of 16 images right at 0.68 ms per image (macOS Core ML: 0.30 ms), add-128 was exact, and 12 load cycles passed. The remaining speed gap is most likely the DRAM rail. Not repeated on jgoyvaerts's J616s.",
         "url": "https://github.com/aurora-silicon/linux/pull/824"
+      }
+    ],
+    "thunderbolt": [
+      {
+        "date": "2026-12-07",
+        "title": "PCIe tunneling over Thunderbolt 5 on M4 Pro",
+        "detail": "An eGPU enumerated and bound behind a Thunderbolt dock, and the combination passed three suspend-to-idle cycles.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j616s/20261128-egpu-summary.txt"
       }
     ]
   },
@@ -371,6 +425,14 @@
         "detail": "On a J713 test kernel, all three sound cards registered. The microphones recorded, the jack played left and right correctly with plug detection, and the speakers played with speaker protection running. The J713 speaker protection profile, UCM and DSP graph are still open, so a stock install keeps the speakers locked.",
         "url": "https://github.com/aurora-silicon/linux/pull/820"
       }
+    ],
+    "low-power-mode": [
+      {
+        "date": "2026-12-08",
+        "title": "Low Power Mode on the M4 MacBook Air",
+        "detail": "Power Saver applied the low-power profile and lowered both CPU cluster limits. Returning to Balanced or Performance restored the stock ceilings.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j713/20261207-hw-validate-night.log"
+      }
     ]
   },
   "j616c": {
@@ -501,6 +563,14 @@
         "detail": "The installer admits this Mac as experimental. Nobody on the team has one yet, so nothing has been tested on hardware. The kernel device tree is preliminary, the touchscreen and the glowing Apple logo do not work yet, and the OLED panel works only as a boot screen until the display driver supports it.",
         "url": "https://github.com/aurora-silicon/aurora-installer/pull/107"
       }
+    ],
+    "suspend": [
+      {
+        "date": "2026-12-08",
+        "title": "Five deep-sleep cycles on the 14-inch M5 Pro OLED",
+        "detail": "Five consecutive PMU RTC wakes passed on Aurora Edge 84734bd0, with a 4K HDMI television connected.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/k114s/20261208-deep-sleep-edge-84734bd0.log"
+      }
     ]
   },
   "k114c": {
@@ -541,6 +611,22 @@
         "detail": "The mono amplifier sense-switch check passed. speakerguardd v2 then refused the playback grant because the voicing check failed, so the internal speaker stayed muted.",
         "url": "https://github.com/aurora-silicon/speakerguardd/pull/138#issuecomment-7101371282"
       }
+    ],
+    "thunderbolt": [
+      {
+        "date": "2026-12-07",
+        "title": "USB4 eGPU hotplug on the M2 Mac mini",
+        "detail": "The Thunderbolt dock negotiated a two-lane 40 Gb/s USB4 link. The GPU enumerated without a reboot and drove two displays.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j473/20261207-usb4-pcie-egpu-ro.log"
+      }
+    ],
+    "wake-on-lan": [
+      {
+        "date": "2026-12-08",
+        "title": "Ethernet magic-packet wake on the M2 Mac mini",
+        "detail": "A wired magic packet resumed suspend to idle four seconds after transmission, ahead of the RTC fallback.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j473/20261208-hw-validate-night-r2.log"
+      }
     ]
   },
   "j704": {
@@ -558,6 +644,114 @@
         "title": "Internal display stays on the boot framebuffer",
         "detail": "On the J704 the display coprocessor does not take over the panel, so it stays on the boot framebuffer. quank123wip saw the same coprocessor fail with -110 on the macOS 27.0 stub.",
         "url": "https://github.com/aurora-silicon/linux/pull/1106#issuecomment-6707088677"
+      }
+    ]
+  },
+  "j804": {
+    "boot": [
+      {
+        "date": "2026-12-06",
+        "title": "Fedora Aurora boot on the M6 MacBook Pro",
+        "detail": "The J804 reached GNOME Initial Setup on the earlier board trial with the companion NVMe device tree changes. All 12 CPUs came online.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j804/20261206-core-board-trial.md"
+      }
+    ],
+    "suspend": [
+      {
+        "date": "2026-12-07",
+        "title": "Suspend to idle with lid, power-button and RTC wake",
+        "detail": "Two s2idle cycles woke by lid and power button. A separate J804 trial verified RTC1 alarm wake and OpenGL ES rendering across s2idle.",
+        "url": "https://github.com/aurora-silicon/linux/pull/4837#issuecomment-7458673076"
+      }
+    ],
+    "graphics": [
+      {
+        "date": "2026-12-07",
+        "title": "G18G rendering across suspend to idle",
+        "detail": "A hardware-accelerated OpenGL ES workload produced bit-exact readbacks before and after RTC-woken s2idle.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j804/20261207-linux-4914-466f8c91-g18-s2idle.md"
+      }
+    ],
+    "thunderbolt": [
+      {
+        "date": "2026-12-08",
+        "title": "USB4 controllers on the M6 MacBook Pro",
+        "detail": "All three J804 USB4 controllers registered with the new device tree on firmware 27.2.1. This hardware row covers controller enumeration.",
+        "url": "https://github.com/aurora-silicon/linux/pull/5049"
+      }
+    ]
+  },
+  "j316s": {
+    "suspend": [
+      {
+        "date": "2026-12-08",
+        "title": "Suspend to RAM with the shared M1 Pro sleep wiring",
+        "detail": "Three consecutive deep sleeps woke via PMU RTC on the default kernel command line. The boot ID stayed the same.",
+        "url": "https://github.com/aurora-silicon/linux/pull/5152"
+      }
+    ]
+  },
+  "j516s": {
+    "suspend": [
+      {
+        "date": "2026-12-03",
+        "title": "M3 Pro suspend to RAM on 27.2 firmware",
+        "detail": "The J516s completed suspend-to-RAM cycles with Wi-Fi reconnecting and media and Secure Enclave devices available after wake.",
+        "url": "https://github.com/aurora-silicon/linux/pull/4067"
+      }
+    ]
+  },
+  "j773g": {
+    "suspend": [
+      {
+        "date": "2026-12-06",
+        "title": "M4 Mac mini suspend to RAM and suspend to idle",
+        "detail": "The M4 Mac mini resumed on the same boot with graphics restored and the DisplayPort monitor enabled.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j773g/20261206-pass8-main-5afe919c.log"
+      }
+    ],
+    "thunderbolt": [
+      {
+        "date": "2026-12-08",
+        "title": "USB4 PCIe tunnel and eGPU DMA on the M4 Mac mini",
+        "detail": "A Thunderbolt dock negotiated USB4 at 40 Gb/s and the eGPU passed a 256 MiB round-trip DMA check without mismatches or PCIe and DART faults.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j773g/20261208-main-feebf517-egpu-usb4.log"
+      }
+    ],
+    "wake-on-lan": [
+      {
+        "date": "2026-12-06",
+        "title": "Ethernet magic-packet wake on the M4 Mac mini",
+        "detail": "A wired magic packet resumed the same Linux boot from suspend to idle, ahead of the RTC fallback.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j773g/20261206-board-sync.log"
+      }
+    ],
+    "jpeg": [
+      {
+        "date": "2026-12-06",
+        "title": "M4 Mac mini hardware JPEG encoding",
+        "detail": "The JPEG engine encoded an NV12 test frame and returned a valid JFIF JPEG.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j773g/20261206-board-sync.log"
+      }
+    ]
+  },
+  "j714s": {
+    "suspend": [
+      {
+        "date": "2026-11-15",
+        "title": "Suspend to RAM on the 14-inch M5 Pro",
+        "detail": "The J714s suspend-to-RAM series verifies firmware-assisted deep sleep with Wi-Fi recovery.",
+        "url": "https://github.com/aurora-silicon/linux/pull/1963"
+      }
+    ]
+  },
+  "j413": {
+    "prores": [
+      {
+        "date": "2026-12-07",
+        "title": "M2 hardware ProRes encoding",
+        "detail": "The 1080p ProRes HQ FFmpeg and Proxy GStreamer hardware encodes each completed without decode errors.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j413/20261207-venc-prores-f5f6446c.log"
       }
     ]
   }
