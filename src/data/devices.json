@@ -230,7 +230,8 @@
     "year": "2024",
     "generation": "M4",
     "discussion": "https://github.com/aurora-silicon/linux/discussions/129",
-    "profile": "mbp"
+    "profile": "mbp",
+    "installerTested": true
   },
   {
     "model": "MacBook Pro 16-inch",
