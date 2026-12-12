@@ -6620,7 +6620,7 @@
       },
       "Internal storage": {
         "state": "works",
-        "note": "NVMe root; fstrim unsupported while dm-crypt has no allow_discards. Disk throughput has not been verified (hv j704, 2026-12-05)"
+        "note": "NVMe root; fstrim unsupported while dm-crypt has no allow_discards. A direct 256 MiB read through btrfs+dm-crypt measured 4491 MiB/s (4.39 GiB/s); writes, TRIM and sustained load are still untested (hv j704, 2026-12-07; evidence: https://github.com/wyr1028/j704-m5-linux-report/blob/main/evidence/11-storage/nvme-read-direct.txt)"
       },
       "Internal display": {
         "state": "works",
