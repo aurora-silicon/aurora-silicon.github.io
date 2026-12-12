@@ -1375,8 +1375,9 @@
         "note": ""
       },
       "HDMI": {
-        "state": "works",
-        "note": ""
+        "state": "partial",
+        "note": "4K at 60 Hz works, but reconnecting can fail intermittently",
+        "evidence": "https://github.com/aurora-silicon/linux/pull/5909"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -1449,6 +1450,36 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "ProMotion": {
+        "state": "works",
+        "note": "Switched between six refresh rates from 47.95 to 120 Hz and verified the display timing",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j516s/20261206-refresh-paced-modes-main.log"
+      },
+      "External display": {
+        "state": "partial",
+        "note": "A 4K HDMI display ran at 60 Hz and recovered after sleep. Reconnecting the display can still fail",
+        "evidence": "https://github.com/aurora-silicon/linux/pull/5909"
+      },
+      "SDXC card slot": {
+        "state": "partial",
+        "note": "Linux detected the card reader. Card insertion and data transfers still need testing",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j516s/20261211-partials-probe.log"
+      },
+      "Touch ID": {
+        "state": "partial",
+        "note": "The fingerprint sensor stayed online across two deep sleeps. Enrolment and verification still need testing",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j516s/20261211-partials-probe.log"
+      },
+      "Video decoding": {
+        "state": "works",
+        "note": "Eight H.264, HEVC, VP9 and AV1 clips matched software decoding, including 4K HEVC",
+        "evidence": "https://github.com/aurora-silicon/linux/issues/4021#issuecomment-7372881944"
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "Tested H.264 and HEVC at 1080p and 4K",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j516s/20261206-ave-mctf-t6030-main.log"
       }
     },
     "j514c": {
@@ -2994,7 +3025,8 @@
       },
       "Sleep / resume": {
         "state": "works",
-        "note": "Suspend to idle and suspend to RAM (S2R). Three consecutive deep sleeps and a two-hour battery soak passed on the default kernel command line (#5066)."
+        "note": "Suspend-to-idle and deep sleep work. Three deep sleeps and a two-hour battery test passed (#5066). The Touch Bar also resumed and redrew after three deep sleeps (#5068)",
+        "evidence": "https://github.com/aurora-silicon/linux/pull/5068"
       },
       "GPU acceleration": {
         "state": "works",
@@ -5619,16 +5651,19 @@
         "note": "confirmed by the Aurora team (2026-11-11); earlier contributor boots on GravityLinux trees (#918, #924)"
       },
       "All CPU cores": {
-        "state": "untested",
-        "note": "CPU frequency scaling and deep idle in the device tree (#1142)"
+        "state": "works",
+        "note": "All 10 cores came online across both CPU clusters",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j773g/20261206-board-sync.log"
       },
       "Internal storage": {
-        "state": "untested",
-        "note": "NVMe (#1142)"
+        "state": "works",
+        "note": "NVMe reads matched the data written before sleep",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j773g/20261206-board-sync.log"
       },
       "Display output": {
-        "state": "untested",
-        "note": "boot framebuffer only, on the HDMI port as iBoot sets it up (#1142)"
+        "state": "works",
+        "note": "One 4K DisplayPort monitor stayed active across three deep sleeps and suspend-to-idle. Dual displays were not tested",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j773g/20261206-board-sync.log"
       },
       "HDMI": {
         "state": "none",
@@ -5639,8 +5674,9 @@
         "note": "amp described but disabled; there is no sound card yet (#1142)"
       },
       "Headset jack": {
-        "state": "none",
-        "note": "jack codec described, but there is no sound card yet: the audio coprocessor needs a mode without microphones (#1142)"
+        "state": "partial",
+        "note": "The jack and microphone controls are present. Playback with a headset plugged in still needs testing",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j773g/20261208-main-1c415a20-re-rows.log"
       },
       "USB-C": {
         "state": "untested",
@@ -5651,16 +5687,19 @@
         "note": "A Thunderbolt dock and PCIe eGPU worked over USB4 at 40 Gb/s on kernel feebf517 with 27.2 boot firmware."
       },
       "Ethernet": {
-        "state": "none",
-        "note": "Gigabit controller described but disabled with its PCIe port (#1142)"
+        "state": "works",
+        "note": "The built-in port carried traffic at a negotiated link speed of 1 Gbit/s",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j773g/20261206-board-sync.log"
       },
       "Wi-Fi": {
-        "state": "untested",
-        "note": "radio firmware island apple,sakhalin from the J773g ADT (#1142)"
+        "state": "works",
+        "note": "Connected on 5 GHz, obtained an address and reached the gateway",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j773g/20261206-board-sync.log"
       },
       "Bluetooth": {
-        "state": "untested",
-        "note": "radio firmware island apple,sakhalin from the J773g ADT (#1142)"
+        "state": "partial",
+        "note": "Scanning found seven nearby devices. Pairing still needs testing",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j773g/20261206-board-sync.log"
       },
       "GPU acceleration": {
         "state": "works",
@@ -5693,6 +5732,16 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding verified from NV12 input on kernel 6bd91596."
+      },
+      "Video decoding": {
+        "state": "works",
+        "note": "H.264, HEVC and VP9 output matched software decoding for all 60 frames per clip",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j773g/20261206-pass8-main-5afe919c.log"
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "H.264 and HEVC passed a 60-frame encode and decode test at 1080p",
+        "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/10ebec7d63642a69393c1fcc6e3417aca5a767b1/evidence/j773g/20261207-video-enc-mctf-26b123.log"
       }
     },
     "j773s": {
