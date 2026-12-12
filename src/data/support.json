@@ -1816,7 +1816,7 @@
       },
       "Video encoding": {
         "state": "works",
-        "note": "Hardware H.264 and HEVC encoding tested on the 13.5 firmware stub (Linux #2938)."
+        "note": "Hardware H.264 supports B-frames. Tested with GStreamer v4l2h264enc and FFmpeg h264_v4l2m2m (Linux #1550). HEVC on the 13.5 and 27.2 firmware stubs (Linux #2938, #3913)."
       },
       "Wake-on-WLAN": {
         "state": "works",
@@ -2237,8 +2237,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Video encoding": {
-        "state": "partial",
-        "note": "H.264 (#1440, #1550, aura#161); HEVC not yet"
+        "state": "works",
+        "note": "Hardware H.264 supports B-frames. Tested with GStreamer v4l2h264enc and FFmpeg h264_v4l2m2m (Linux #1550). HEVC Main and Main 10 (Linux #3913)."
       },
       "Wake-on-WLAN": {
         "state": "works",
