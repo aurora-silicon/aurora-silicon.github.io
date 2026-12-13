@@ -50,7 +50,8 @@
     "year": "",
     "generation": "M5",
     "discussion": "https://github.com/aurora-silicon/linux/discussions/135",
-    "profile": "laptop"
+    "profile": "laptop",
+    "installerTested": true
   },
   {
     "model": "MacBook Air 15-inch",

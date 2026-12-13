@@ -433,10 +433,24 @@
         "detail": "Power Saver applied the low-power profile and lowered both CPU cluster limits. Returning to Balanced or Performance restored the stock ceilings.",
         "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j713/20261207-hw-validate-night.log"
       }
+    ],
+    "graphics": [
+      {
+        "date": "2026-12-13",
+        "title": "Hardware ray tracing on the M4 MacBook Air",
+        "detail": "The 13-inch MacBook Air ran Vulkan ray tracing workloads on its M4 GPU.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j713/20261213-default-3ab95c81-gpu-rt-mesh.log"
+      }
     ]
   },
   "j616c": {
     "graphics": [
+      {
+        "date": "2026-11-20",
+        "title": "Ray tracing on the 40-core M4 Max",
+        "detail": "With a larger GPU memory window, all 51 ray tracing runs passed on the 16-inch MacBook Pro.",
+        "url": "https://github.com/aurora-silicon/linux/commit/a405381f10c1116391fc798640110088b8c11ad5"
+      },
       {
         "date": "2026-12-01",
         "title": "32-core GPU and DCP on macOS 27.2 (26B123)",
@@ -733,6 +747,94 @@
         "detail": "The JPEG engine encoded an NV12 test frame and returned a valid JFIF JPEG.",
         "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j773g/20261206-board-sync.log"
       }
+    ],
+    "cpu": [
+      {
+        "date": "2026-12-06",
+        "title": "All 10 CPU cores online",
+        "detail": "Both CPU clusters came online on the M4 Mac mini.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261206-board-sync.log"
+      }
+    ],
+    "storage": [
+      {
+        "date": "2026-12-06",
+        "title": "NVMe readback after sleep",
+        "detail": "The data read back from internal storage matched the original write.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261206-board-sync.log"
+      }
+    ],
+    "display": [
+      {
+        "date": "2026-12-06",
+        "title": "4K DisplayPort output across sleep",
+        "detail": "The monitor stayed enabled at 3840 × 2160 through deep sleep and suspend to idle.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261206-board-sync.log"
+      }
+    ],
+    "ethernet": [
+      {
+        "date": "2026-12-06",
+        "title": "Gigabit Ethernet",
+        "detail": "The built-in port negotiated a full-duplex 1 Gb/s link and passed traffic.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261206-board-sync.log"
+      }
+    ],
+    "wifi": [
+      {
+        "date": "2026-12-06",
+        "title": "5 GHz Wi-Fi",
+        "detail": "The Mac obtained an address and reached its gateway.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261206-board-sync.log"
+      }
+    ],
+    "bluetooth": [
+      {
+        "date": "2026-12-06",
+        "title": "Bluetooth discovery",
+        "detail": "The controller discovered seven nearby devices.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261206-board-sync.log"
+      }
+    ],
+    "neural-engine": [
+      {
+        "date": "2026-12-06",
+        "title": "Neural Engine startup",
+        "detail": "The firmware loaded and the accelerator device became available at /dev/accel/accel0.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261206-board-sync.log"
+      }
+    ],
+    "graphics": [
+      {
+        "date": "2026-12-06",
+        "title": "Vulkan ray queries on the M4 Mac mini",
+        "detail": "All 516 built-in ray query cases and 36 watertightness cases passed.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261206-pass3-sweep.log"
+      }
+    ],
+    "hdmi": [
+      {
+        "date": "2026-12-06",
+        "title": "HDMI audio across deep sleep",
+        "detail": "Stereo and six-channel playback at 48 kHz passed before and after deep sleep.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261206-pass3-sweep.log"
+      }
+    ],
+    "usb": [
+      {
+        "date": "2026-12-07",
+        "title": "Front and rear USB-C",
+        "detail": "The front hub and rear ports enumerated at 10 Gb/s.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261207-main-53df7981-100pct.log"
+      }
+    ],
+    "audio": [
+      {
+        "date": "2026-12-07",
+        "title": "Internal speaker playback",
+        "detail": "The internal speaker played audio under the supervision of speakerguardd v2.",
+        "url": "https://github.com/aurora-silicon/hardware-validation/blob/4d434190d21c628f6c868d7ace457f2b2fc3b194/evidence/j773g/20261207-main-53df7981-100pct.log"
+      }
     ]
   },
   "j714s": {
@@ -752,6 +854,16 @@
         "title": "M2 hardware ProRes encoding",
         "detail": "The 1080p ProRes HQ FFmpeg and Proxy GStreamer hardware encodes each completed without decode errors.",
         "url": "https://github.com/aurora-silicon/hardware-validation/blob/54398295/evidence/j413/20261207-venc-prores-f5f6446c.log"
+      }
+    ]
+  },
+  "j575c": {
+    "graphics": [
+      {
+        "date": "2026-11-17",
+        "title": "Fragment ray queries on the M4 Max Mac Studio",
+        "detail": "Mesa fixed the device loss on the 40-core GPU. The fragment ray query test passed with the fix.",
+        "url": "https://github.com/aurora-silicon/mesa/pull/333"
       }
     ]
   }
