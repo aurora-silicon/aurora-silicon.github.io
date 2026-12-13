@@ -1,4 +1,4 @@
-import supportData from '../data/support.json';
+import supportData from 'virtual:support-data';
 import historyData from '../data/feature-reports.json';
 
 export type State = 'works' | 'partial' | 'untested' | 'none' | 'unknown' | 'reported';
@@ -11,7 +11,7 @@ export interface Device {
   installerTested?: boolean;
 }
 export interface FeatureGroup { name: string; features: string[]; }
-export interface Record { state: Exclude<State, 'unknown' | 'reported'>; note: string; }
+export interface Record { state: Exclude<State, 'unknown' | 'reported'>; note: string; evidence?: string; date?: string; }
 export interface History { date: string; title: string; detail: string; url: string; }
 export const deviceClasses = ['MacBook Air', 'MacBook Neo', 'MacBook Pro', 'Mac mini', 'Mac Studio', 'Mac Pro', 'iMac'];
 export function getDeviceClass(device: Device): string {

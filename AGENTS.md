@@ -6,4 +6,4 @@
 
 - Default branch: `main`. Open pull requests against it from `feat/`, `fix/` or `wip/` branches.
 - Reviews and merges: the site's designated owners in `.github/CODEOWNERS`. Never merge or deploy the site without them.
-- Device support status goes only into the support data (`src/data/`), with evidence; no hand-written per-device support or install articles.
+- Device support status comes live at build time from `aurora-silicon/hardware-validation` (`data/status.json`, with `src/data/hv-status-snapshot.json` as fallback); `src/data/support.json` holds site-owned profiles, series, and fallback rows for boards or site-only features not yet in hardware-validation. No hand-written per-device support or install articles.

@@ -1,10 +1,42 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { deriveSupport } from './src/lib/hv-derive.mjs';
+
+const ROOT = fileURLToPath(new URL('./', import.meta.url));
+const VIRTUAL_SUPPORT_ID = 'virtual:support-data';
+const RESOLVED_VIRTUAL_SUPPORT_ID = '\0' + VIRTUAL_SUPPORT_ID;
+
+function hvSupportPlugin() {
+  return {
+    name: 'aurora-hv-support',
+    resolveId(id) {
+      if (id === VIRTUAL_SUPPORT_ID) return RESOLVED_VIRTUAL_SUPPORT_ID;
+    },
+    load(id) {
+      if (id !== RESOLVED_VIRTUAL_SUPPORT_ID) return;
+      const baseSupport = JSON.parse(readFileSync(resolve(ROOT, 'src/data/support.json'), 'utf8'));
+      const devices = JSON.parse(readFileSync(resolve(ROOT, 'src/data/devices.json'), 'utf8'));
+      const history = JSON.parse(readFileSync(resolve(ROOT, 'src/data/feature-reports.json'), 'utf8'));
+      const cachePath = resolve(ROOT, '.cache/hv-status.json');
+      const snapshotPath = resolve(ROOT, 'src/data/hv-status-snapshot.json');
+      const hvPath = existsSync(cachePath) ? cachePath : snapshotPath;
+      const hvStatus = JSON.parse(readFileSync(hvPath, 'utf8'));
+      const derived = deriveSupport(baseSupport, hvStatus, devices, history);
+      return `export default ${JSON.stringify(derived)};`;
+    },
+  };
+}
 
 export default defineConfig({
   site: 'https://aurorasilicon.org',
   trailingSlash: 'always',
   devToolbar: { enabled: false },
+  vite: {
+    plugins: [hvSupportPlugin()],
+  },
   integrations: [
     starlight({
       title: 'Aurora Silicon',

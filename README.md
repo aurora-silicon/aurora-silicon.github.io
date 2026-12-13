@@ -35,7 +35,11 @@ On Linux ARM64 with a page size above 4 KB (including Apple Silicon’s 16 KB ke
 - `src/components/DeviceFinder.astro`: device and SoC selection, feature pills, and report details.
 - `src/data/devices.json`: 59-device catalog, including A18 Pro and M1 through M6, merged with the supplied alternate website.
 - `src/data/feature-reports.json`: dated, device-specific observations from the previous support pages.
-- `src/data/support.json`: Linux support snapshot and device-specific feature groups from the alternate website.
+- `src/data/support.json`: site-owned feature profiles, series order, and fallback rows for boards or site-only features not yet recorded in `hardware-validation`.
+- `src/data/hv-status-snapshot.json`: last-good fallback snapshot of `aurora-silicon/hardware-validation` `data/status.json`, used if the build-time fetch fails.
+- `src/lib/hv-derive.mjs`: derives per-device feature status and evidence links from `hardware-validation` at build time (exposed to Astro via `virtual:support-data`).
+- `scripts/fetch-hv.mjs`: fetches live `hardware-validation` `data/status.json` into `.cache/` before `astro build`, falling back safely to `src/data/hv-status-snapshot.json`.
+- `scripts/parity-check.mjs`: diffs hand-edited support data against `hardware-validation`-derived status.
 - `src/lib/support.ts`: shared status labels, history lookup, and summaries used by the homepage and device page.
 - `src/components/FeaturedDevice.astro`: a monochrome Neo feature summary with links to individual feature notes.
 - `src/config.ts`: GitHub, X, Discord, and Omarchy Mac links.

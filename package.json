@@ -9,7 +9,10 @@
     "check": "astro check",
     "build": "node scripts/build.mjs",
     "preview": "astro preview",
-    "sync-devices": "node scripts/sync-devices.mjs"
+    "sync-devices": "node scripts/sync-devices.mjs",
+    "fetch-hv": "node scripts/fetch-hv.mjs",
+    "parity": "node scripts/parity-check.mjs",
+    "test:hv": "node --test scripts/test-hv-sync.mjs"
   },
   "engines": {
     "node": ">=22.12.0"
