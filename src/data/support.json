@@ -1757,8 +1757,8 @@
         "note": "T8152 H18G Neural Engine (apple,t8152-ane, 4 Gen3 DARTs, 27.2 firmware digest pin) merged in linux#5211, linux#5258, linux#5379 and aura#738; live inference verified on J873g (hardware-validation ane: working, 2026-12-09)"
       },
       "Wake-on-WLAN": {
-        "state": "none",
-        "note": "depends on T8152 system suspend and Centauri N1 WoWLAN (linux#2385, linux#3921)"
+        "state": "works",
+        "note": "An Ethernet magic packet over the on-board Realtek RTL8127A (r8169) woke J873g from suspend to idle via PCIe PME before the RTC alarm fallback (3/3 runs plus control on stock 7.3.0-10-aurora, linux#2297, 2026-12-13); keeping the Centauri N1 Wi-Fi association through deep sleep is tracked in linux#3921 and linux#4873."
       },
       "Low Power Mode": {
         "state": "works",
