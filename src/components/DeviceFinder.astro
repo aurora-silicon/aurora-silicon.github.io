@@ -196,7 +196,7 @@ const iconNames = [...new Set(devices.flatMap(device => getGroups(device).flatMa
     text.textContent = current ? `${labels[current.state]}${current.note ? `: ${current.note}.` : ' for this device.'}` : getState(selected.device, feature) === 'reported' ? 'A development report is recorded below.' : 'No result recorded for this device.';
     body.append(text);
     if (current) {
-      const link = document.createElement('a'); link.className = 'project-link'; link.href = selected.discussion; link.textContent = 'Hardware report ↗'; body.append(link);
+      const link = document.createElement('a'); link.className = 'project-link'; link.href = current.evidence || selected.discussion; link.textContent = 'Hardware report ↗'; body.append(link);
     }
     for (const record of getHistory(selected.device, feature)) {
       const detail = document.createElement('p'); detail.className = 'historic-detail'; detail.textContent = record.detail;
