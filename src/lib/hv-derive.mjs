@@ -1,6 +1,57 @@
 // Derive website device support records from the hardware-validation data/status.json export.
 // Shared by astro.config.mjs (build-time virtual module), scripts/fetch-hv.mjs, and scripts/parity-check.mjs.
 
+export const HV_REPO_URL = 'https://github.com/aurora-silicon/hardware-validation';
+export const HV_BOARDS_BASE = `${HV_REPO_URL}/blob/main/Boards`;
+
+const DISCUSSION_URL_RE = /^https?:\/\/github\.com\/aurora-silicon\/[^/]+\/discussions\//i;
+
+export function isDiscussionUrl(url) {
+  return typeof url === 'string' && DISCUSSION_URL_RE.test(url.trim());
+}
+
+export function boardPageUrl(bid, hvBoard) {
+  return hvBoard?.page || `${HV_BOARDS_BASE}/${bid}.md`;
+}
+
+export function resolveFeatureBoardUrl(bid, siteFeature, hvBoard, chosenId) {
+  const base = boardPageUrl(bid, hvBoard);
+  if (chosenId) return `${base}#${chosenId}`;
+  const spec = HV_FEATURE_MAP[siteFeature];
+  if (spec?.ids?.length) {
+    const applicable = Array.isArray(hvBoard?.applicable_features)
+      ? new Set(hvBoard.applicable_features)
+      : null;
+    if (applicable) {
+      const match = spec.ids.find(id => applicable.has(id));
+      if (match) return `${base}#${match}`;
+      return `${base}#validation`;
+    }
+    return `${base}#${spec.ids[0]}`;
+  }
+  return `${base}#validation`;
+}
+
+export function sanitizeFeatureReports(rawReports, hvBoards = {}) {
+  const out = {};
+  if (!rawReports || typeof rawReports !== 'object') return out;
+  for (const [bid, feats] of Object.entries(rawReports)) {
+    if (!feats || typeof feats !== 'object') continue;
+    const hvBoard = hvBoards[bid];
+    const base = boardPageUrl(bid, hvBoard);
+    const cleanFeats = {};
+    for (const [fkey, items] of Object.entries(feats)) {
+      if (!Array.isArray(items)) continue;
+      cleanFeats[fkey] = items.map(item => {
+        const url = item?.url && !isDiscussionUrl(item.url) ? item.url : `${base}#validation`;
+        return { ...item, url };
+      });
+    }
+    if (Object.keys(cleanFeats).length > 0) out[bid] = cleanFeats;
+  }
+  return out;
+}
+
 export const HV_TO_SITE_STATE = {
   working: 'works',
   partial: 'partial',
@@ -123,13 +174,14 @@ function getGroupsForDevice(baseSupport, device, historyData) {
   return groups;
 }
 
-function resolveEvidence(hvRow, hvBoard, siteState) {
-  if (hvRow.url) return hvRow.url;
-  if (siteState === 'none') return hvRow.issue || hvRow.evidence || hvBoard.page;
-  return hvRow.evidence || hvRow.issue || hvBoard.page;
+function resolveEvidence(hvRow, siteState, boardFeatureUrl) {
+  const candidate = hvRow.url
+    || (siteState === 'none' ? (hvRow.issue || hvRow.evidence) : (hvRow.evidence || hvRow.issue));
+  if (!candidate || isDiscussionUrl(candidate) || candidate === boardFeatureUrl) return undefined;
+  return candidate;
 }
 
-export function selectHvCandidate(hvBoard, siteFeature, baselineRecord) {
+export function selectHvCandidate(hvBoard, siteFeature, baselineRecord, bid = '') {
   const spec = HV_FEATURE_MAP[siteFeature];
   if (!spec || !hvBoard?.features) return null;
 
@@ -170,38 +222,53 @@ export function selectHvCandidate(hvBoard, siteFeature, baselineRecord) {
     return { preservedBaseline: true, skippedReason: 'hv-untested', candidate: chosen };
   }
 
+  const boardUrl = chosen.row.page || resolveFeatureBoardUrl(bid, siteFeature, hvBoard, chosen.id);
   const record = {
     state: chosen.state,
     note: chosen.row.note ?? '',
+    boardUrl,
   };
-  const evidence = resolveEvidence(chosen.row, hvBoard, chosen.state);
+  const evidence = resolveEvidence(chosen.row, chosen.state, boardUrl);
   if (evidence) record.evidence = evidence;
   if (chosen.row.date) record.date = chosen.row.date;
   return { preservedBaseline: false, hvFeatureId: chosen.id, record };
 }
 
-export function deriveSupport(baseSupport, hvStatus, devices, historyData = {}) {
+export function deriveSupport(baseSupport, hvStatus, devices, historyData) {
   const results = {};
+  const boardPages = {};
+  const featureUrls = {};
   const hvBoards = hvStatus?.boards ?? {};
+  const effectiveHistory = sanitizeFeatureReports(historyData ?? hvStatus?.feature_reports ?? {}, hvBoards);
 
   for (const device of devices) {
     const bid = device.device;
     const baseDevice = baseSupport.results?.[bid] ?? {};
     const hvBoard = hvBoards[bid];
-    const groupFeatures = getGroupsForDevice(baseSupport, device, historyData).flatMap(g => g.features);
+    boardPages[bid] = boardPageUrl(bid, hvBoard);
+    const groupFeatures = getGroupsForDevice(baseSupport, device, effectiveHistory).flatMap(g => g.features);
     const featureOrder = [...new Set([...Object.keys(baseDevice), ...groupFeatures])];
     const derivedDevice = {};
+    const devUrls = {};
 
     for (const feature of featureOrder) {
       const baseRec = baseDevice[feature];
-      const match = selectHvCandidate(hvBoard, feature, baseRec);
+      const match = selectHvCandidate(hvBoard, feature, baseRec, bid);
       if (match && !match.preservedBaseline) {
         derivedDevice[feature] = match.record;
-      } else if (baseRec) {
-        derivedDevice[feature] = { ...baseRec };
+        devUrls[feature] = match.record.boardUrl;
+      } else {
+        const boardUrl = resolveFeatureBoardUrl(bid, feature, hvBoard);
+        devUrls[feature] = boardUrl;
+        if (baseRec) {
+          const cleanBase = { ...baseRec, boardUrl };
+          if (cleanBase.evidence && isDiscussionUrl(cleanBase.evidence)) delete cleanBase.evidence;
+          derivedDevice[feature] = cleanBase;
+        }
       }
     }
 
+    featureUrls[bid] = devUrls;
     if (Object.keys(derivedDevice).length > 0) {
       results[bid] = derivedDevice;
     }
@@ -210,10 +277,12 @@ export function deriveSupport(baseSupport, hvStatus, devices, historyData = {}) 
   return {
     source: {
       ...baseSupport.source,
-      hardwareValidation: hvStatus?.source ?? 'https://github.com/aurora-silicon/hardware-validation',
+      hardwareValidation: hvStatus?.source ?? HV_REPO_URL,
     },
     series: [...baseSupport.series],
     profiles: baseSupport.profiles,
+    boardPages,
+    featureUrls,
     results,
   };
 }
@@ -231,7 +300,7 @@ export function pruneBaselineResults(baseSupport, hvStatus, devices) {
     const hvBoard = hvBoards[bid];
     const keptDevice = {};
     for (const [feature, baseRec] of Object.entries(baseDevice)) {
-      const match = selectHvCandidate(hvBoard, feature, baseRec);
+      const match = selectHvCandidate(hvBoard, feature, baseRec, bid);
       if (match && !match.preservedBaseline) {
         removed += 1;
       } else {

@@ -33,11 +33,10 @@ On Linux ARM64 with a page size above 4 KB (including Apple Silicon’s 16 KB ke
 - `src/pages/download.astro`: redirect to `/docs/download/`.
 - `src/layouts/Site.astro`: shared minimal header, metadata, and social links.
 - `src/components/DeviceFinder.astro`: device and SoC selection, feature pills, and report details.
-- `src/data/devices.json`: 59-device catalog, including A18 Pro and M1 through M6, merged with the supplied alternate website.
-- `src/data/feature-reports.json`: dated, device-specific observations from the previous support pages.
+- `src/data/devices.json`: 65-device catalog, including A18 Pro and M1 through M6, linking each Mac to its `hardware-validation` board page.
 - `src/data/support.json`: site-owned feature profiles, series order, and fallback rows for boards or site-only features not yet recorded in `hardware-validation`.
-- `src/data/hv-status-snapshot.json`: last-good fallback snapshot of `aurora-silicon/hardware-validation` `data/status.json`, used if the build-time fetch fails.
-- `src/lib/hv-derive.mjs`: derives per-device feature status and evidence links from `hardware-validation` at build time (exposed to Astro via `virtual:support-data`).
+- `src/data/hv-status-snapshot.json`: last-good fallback snapshot of `aurora-silicon/hardware-validation` `data/status.json` (including per-board validation rows and `feature_reports`), used if the build-time fetch fails.
+- `src/lib/hv-derive.mjs`: derives per-device feature status, `hardware-validation` board/feature anchors, and receipt links from `hardware-validation` at build time (exposed to Astro via `virtual:support-data` and `virtual:feature-reports`).
 - `scripts/fetch-hv.mjs`: fetches live `hardware-validation` `data/status.json` into `.cache/` before `astro build`, falling back safely to `src/data/hv-status-snapshot.json`.
 - `scripts/parity-check.mjs`: diffs hand-edited support data against `hardware-validation`-derived status.
 - `src/lib/support.ts`: shared status labels, history lookup, and summaries used by the homepage and device page.
@@ -60,7 +59,7 @@ The device catalog and project policies carry over from the previous site. The c
 
 The hero Download button jumps to the Omarchy Mac section. Its Download button links to the Omarchy Mac repository.
 
-Feature pills use Working, Partial, Untested, Not working, and Not recorded from the imported Linux support snapshot. Use Untested (`untested` in `support.json`) for hardware the kernel describes but that has not been run on that Mac. Where only older observations exist, they show Reported. The dated development reports from October 1, 2026 are retained separately and remain available in feature details. Update current states in `support.json` and add dated, model-specific evidence in `feature-reports.json`. Being in the catalog does not imply compatibility.
+Feature pills use Working, Partial, Untested, Not working, and Not recorded derived live from `aurora-silicon/hardware-validation` (`data/status.json`), with fallback rows in `support.json` for boards or site-only features not yet recorded there. Use Untested (`untested`) for hardware the kernel describes but that has not been run on that Mac. Where only older observations exist, they show Reported. Historical dated reports are sourced live from `hardware-validation` (`feature-reports.yml` -> `data/status.json`) and remain available in feature details. Being in the catalog does not imply compatibility.
 
 The support page starts with one row of chip-series tabs, newest first, then device classes. Pro, Max and Ultra are chosen with the model, through compact Size (or iMac Ports) and Chip controls that appear only when they offer a choice; a series with a single Mac skips straight to its results. Hardware-specific groups follow, with green Working and orange Partial pills in both themes. Without JavaScript, the same data is available through nested SoC and device-class disclosure groups. A feature can be linked directly with `/devices/?device=j700&feature=Vulkan`; legacy board hashes are also accepted.
 

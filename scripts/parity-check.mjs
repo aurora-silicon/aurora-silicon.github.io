@@ -38,7 +38,7 @@ const pruneBaseline = argv.includes('--prune-baseline');
 const baseSupport = JSON.parse(await readFile(baselinePath, 'utf8'));
 const hvStatus = JSON.parse(await readFile(hvPath, 'utf8'));
 const devices = JSON.parse(await readFile(resolve(ROOT, 'src/data/devices.json'), 'utf8'));
-const history = JSON.parse(await readFile(resolve(ROOT, 'src/data/feature-reports.json'), 'utf8'));
+const history = hvStatus.feature_reports ?? {};
 
 const check = validateHvStatus(hvStatus);
 if (!check.ok) {

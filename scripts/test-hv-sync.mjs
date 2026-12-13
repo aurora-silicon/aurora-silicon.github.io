@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { deriveSupport, selectHvCandidate, validateHvStatus } from '../src/lib/hv-derive.mjs';
+import { deriveSupport, isDiscussionUrl, sanitizeFeatureReports, selectHvCandidate, validateHvStatus } from '../src/lib/hv-derive.mjs';
 import { fetchHvStatus } from './fetch-hv.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -46,8 +46,8 @@ test('deriveSupport maps states, resolves evidence links, and preserves site-own
     },
   };
   const devices = [
-    { device: 'j700', model: 'MacBook Neo', chip: 'A18 Pro', soc: 't8140', year: '2026', generation: 'A18 Pro', discussion: 'https://example.com/j700', profile: 'laptop' },
-    { device: 'j999', model: 'MacBook Air', chip: 'M4', soc: 't8132', year: '2025', generation: 'M4', discussion: 'https://example.com/j999', profile: 'laptop' },
+    { device: 'j700', model: 'MacBook Neo', chip: 'A18 Pro', soc: 't8140', year: '2026', generation: 'A18 Pro', discussion: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md', profile: 'laptop' },
+    { device: 'j999', model: 'MacBook Air', chip: 'M4', soc: 't8132', year: '2025', generation: 'M4', discussion: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j999.md', profile: 'laptop' },
   ];
   const hvStatus = {
     schema_version: 1,
@@ -56,17 +56,23 @@ test('deriveSupport maps states, resolves evidence links, and preserves site-own
     boards: {
       j700: {
         page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md',
+        applicable_features: ['boot', 'cpufreq', 'cpu-info', 'nvme', 'hdmi-out', 'deep-sleep', 'usb', 'usb4-pcie', 'secure-boot'],
         features: {
-          boot: { state: 'working', date: '2026-12-14', evidence: 'https://example.com/boot-log', note: 'Boots cleanly' },
-          cpufreq: { state: 'partial', date: '2026-12-14', evidence: 'https://example.com/cpufreq', note: 'partial' },
-          'cpu-info': { state: 'working', date: '2026-12-14', evidence: 'https://example.com/cpuinfo', note: 'all cores online' },
-          nvme: { state: 'broken', date: '2026-12-14', issue: 'https://example.com/nvme-issue', note: 'probe fails' },
-          'hdmi-out': { state: 'untested', note: 'no monitor attached' },
-          'deep-sleep': { state: 'broken', issue: 'https://example.com/s2r', note: 'S2R disabled' },
-          usb: { state: 'partial', evidence: 'https://example.com/usb', note: 'USB3 only' },
-          'usb4-pcie': { state: 'working', evidence: 'https://example.com/usb4', note: '40 Gb/s dock' },
-          'secure-boot': { state: 'untested', note: 'not tested yet' },
+          boot: { state: 'working', page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#boot', date: '2026-12-14', evidence: 'https://example.com/boot-log', note: 'Boots cleanly' },
+          cpufreq: { state: 'partial', page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#cpufreq', date: '2026-12-14', evidence: 'https://example.com/cpufreq', note: 'partial' },
+          'cpu-info': { state: 'working', page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#cpu-info', date: '2026-12-14', evidence: 'https://example.com/cpuinfo', note: 'all cores online' },
+          nvme: { state: 'broken', page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#nvme', date: '2026-12-14', issue: 'https://example.com/nvme-issue', note: 'probe fails' },
+          'hdmi-out': { state: 'untested', page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#hdmi-out', note: 'no monitor attached' },
+          'deep-sleep': { state: 'broken', page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#deep-sleep', issue: 'https://example.com/s2r', note: 'S2R disabled' },
+          usb: { state: 'partial', page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#usb', evidence: 'https://example.com/usb', note: 'USB3 only' },
+          'usb4-pcie': { state: 'working', page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#usb4-pcie', evidence: 'https://example.com/usb4', note: '40 Gb/s dock' },
+          'secure-boot': { state: 'untested', page: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#secure-boot', note: 'not tested yet' },
         },
+      },
+    },
+    feature_reports: {
+      j700: {
+        boot: [{ date: '2026-10-01', title: 'Old', detail: 'Old note', url: 'https://github.com/aurora-silicon/linux/discussions/999' }],
       },
     },
   };
@@ -77,10 +83,11 @@ test('deriveSupport maps states, resolves evidence links, and preserves site-own
   assert.deepEqual(derived.series, ['A18 Pro', 'M4']);
   assert.equal(derived.profiles, baseSupport.profiles);
 
-  // working -> works with HV receipt replacing hand note
+  // working -> works with HV board anchor and receipt replacing hand note
   assert.deepEqual(derived.results.j700.Boot, {
     state: 'works',
     note: 'Boots cleanly',
+    boardUrl: 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#boot',
     evidence: 'https://example.com/boot-log',
     date: '2026-12-14',
   });
@@ -88,6 +95,7 @@ test('deriveSupport maps states, resolves evidence links, and preserves site-own
   // best-rank multi-feature (cpu-info working beats cpufreq partial)
   assert.equal(derived.results.j700['All CPU cores'].state, 'works');
   assert.equal(derived.results.j700['All CPU cores'].evidence, 'https://example.com/cpuinfo');
+  assert.equal(derived.results.j700['All CPU cores'].boardUrl, 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#cpu-info');
 
   // broken -> none with issue URL
   assert.equal(derived.results.j700['Internal storage'].state, 'none');
@@ -100,17 +108,25 @@ test('deriveSupport maps states, resolves evidence links, and preserves site-own
   // HV untested does NOT downgrade already verified baseline
   assert.equal(derived.results.j700.HDMI.state, 'works');
   assert.equal(derived.results.j700.HDMI.note, 'hand-confirmed');
+  assert.equal(derived.results.j700.HDMI.boardUrl, 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#hdmi-out');
 
-  // HV untested DOES fill previously unrecorded feature (with fallback board page URL)
+  // HV untested DOES fill previously unrecorded feature with board feature anchor
   assert.equal(derived.results.j700['Secure boot'].state, 'untested');
-  assert.equal(derived.results.j700['Secure boot'].evidence, hvStatus.boards.j700.page);
+  assert.equal(derived.results.j700['Secure boot'].boardUrl, 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#secure-boot');
+  assert.equal(derived.results.j700['Secure boot'].evidence, undefined);
 
   // deep-sleep broken without s2idle does NOT silently downgrade verified Sleep / resume
   assert.equal(derived.results.j700['Sleep / resume'].state, 'works');
 
-  // Site-only feature (Passkeys) and unrecorded board (j999) preserved
+  // Site-only feature (Passkeys) links to #validation and unrecorded board (j999) preserved
   assert.equal(derived.results.j700.Passkeys.state, 'works');
+  assert.equal(derived.results.j700.Passkeys.boardUrl, 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#validation');
   assert.equal(derived.results.j999.Boot.state, 'works');
+  assert.equal(derived.results.j999.Boot.boardUrl, 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j999.md#boot');
+
+  // Sanitized feature_reports never keep GitHub Discussions URLs
+  const cleanReports = sanitizeFeatureReports(hvStatus.feature_reports, hvStatus.boards);
+  assert.equal(cleanReports.j700.boot[0].url, 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#validation');
 });
 
 test('selectHvCandidate sleep mode uses s2idle when recorded and prefers working deep-sleep', () => {
@@ -215,18 +231,45 @@ test('fetchHvStatus loads live HTTP payload and falls back safely on HTTP/JSON/s
   }
 });
 
-test('repository data and committed snapshot derive cleanly for all 65 devices', async () => {
+test('repository data and committed snapshot derive cleanly for all 65 devices with zero discussion links', async () => {
   const baseSupport = JSON.parse(await readFile(resolve(ROOT, 'src/data/support.json'), 'utf8'));
   const hvStatus = JSON.parse(await readFile(resolve(ROOT, 'src/data/hv-status-snapshot.json'), 'utf8'));
   const devices = JSON.parse(await readFile(resolve(ROOT, 'src/data/devices.json'), 'utf8'));
-  const history = JSON.parse(await readFile(resolve(ROOT, 'src/data/feature-reports.json'), 'utf8'));
 
   assert.equal(validateHvStatus(hvStatus).ok, true);
-  const derived = deriveSupport(baseSupport, hvStatus, devices, history);
+  assert.ok(hvStatus.feature_reports && Object.keys(hvStatus.feature_reports).length >= 25);
+
+  for (const device of devices) {
+    assert.equal(
+      device.discussion,
+      `https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/${device.device}.md`,
+      `${device.device} must point to hardware-validation board page`
+    );
+  }
+
+  const derived = deriveSupport(baseSupport, hvStatus, devices);
 
   assert.equal(Object.keys(derived.results).length, devices.length);
   for (const feature of ['Internal display', 'GPU acceleration', 'Vulkan', 'Touch ID', 'Speakers', 'Camera', 'Wi-Fi', 'Bluetooth']) {
     assert.equal(derived.results.j700[feature]?.state, 'works', `j700 ${feature} should be works`);
+    assert.match(derived.results.j700[feature]?.boardUrl ?? '', /^https:\/\/github\.com\/aurora-silicon\/hardware-validation\/blob\/main\/Boards\/j700\.md#[a-z0-9-]+$/);
     assert.match(derived.results.j700[feature]?.evidence ?? '', /^https:\/\//);
+  }
+
+  // Verify no GitHub Discussions links leak into derived results, feature URLs, or feature reports
+  for (const [bid, recs] of Object.entries(derived.results)) {
+    for (const [feat, rec] of Object.entries(recs)) {
+      assert.equal(isDiscussionUrl(rec.boardUrl), false, `${bid}.${feat} boardUrl must not be a discussion`);
+      assert.equal(isDiscussionUrl(rec.evidence), false, `${bid}.${feat} evidence must not be a discussion`);
+      assert.match(rec.boardUrl ?? '', /^https:\/\/github\.com\/aurora-silicon\/hardware-validation\/blob\/main\/Boards\/[a-z0-9]+\.md#[a-z0-9-]+$/);
+    }
+  }
+  const reports = sanitizeFeatureReports(hvStatus.feature_reports, hvStatus.boards);
+  for (const [bid, feats] of Object.entries(reports)) {
+    for (const [fkey, items] of Object.entries(feats)) {
+      for (const item of items) {
+        assert.equal(isDiscussionUrl(item.url), false, `${bid}.${fkey} report URL must not be a discussion`);
+      }
+    }
   }
 });

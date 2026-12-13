@@ -143,7 +143,7 @@ verbosity is controlled separately on the kernel command line.
 
 ## Source code
 
-The [Aurora repositories](https://github.com/aurora-silicon) contain the code and build instructions. The [Linux repository](https://github.com/aurora-silicon/linux) tracks kernel work and hardware discussions.
+The [Aurora repositories](https://github.com/aurora-silicon) contain the code and build instructions. The [Linux repository](https://github.com/aurora-silicon/linux) tracks kernel work, and [hardware-validation](https://github.com/aurora-silicon/hardware-validation) tracks per-device hardware reports and qualification status.
 
 ## Contributing
 

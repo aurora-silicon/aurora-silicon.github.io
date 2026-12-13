@@ -1,7 +1,7 @@
 ---
 import devices from '../data/devices.json';
 import FeatureIcon from './FeatureIcon.astro';
-import { getGroups, getState, labels, support, deviceClasses, getDeviceClass, getSeries, installerLabel, featureLabel } from '../lib/support';
+import { getGroups, getState, getBoardUrl, getFeatureUrl, labels, support, deviceClasses, getDeviceClass, getSeries, installerLabel, featureLabel } from '../lib/support';
 import DeviceIcon from './DeviceIcon.astro';
 const seriesList = getSeries(devices);
 const iconNames = [...new Set(devices.flatMap(device => getGroups(device).flatMap(group => group.features)))];
@@ -21,7 +21,7 @@ const iconNames = [...new Set(devices.flatMap(device => getGroups(device).flatMa
   </div>
   <div class="variant-picker" data-variants role="group" aria-label="Model variant" hidden></div>
   <section class="feature-results" data-feature-results hidden aria-label="Selected device features">
-    <div class="result-heading"><div><h2 data-model-name></h2><p class="device-meta" data-device-meta></p><p class="installer-status" data-installer-status></p></div><a class="project-link" data-hardware-link href="https://github.com/aurora-silicon/linux/discussions">Hardware reports ↗</a></div>
+    <div class="result-heading"><div><h2 data-model-name></h2><p class="device-meta" data-device-meta></p><p class="installer-status" data-installer-status></p></div><a class="project-link" data-hardware-link href="https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/README.md">Hardware reports ↗</a></div>
     <p class="support-summary" data-support-summary></p>
     <div class="feature-groups" data-feature-groups></div>
     <div id="feature-detail" class="feature-detail" data-feature-detail hidden><h3 data-feature-title></h3><div data-feature-body></div></div>
@@ -31,13 +31,13 @@ const iconNames = [...new Set(devices.flatMap(device => getGroups(device).flatMa
   <template data-feature-icons>{iconNames.map(name => <span data-icon-name={name}><FeatureIcon name={name} /></span>)}</template>
   <noscript>
     <style>.series-selection,.class-selection,.variant-picker{display:none}</style>
-    <div class="offline-devices"><p>Select a chip series, then a device.</p>{seriesList.map(series => <details><summary>{series}</summary>{deviceClasses.filter(name => devices.some(device => device.generation === series && getDeviceClass(device) === name)).map(name => <details><summary>{name}</summary>{devices.filter(device => device.generation === series && getDeviceClass(device) === name).map(device => <details><summary>{device.model} · {device.chip} · {device.device}{device.experimental ? ' · Experimental, untested' : ''} · {installerLabel(device)}</summary>{getGroups(device).map(group => <div><h3>{group.name}</h3><ul>{group.features.map(feature => <li>{featureLabel(device, feature)}: {labels[getState(device.device, feature)]}{support.results[device.device]?.[feature]?.note ? ` · ${support.results[device.device][feature].note}` : ''}</li>)}</ul></div>)}<a href={device.discussion}>Hardware reports</a></details>)}</details>)}</details>)}</div>
+    <div class="offline-devices"><p>Select a chip series, then a device.</p>{seriesList.map(series => <details><summary>{series}</summary>{deviceClasses.filter(name => devices.some(device => device.generation === series && getDeviceClass(device) === name)).map(name => <details><summary>{name}</summary>{devices.filter(device => device.generation === series && getDeviceClass(device) === name).map(device => <details><summary>{device.model} · {device.chip} · {device.device}{device.experimental ? ' · Experimental, untested' : ''} · {installerLabel(device)}</summary>{getGroups(device).map(group => <div><h3>{group.name}</h3><ul>{group.features.map(feature => <li><a href={getFeatureUrl(device, feature)}>{featureLabel(device, feature)}</a>: {labels[getState(device.device, feature)]}{support.results[device.device]?.[feature]?.note ? ` · ${support.results[device.device][feature].note}` : ''}</li>)}</ul></div>)}<a href={getBoardUrl(device)}>Hardware reports</a></details>)}</details>)}</details>)}</div>
   </noscript>
   <span class="sr-only" data-device-announcement role="status" aria-live="polite"></span>
 </section>
 <script>
   import devices from '../data/devices.json';
-  import { getGroups, getState, getSummary, getHistory, labels, support, getDeviceClass, getSeries, getChipTier, installerLabel, featureLabel } from '../lib/support';
+  import { getGroups, getState, getSummary, getHistory, getBoardUrl, getFeatureUrl, labels, support, getDeviceClass, getSeries, getChipTier, installerLabel, featureLabel } from '../lib/support';
   import type { Device } from '../lib/support';
   const classButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-device-class]')];
   const variants = document.querySelector<HTMLElement>('[data-variants]')!;
@@ -172,7 +172,7 @@ const iconNames = [...new Set(devices.flatMap(device => getGroups(device).flatMa
     installer.textContent = installerLabel(selected);
     installer.classList.toggle('is-tested', Boolean(selected.installerTested));
     installer.title = selected.installerTested ? 'The Aurora installer has been tested on this Mac.' : 'The Aurora installer has not been tested on this Mac yet.';
-    document.querySelector<HTMLAnchorElement>('[data-hardware-link]')!.href = selected.discussion;
+    document.querySelector<HTMLAnchorElement>('[data-hardware-link]')!.href = getBoardUrl(selected);
     const summary = getSummary(selected);
     document.querySelector<HTMLElement>('[data-support-summary]')!.textContent = summary.recorded
       ? [`${summary.working} working`, `${summary.partial} partial`, summary.untested ? `${summary.untested} untested` : '', summary.notWorking ? `${summary.notWorking} not working` : '', summary.reported ? `${summary.reported} reported` : '', `${summary.total - summary.recorded} not recorded`].filter(Boolean).join(' · ')
@@ -192,16 +192,29 @@ const iconNames = [...new Set(devices.flatMap(device => getGroups(device).flatMa
     document.querySelector<HTMLElement>('[data-feature-title]')!.textContent = featureLabel(selected, feature);
     const body = document.querySelector<HTMLElement>('[data-feature-body]')!; body.replaceChildren();
     const current = support.results[selected.device]?.[feature];
+    const boardUrl = current?.boardUrl || getFeatureUrl(selected, feature);
     const text = document.createElement('p');
     const note = current?.note ? (/[.!?]$/.test(current.note) ? current.note : `${current.note}.`) : '';
     text.textContent = current ? `${labels[current.state]}${note ? `: ${note}` : ' for this device.'}` : getState(selected.device, feature) === 'reported' ? 'A development report is recorded below.' : 'No result recorded for this device.';
     body.append(text);
-    if (current) {
-      const link = document.createElement('a'); link.className = 'project-link'; link.href = current.evidence || selected.discussion; link.textContent = 'Hardware report ↗'; body.append(link);
+    const links = document.createElement('div');
+    links.className = 'detail-links';
+    const boardLink = document.createElement('a');
+    boardLink.className = 'project-link';
+    boardLink.href = boardUrl;
+    boardLink.textContent = 'Hardware report ↗';
+    links.append(boardLink);
+    if (current?.evidence && current.evidence !== boardUrl) {
+      const receiptLink = document.createElement('a');
+      receiptLink.className = 'project-link';
+      receiptLink.href = current.evidence;
+      receiptLink.textContent = 'Validation receipt ↗';
+      links.append(receiptLink);
     }
+    body.append(links);
     for (const record of getHistory(selected.device, feature)) {
       const detail = document.createElement('p'); detail.className = 'historic-detail'; detail.textContent = record.detail;
-      const source = document.createElement('a'); source.href = record.url || selected.discussion; source.textContent = `Earlier report · ${record.date}`; source.className = 'project-link'; body.append(detail, source);
+      const source = document.createElement('a'); source.href = record.url || boardUrl; source.textContent = `Earlier report · ${record.date}`; source.className = 'project-link'; body.append(detail, source);
     }
     revealPanel();
   });
@@ -318,6 +331,7 @@ const iconNames = [...new Set(devices.flatMap(device => getGroups(device).flatMa
   .feature-detail h3 { margin: 0 0 10px; font-size: 14px; font-weight: 500; }
   .feature-detail :global(p) { color: var(--muted); font-size: 12px; line-height: 1.9; }
   .feature-detail :global(.historic-detail) { margin-top: 20px; }
+  .feature-detail :global(.detail-links) { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   .feature-detail :global(.project-link) { font-size: 11px; padding-top: 12px; }
   .offline-devices { font-size: 13px; line-height: 1.8; }
   .offline-devices details { border-bottom: 1px solid var(--line); padding-block: 16px; }

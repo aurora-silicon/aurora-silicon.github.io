@@ -10,6 +10,7 @@ Aurora Silicon develops Linux support for Apple Silicon Macs: the kernel, graphi
 - [Linux kernel](https://github.com/aurora-silicon/linux)
 - [Mesa graphics](https://github.com/aurora-silicon/mesa)
 - [Aurora installer](https://github.com/aurora-silicon/aurora-installer)
+- [Hardware validation](https://github.com/aurora-silicon/hardware-validation)
 
 ## Hardware
 

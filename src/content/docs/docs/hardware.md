@@ -34,6 +34,6 @@ Use the [device page](/devices/) to find your Mac’s report. Check its software
 
 ## Reporting a test
 
-Follow the relevant repository’s issue template. Include the exact device, revision, steps, expected result, actual result, and logs. Clearly separate observed behavior from assumptions.
+Hardware support status and historical reports are tracked in [aurora-silicon/hardware-validation](https://github.com/aurora-silicon/hardware-validation). Follow its [contributing guide](https://github.com/aurora-silicon/hardware-validation/blob/main/CONTRIBUTING.md) or the relevant repository’s issue template, and include the exact device, revision, steps, expected result, actual result, and logs. Clearly separate observed behavior from assumptions.
 
 Read the [contributor guide](/docs/contributing/) and [project policies](/docs/policies/) before sharing a report.
