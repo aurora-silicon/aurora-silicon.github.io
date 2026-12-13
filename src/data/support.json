@@ -1705,8 +1705,8 @@
         "note": "CLPC low-power profile and SMC zETM notice merged in linux#5089 with Aura T8152 ADT injection merged in aura#726 and verified live on J873g (P/M 3696 MHz ceiling, 12-core PHPC held at 8.27-8.42 W vs 24.82 W balanced, 2026-12-08)"
       },
       "Passkeys": {
-        "state": "partial",
-        "note": "T8152 Secure Enclave driver and DT merged in linux#5078 (apple_sep, apple,no-biometric-sensor, 12 endpoints, keystore=open, /dev/sep-key interface 4 with SEP_KEY_FEATURE_PASSWORD); aurora-fido (0.2.0-3) FIDO2/U2F device and per-user password passkeys (aurora-passkeyd Provider make_credential/get_assertion/seal/unseal) verified live on J873g with linux#6032 (lazy SCRD OOL registration fix pending merge, 2026-12-13)"
+        "state": "works",
+        "note": "T8152 Secure Enclave driver and DT merged in linux#5078 and lazy SCRD OOL registration fix merged in linux#6032 (apple_sep, apple,no-biometric-sensor, 12 endpoints, keystore=open, /dev/sep-key interface 4 with SEP_KEY_FEATURE_PASSWORD); aurora-fido (0.2.0-3) FIDO2/U2F device and per-user password passkeys (aurora-passkeyd Provider make_credential/get_assertion/seal/unseal) verified live on J873g (2026-12-13)"
       },
       "Encrypted disk unlock": {
         "state": "works",
