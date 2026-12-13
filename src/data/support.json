@@ -581,8 +581,8 @@
         "note": "Borealis Vulkan 1.4.363 on Apple M5 (G17G C0) with Mesa aurora-wip (876b22c82bd)"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "M5 Air support matches M5 Pro/Max, per Aurora, 2026-11-16"
+        "state": "works",
+        "note": "VK_KHR_acceleration_structure, VK_KHR_ray_query, VK_KHR_ray_tracing_pipeline, VK_KHR_ray_tracing_maintenance1 and VK_KHR_ray_tracing_position_fetch on Apple M5 (G17G C0, Borealis, Mesa 26.3.0-devel / 27.2 stub): dEQP-VK.ray_query.acceleration_structures.* 21,362 Pass / 0 Fail, ray_tracing_pipeline.acceleration_structures.* 6,734 Pass / 0 Fail, ray_query.misc.* 52/52 Pass, ray_tracing_pipeline.misc.* 103/113 Pass (0 fail, 10 NS), 0 GPU faults (mesa#2201, hardware-validation gpu-rt-mesh, 2026-12-09/10)"
       },
       "Brightness control": {
         "state": "works",
@@ -647,6 +647,14 @@
       "Low Power Mode": {
         "state": "works",
         "note": "Power Saver uses the CLPC low-power profile and capacity-scaled CPU ceiling (#3710, #3873)."
+      },
+      "Passkeys": {
+        "state": "works",
+        "note": "opt in; aurora-fido (0.2.0-3) Touch ID security key backed by /dev/sep-key and aurora-fido-seal verified live on J813 (linux-image-7.3.0-10-aurora, 2026-12-13): Aurora Touch ID Security Key on /dev/hidraw5 exposing U2F_V2, FIDO_2_0, FIDO_2_1, credProtect, hmac-secret and es256"
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "opt in; apple_sep trusted key source (keystore=open, xART enabled) and aurora-sep-luks (0.3.0-2) verified end-to-end on J813 (linux-image-7.3.0-10-aurora, 2026-12-13): aurora-sep-cryptenroll sealed keyslot 1 (113-byte SEP blob, aes-256-ccm) and cryptsetup open --token-only unlocked the LUKS2 volume cleanly"
       },
       "Secure boot": {
         "state": "none",
