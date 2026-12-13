@@ -1653,8 +1653,8 @@
         "note": "native N1 Wi-Fi (apple_centauri) joins 5 GHz WPA2 networks on merged main (linux#1013)"
       },
       "Bluetooth": {
-        "state": "partial",
-        "note": "N1 Bluetooth (btcentauri, hci0 UP RUNNING) with LE discovery (linux#1013, linux#2330); pairing and audio not tested"
+        "state": "works",
+        "note": "N1 Bluetooth (btcentauri, hci0 UP RUNNING) verified live on J873g (2026-12-13): LE discovery, BR/EDR discovery, pairing, bonding, SDP and l2ping (3/3, 0% loss) against J813 (linux#1013, linux#2330)"
       },
       "Sleep / resume": {
         "state": "partial",
@@ -1706,11 +1706,11 @@
       },
       "Passkeys": {
         "state": "partial",
-        "note": "T8152 Secure Enclave kernel driver and DT merged in linux#5078 (apple_sep, apple,no-biometric-sensor, 12 endpoints, keystore=open, /dev/sep-key hardware P-256 K_CREATE/K_PUBLIC/K_SIGN verified live on J873g before and after s2idle, 2026-12-08); end-to-end userspace passkey flow not yet tested"
+        "note": "T8152 Secure Enclave driver and DT merged in linux#5078 (apple_sep, apple,no-biometric-sensor, 12 endpoints, keystore=open, /dev/sep-key interface 4 with SEP_KEY_FEATURE_PASSWORD); aurora-fido (0.2.0-3) FIDO2/U2F device and per-user password passkeys (aurora-passkeyd Provider make_credential/get_assertion/seal/unseal) verified live on J873g with linux#6032 (lazy SCRD OOL registration fix pending merge, 2026-12-13)"
       },
       "Encrypted disk unlock": {
-        "state": "partial",
-        "note": "T8152 Secure Enclave kernel driver and DT merged in linux#5078 (apple_sep, /dev/sep-key, /dev/sep-pnon, live /dev/hwrng on J873g); end-to-end LUKS unlock flow not yet tested (2026-12-07)"
+        "state": "works",
+        "note": "opt in; T8152 apple_sep trusted key source (keystore=open, xART writes enabled, 12 endpoints) and aurora-sep-luks (0.3.0-2) verified end-to-end on J873g (2026-12-13): aurora-sep-cryptenroll sealed keyslot 1 and cryptsetup open --token-only activated an aes-xts-plain64 LUKS2 volume cleanly (linux#5078)"
       },
       "Secure boot": {
         "state": "none",
