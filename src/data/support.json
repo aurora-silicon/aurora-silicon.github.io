@@ -2121,6 +2121,18 @@
       "Low Power Mode": {
         "state": "works",
         "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera noise filter": {
+        "state": "works",
+        "note": "camera denoise runs its temporal filter on the CPU; aurora-camera-denoise (0.1.0-6) verified live on J313 streaming 1280x720@30 frames from FaceTime HD Camera (apple-isp, /dev/video0) through default PipeWire source aurora_camera_denoise.v4l2_input.platform-22a000000.isp (2026-12-13)"
+      },
+      "Passkeys": {
+        "state": "works",
+        "note": "opt in; aurora-fido (0.2.0-3) Touch ID security key backed by /dev/sep-key (T8103/J313, interface version 4, 12 endpoints, keystore=open) and aurora-fido-seal verified live on J313 (2026-12-13): BIOMETRY_ANY and BIOMETRY_CURRENT_SET P-256 create/public/seal and aurora-fido-seal check/new/unseal round-trip succeeded"
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "opt in; T8103 apple_sep trusted key source (keystore=open, xART writes enabled, 12 endpoints) and aurora-sep-luks (0.3.0-2) verified end-to-end on J313 (2026-12-13): aurora-sep-cryptenroll sealed keyslot 1, --test succeeded, and cryptsetup open --token-only unlocked an aes-xts-plain64 LUKS2 volume cleanly"
       }
     },
     "j316s": {
