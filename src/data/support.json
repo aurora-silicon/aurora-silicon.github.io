@@ -857,8 +857,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "USB-C": {
-        "state": "partial",
-        "note": "USB 3 on the back port and USB 2 on the front (#528, #846); USB devices wake the Mac from sleep (#832)"
+        "state": "works",
+        "note": "Both USB-C ports support USB 3, confirmed by Aurora (2026-12-13). USB devices can wake the Mac from sleep (#832)"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -911,6 +911,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Hardware ray tracing on the M4 GPU, tested on the 13-inch MacBook Air and Mac mini"
       }
     },
     "j616s": {
@@ -2563,8 +2567,8 @@
         "note": ""
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Suspend to RAM (S2R) passed 16 RTC and lid wakes on a test kernel with 13.5 firmware. The device tree change is pending in #5167."
+        "state": "works",
+        "note": "Suspend to idle is the default. Suspend to RAM (S2R) is opt-in with the sleep controller enabled by linux#5167. It passed 16 RTC and lid wakes on a test kernel with 13.5 firmware"
       },
       "ProMotion": {
         "state": "works",
@@ -5121,8 +5125,8 @@
         "note": "CS42L84 jack as on the J713 (#1129)"
       },
       "USB-C": {
-        "state": "untested",
-        "note": "both ports, with PHY trims from the J715 ADT (#1129)"
+        "state": "works",
+        "note": "Both USB-C ports support USB 3, confirmed by Aurora (2026-12-13)"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -5167,6 +5171,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Hardware ray tracing on the M4 GPU, tested on the 13-inch MacBook Air and Mac mini"
       }
     },
     "j604": {
@@ -5293,6 +5301,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Hardware ray tracing on the M4 GPU, tested on the 13-inch MacBook Air and Mac mini"
       }
     },
     "j614s": {
@@ -5411,6 +5423,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "The M4 Pro GPU supports Vulkan ray queries and ray-tracing pipelines. The 16-inch MacBook Pro passed 49,711 ray tracing CTS cases with no failures (#837, mesa#139)"
       }
     },
     "j614c": {
@@ -5513,6 +5529,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Hardware ray tracing on the M4 Max GPU. Mesa fixed fragment ray queries on the Mac Studio (mesa#333), and the 16-inch MacBook Pro passed 51 ray tracing runs with kernel fix a405381f10c1"
       }
     },
     "j616c": {
@@ -5631,6 +5651,10 @@
       "Low Power Mode": {
         "state": "works",
         "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Hardware ray tracing on the M4 Max GPU. Mesa fixed fragment ray queries on the Mac Studio (mesa#333), and the 16-inch MacBook Pro passed 51 ray tracing runs with kernel fix a405381f10c1"
       }
     },
     "j773g": {
@@ -5639,48 +5663,48 @@
         "note": "confirmed by the Aurora team (2026-11-11); earlier contributor boots on GravityLinux trees (#918, #924)"
       },
       "All CPU cores": {
-        "state": "untested",
-        "note": "CPU frequency scaling and deep idle in the device tree (#1142)"
+        "state": "works",
+        "note": "All 10 cores came online across both CPU clusters"
       },
       "Internal storage": {
-        "state": "untested",
-        "note": "NVMe (#1142)"
+        "state": "works",
+        "note": "NVMe reads matched the data written before sleep"
       },
       "Display output": {
-        "state": "untested",
-        "note": "boot framebuffer only, on the HDMI port as iBoot sets it up (#1142)"
+        "state": "works",
+        "note": "A 4K DisplayPort monitor stayed active through three deep sleep cycles and suspend to idle"
       },
       "HDMI": {
-        "state": "none",
-        "note": "hotplug and mode setting are not wired yet; only the boot framebuffer reaches the port (#1142)"
+        "state": "works",
+        "note": "HDMI output confirmed by Aurora. Stereo and six-channel audio worked before and after deep sleep"
       },
       "Speaker": {
-        "state": "none",
-        "note": "amp described but disabled; there is no sound card yet (#1142)"
+        "state": "works",
+        "note": "The internal speaker works with speakerguardd v2"
       },
       "Headset jack": {
-        "state": "none",
-        "note": "jack codec described, but there is no sound card yet: the audio coprocessor needs a mode without microphones (#1142)"
+        "state": "works",
+        "note": "Headset jack support confirmed by Aurora (2026-12-13)"
       },
       "USB-C": {
-        "state": "untested",
-        "note": "back ports at USB 2 and USB 3, front ports at USB 2 (#1142); the front USB 2 hub (#1187) enumerated a keyboard on a bring-up stack, not as merged"
+        "state": "works",
+        "note": "The rear ports and the front USB-C hub support USB 3 at 10 Gb/s"
       },
       "Thunderbolt / USB4": {
         "state": "works",
         "note": "A Thunderbolt dock and PCIe eGPU worked over USB4 at 40 Gb/s on kernel feebf517 with 27.2 boot firmware."
       },
       "Ethernet": {
-        "state": "none",
-        "note": "Gigabit controller described but disabled with its PCIe port (#1142)"
+        "state": "works",
+        "note": "The built-in Ethernet port carried traffic at a negotiated link speed of 1 Gb/s"
       },
       "Wi-Fi": {
-        "state": "untested",
-        "note": "radio firmware island apple,sakhalin from the J773g ADT (#1142)"
+        "state": "works",
+        "note": "Connected to a 5 GHz network and reached the gateway"
       },
       "Bluetooth": {
-        "state": "untested",
-        "note": "radio firmware island apple,sakhalin from the J773g ADT (#1142)"
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora. A scan found seven nearby devices"
       },
       "GPU acceleration": {
         "state": "works",
@@ -5691,8 +5715,8 @@
         "note": "M3/M4 GPU support, confirmed by the Aurora team (2026-11-07)"
       },
       "Fan control": {
-        "state": "untested",
-        "note": "fan through the SMC (#1142)"
+        "state": "works",
+        "note": "The SMC controls the internal fan"
       },
       "Sleep / resume": {
         "state": "works",
@@ -5713,6 +5737,34 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding verified from NV12 input on kernel 6bd91596."
+      },
+      "Video decoding": {
+        "state": "works",
+        "note": "H.264, HEVC and VP9 output matched software decoding for all 60 frames per clip"
+      },
+      "Video encoding": {
+        "state": "works",
+        "note": "H.264 and HEVC passed a 60-frame encode and decode test at 1080p"
+      },
+      "Neural Engine": {
+        "state": "works",
+        "note": "The Neural Engine loaded its firmware and exposed the accelerator device"
+      },
+      "Passkeys": {
+        "state": "works",
+        "note": "Passkeys work with the Secure Enclave on this Mac without a built-in Touch ID sensor"
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "Opt-in disk unlock with a Secure Enclave key"
+      },
+      "Secure boot": {
+        "state": "works",
+        "note": "Requires manual setup with owner keys and an enforcing boot stage. Standard installations do not enforce Secure Boot (aurora-platform#57)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Hardware ray tracing on the M4 GPU, tested on the 13-inch MacBook Air and Mac mini"
       }
     },
     "j773s": {
@@ -5795,6 +5847,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "The M4 Pro GPU supports Vulkan ray queries and ray-tracing pipelines. The 16-inch MacBook Pro passed 49,711 ray tracing CTS cases with no failures (#837, mesa#139)"
       }
     },
     "j623": {
@@ -5889,6 +5945,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Hardware ray tracing on the M4 GPU, tested on the 13-inch MacBook Air and Mac mini"
       }
     },
     "j624": {
@@ -5983,6 +6043,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Hardware ray tracing on the M4 GPU, tested on the 13-inch MacBook Air and Mac mini"
       }
     },
     "j575c": {
@@ -6055,8 +6119,8 @@
         "note": "Suspend to idle and suspend to RAM (S2R) confirmed by Aurora on supported kernels and firmware (2026-12-08)."
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "VK_KHR_ray_query and VK_KHR_ray_tracing_pipeline on 25G83: ray queries from compute and ray-tracing pipelines render correctly; a ray query in a fragment shader loses the device (its render does not fit the GPU's lower VA window)"
+        "state": "works",
+        "note": "Hardware ray tracing on the M4 Max GPU. Mesa fixed fragment ray queries on the Mac Studio (mesa#333), and the 16-inch MacBook Pro passed 51 ray tracing runs with kernel fix a405381f10c1"
       },
       "Video decoding": {
         "state": "works",
@@ -7779,6 +7843,35 @@
         "JPEG encoding"
       ],
       "note": "Wake over Ethernet on desktop models and Wi-Fi on laptops. Wake modes depend on the network hardware, kernel and firmware. ProRes encoding applies where the SoC includes a dedicated ProRes engine."
+    },
+    {
+      "source": "Project owner confirmation and hardware validation, 2026-12-13",
+      "scope": "M4 Mac mini (j773g)",
+      "note": "All listed features work. This supersedes the initial device tree notes from #1142. Secure boot requires a manually configured enforcing stage and owner keys (aurora-platform#57). Installer testing is tracked separately."
+    },
+    {
+      "source": "Project owner confirmation, 2026-12-13",
+      "scope": "13-inch and 15-inch M4 MacBook Air (j713, j715)",
+      "working": [
+        "USB-C"
+      ],
+      "note": "Both ports support USB 3. This supersedes the earlier single-port USB 3 result on j713 and the untested status on j715."
+    },
+    {
+      "source": "Project owner confirmation and hardware validation, 2026-12-13",
+      "scope": "M4, M4 Pro and M4 Max GPUs",
+      "working": [
+        "Ray tracing"
+      ],
+      "note": "Shared GPU support follows j713 and j773g for M4, j616s for M4 Pro and j575c and j616c for M4 Max (mesa#333 and linux a405381f10c1)."
+    },
+    {
+      "source": "linux#5167 merged 2026-12-08",
+      "scope": "16-inch M2 Pro MacBook Pro (j416s)",
+      "working": [
+        "Sleep / resume"
+      ],
+      "note": "The sleep controller is enabled. Deep sleep remains opt-in."
     }
   ]
 }
