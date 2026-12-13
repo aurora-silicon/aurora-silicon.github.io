@@ -1737,8 +1737,8 @@
         "note": "SMC hwmon exposes fan1_input/fan1_min/fan1_max/fan1_target (1000-4900 RPM, live 1000 RPM on J873g, 2026-12-07)"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "VK_KHR_acceleration_structure, VK_KHR_ray_query and VK_KHR_ray_tracing_pipeline advertised by Borealis on Apple M6 (G18G B1); dedicated RT CTS qualification pending (2026-12-07)"
+        "state": "works",
+        "note": "VK_KHR_acceleration_structure, VK_KHR_deferred_host_operations, VK_KHR_ray_query, VK_KHR_ray_tracing_pipeline, VK_KHR_ray_tracing_maintenance1, VK_KHR_ray_tracing_position_fetch, VK_EXT_pipeline_library_group_handles and VK_EXT_ray_tracing_invocation_reorder on Apple M6 (G18G B1, Borealis, M5-format acceleration structures with software BVH traversal) merged in aurora-silicon/mesa#2614 (17e007aeb19c); verified live on J873g with Vulkan CTS 1.4.7.2 (0 failures and 0 GPU faults across 45/45 targeted RT subgroups, including 2,607/2,607 executed PASS in the 18-subgroup regression sweep, 2026-12-13)"
       },
       "Video encoding": {
         "state": "works",
