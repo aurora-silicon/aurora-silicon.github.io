@@ -3347,6 +3347,14 @@
       "Low Power Mode": {
         "state": "works",
         "note": "Choose Power Saver to use the low-power profile. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Passkeys": {
+        "state": "works",
+        "note": "opt in; T8103 Secure Enclave DT enabled in linux#5062, per-user password passkeys in linux#5078, and lazy SCRD OOL registration in linux#6032 (apple_sep, apple,no-biometric-sensor, 12 endpoints, keystore=open, /dev/sep-key interface 4 with SEP_KEY_FEATURE_PASSWORD); aurora-fido (0.2.0-3) per-user key bag, UserBagBackend create/public/sign_password/seal/unseal_password (including wrong-password refusal), aurora-fido-seal, and Provider make_credential/get_assertion verified live on J274 (2026-12-13)"
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "opt in; T8103 apple_sep trusted key source (linux#5062, keystore=open, xART writes enabled, 12 endpoints) and aurora-sep-luks (0.3.0-2) verified end-to-end on J274 (2026-12-13): aurora-sep-cryptenroll sealed keyslot 1, --test succeeded, and cryptsetup open --token-only unlocked an aes-xts-plain64 LUKS2 volume cleanly"
       }
     },
     "j493": {
