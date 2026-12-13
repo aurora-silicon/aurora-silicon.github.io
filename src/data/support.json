@@ -1645,8 +1645,8 @@
         "note": "USB4 / PCIe tunneling (20 Gb/s x2, 3.3 GB/s NVMe) on the rear ports across hotplug, flipped replug and port swaps with DP monitors (linux#2178, aura#498)"
       },
       "Ethernet": {
-        "state": "partial",
-        "note": "on-board Realtek RTL8127A 10GbE merged in linux#1797 (link and traffic work on merged main); transmit changes remain in open linux#1198"
+        "state": "works",
+        "note": "on-board Realtek RTL8127A 10GbE (r8169) merged in linux#1797; link UP and active traffic verified on J873g (hardware-validation ethernet: working, 2026-12-09); optional 10GbE TX NAPI deferral and jumbo checksum offload tracked in approved linux#1198"
       },
       "Wi-Fi": {
         "state": "works",
@@ -1669,8 +1669,8 @@
         "note": "Borealis Vulkan 1.4.363 on Apple M6 (G18G B1) enabled by default (linux#3963); 99.98% pass rate on Vulkan CTS Stack 5 with Mesa aurora-wip"
       },
       "Video decoding": {
-        "state": "partial",
-        "note": "Kopsia V4L2 Request decoder 0x40030 merged in linux#2139 (polled completion); H.264, HEVC/Main10, VP9 and AV1 verified in #2139, and bit-exact H.264 v4l2request decode verified across s2idle suspend/resume on J873g (2026-12-08); fault recovery not qualified"
+        "state": "works",
+        "note": "Kopsia V4L2 Request decoder 0x40030 with DMA coherency merged in linux#2139 and linux#5572; H.264 (43.65 dB PSNR), HEVC/Main10, VP9 and AV1 (44.06 dB PSNR) verified live on J873g and across s2idle suspend/resume (hardware-validation video + av1: working, 2026-12-09)"
       },
       "Fan control": {
         "state": "works",
@@ -1693,8 +1693,8 @@
         "note": "dual apple-jpeg engines merged in linux#5060 and verified live on J873g (2026-12-07)"
       },
       "Neural Engine": {
-        "state": "none",
-        "note": "T8152 ANE (iop-ane,ascwrap-v8) is present in the J873g 27.2 ADT but not yet wired in Linux (2026-12-07)"
+        "state": "works",
+        "note": "T8152 H18G Neural Engine (apple,t8152-ane, 4 Gen3 DARTs, 27.2 firmware digest pin) merged in linux#5211, linux#5258, linux#5379 and aura#738; live inference verified on J873g (hardware-validation ane: working, 2026-12-09)"
       },
       "Wake-on-WLAN": {
         "state": "none",
