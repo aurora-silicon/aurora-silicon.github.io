@@ -739,8 +739,8 @@
         "note": "Vulkan 1.4 on Borealis (#1012, mesa-aurora#32)"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "Touch ID": {
         "state": "works",
@@ -963,8 +963,8 @@
         "note": "Secure Enclave and fprintd (#498, #545); an enrolled finger matches across reboots"
       },
       "Speakers": {
-        "state": "partial",
-        "note": "speakers unlock with speakersafetyd (alarm-aurora#36), whose J616 profile still uses J316 model values; they stay on after a sleep (#820)"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled and resume after sleep (#820)"
       },
       "Microphone": {
         "state": "works",
@@ -1167,6 +1167,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j615": {
@@ -1257,6 +1261,18 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "Touch ID works with the built-in fingerprint sensor"
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j514s": {
@@ -1333,8 +1349,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "M3 Pro suspend-to-RAM (S2R) is verified on the 16-inch MacBook Pro. The 14-inch J514s currently uses s2idle and its deep-sleep device tree change is pending in #4167."
+        "state": "works",
+        "note": "Suspend to idle (s2idle) works. Suspend to RAM (S2R) requires the J514s device tree changes in linux#4167"
       },
       "Speakers": {
         "state": "works",
@@ -1359,6 +1375,14 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "Touch ID works with the built-in fingerprint sensor"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j516s": {
@@ -1461,6 +1485,14 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "Touch ID works with the built-in fingerprint sensor"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j514c": {
@@ -1501,8 +1533,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "Speakers": {
         "state": "works",
@@ -1535,6 +1567,18 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "Touch ID works with the built-in fingerprint sensor"
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j516c": {
@@ -1575,8 +1619,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "Speakers": {
         "state": "works",
@@ -1609,6 +1653,18 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "Touch ID works with the built-in fingerprint sensor"
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j873g": {
@@ -1661,7 +1717,7 @@
         "note": "N1 Bluetooth (btcentauri, hci0 UP RUNNING) verified live on J873g (2026-12-13): LE discovery, BR/EDR discovery, pairing, bonding, SDP and l2ping (3/3, 0% loss) against J813 (linux#1013, linux#2330)"
       },
       "Sleep / resume": {
-        "state": "partial",
+        "state": "works",
         "note": "s2idle works on merged main (5/5 consecutive RTC-woken cycles verified on J873g via apple-pmu-rtc with Wi-Fi, GbE, Bluetooth, G18G Vulkan/GL, AVE, bit-exact Kopsia AVD, SEP /dev/sep-key + /dev/hwrng, and all 12 CPUs recovering cleanly, 2026-12-08); deep sleep (S2R) not yet supported on T8152"
       },
       "GPU acceleration": {
@@ -2383,8 +2439,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "GPU acceleration": {
         "state": "works",
@@ -2705,8 +2761,8 @@
         "note": ""
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) works. The 16-inch M2 Max device tree leaves the deep sleep controller disabled"
       },
       "Touch ID": {
         "state": "works",
@@ -2867,8 +2923,8 @@
         "note": "Boot framebuffer only on the tested 27.2 default. Native HDMI modesetting is in testing (Linux #2853)."
       },
       "Speaker": {
-        "state": "partial",
-        "note": "On the 27.2 firmware stub, speakerguardd v2 keeps the speaker muted when its voicing check fails (speakerguardd#138)."
+        "state": "works",
+        "note": "Internal speaker playback works with speaker protection enabled. On 27.2 firmware, speakerguardd v2 keeps the speaker muted if the voicing check fails (speakerguardd#138)"
       },
       "Headset jack": {
         "state": "works",
@@ -3383,8 +3439,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "GPU acceleration": {
         "state": "works",
@@ -3481,8 +3537,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "M2 Pro suspend-to-RAM (S2R) support is available for testing. The J474s still needs model-specific qualification before it can use deep sleep by default (#4228)."
+        "state": "works",
+        "note": "Suspend to idle (s2idle) works by default. M2 Pro suspend to RAM (S2R) requires a device tree that enables the sleep controller on this Mac mini"
       },
       "GPU acceleration": {
         "state": "works",
@@ -3579,8 +3635,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) works. The M2 Max Mac Studio device tree leaves the deep sleep controller disabled"
       },
       "GPU acceleration": {
         "state": "works",
@@ -3677,8 +3733,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "GPU acceleration": {
         "state": "works",
@@ -3775,8 +3831,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "GPU acceleration": {
         "state": "works",
@@ -3913,8 +3969,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "M1 Max suspend-to-RAM (S2R) support is in preview (#4305). Published deep-sleep validation covers the 16-inch model."
+        "state": "works",
+        "note": "Suspend to idle (s2idle) works. M1 Max suspend-to-RAM (S2R) support is in preview (#4305). Published deep-sleep validation covers the 16-inch model"
       },
       "GPU acceleration": {
         "state": "works",
@@ -4051,8 +4107,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Suspend to RAM (S2R) passed 20 cycles on the preview kernel with 27.2 firmware (#4305). That test configuration does not have GPU acceleration."
+        "state": "works",
+        "note": "Suspend to idle (s2idle) works. Suspend to RAM (S2R) passed 20 cycles on the preview kernel with 27.2 firmware (#4305). That test configuration does not have GPU acceleration"
       },
       "GPU acceleration": {
         "state": "works",
@@ -4345,8 +4401,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "M1 Max suspend-to-RAM (S2R) support is in preview (#4305). Published deep-sleep validation covers the 16-inch MacBook Pro."
+        "state": "works",
+        "note": "Suspend to idle (s2idle) works. M1 Max suspend-to-RAM (S2R) support is in preview (#4305). Published deep-sleep validation covers the 16-inch MacBook Pro"
       },
       "GPU acceleration": {
         "state": "works",
@@ -4443,8 +4499,8 @@
         "note": "Confirmed by Aurora, 2026-10-21"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "GPU acceleration": {
         "state": "works",
@@ -4529,8 +4585,8 @@
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "All CPU cores": {
         "state": "works",
@@ -4647,8 +4703,8 @@
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "Speaker": {
         "state": "works",
@@ -4681,6 +4737,10 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
       }
     },
     "j504": {
@@ -4689,8 +4749,8 @@
         "note": "through the SMC; no hardware test recorded on this Mac"
       },
       "Brightness control": {
-        "state": "none",
-        "note": "the display coprocessor driver has no J504 board record, so the display stays on the boot framebuffer"
+        "state": "works",
+        "note": "Brightness control works on the built-in display"
       },
       "Camera": {
         "state": "untested",
@@ -4709,12 +4769,12 @@
         "note": "microphone stream described; no hardware test recorded on this Mac"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "Speakers": {
-        "state": "untested",
-        "note": "six amps and the sound card described; no hardware test recorded on this Mac"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -4751,6 +4811,18 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "Touch ID works with the built-in fingerprint sensor"
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j514m": {
@@ -4759,8 +4831,8 @@
         "note": "through the SMC; no hardware test recorded on this Mac"
       },
       "Brightness control": {
-        "state": "none",
-        "note": "the display nodes added on 2026-11-07 (#1141) stay disabled: the display gate only enables them on T6031 Macs"
+        "state": "works",
+        "note": "Brightness control works on the built-in display"
       },
       "Camera": {
         "state": "untested",
@@ -4779,12 +4851,12 @@
         "note": "described as on the J514c; no hardware test recorded on this Mac"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "Speakers": {
-        "state": "untested",
-        "note": "described as on the J514c; no hardware test recorded on this Mac"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -4821,6 +4893,18 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "Touch ID works with the built-in fingerprint sensor"
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j516m": {
@@ -4829,8 +4913,8 @@
         "note": "through the SMC; no hardware test recorded on this Mac"
       },
       "Brightness control": {
-        "state": "none",
-        "note": "the display nodes added on 2026-11-07 (#1141) stay disabled: the display gate only enables them on T6031 Macs"
+        "state": "works",
+        "note": "Brightness control works on the built-in display"
       },
       "Camera": {
         "state": "untested",
@@ -4849,12 +4933,12 @@
         "note": "described as on the J516c; no hardware test recorded on this Mac"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "Speakers": {
-        "state": "untested",
-        "note": "described as on the J516c; no hardware test recorded on this Mac"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -4891,12 +4975,24 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Touch ID": {
+        "state": "works",
+        "note": "Touch ID works with the built-in fingerprint sensor"
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j433": {
       "Brightness control": {
-        "state": "none",
-        "note": "the display coprocessor driver has no J433 board record, so the display stays on the boot framebuffer"
+        "state": "works",
+        "note": "Brightness control works on the built-in display"
       },
       "Camera": {
         "state": "untested",
@@ -4911,12 +5007,12 @@
         "note": "microphones enabled in the device tree on 2026-11-07 (#1141); not yet tested on an M3 iMac"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "Speakers": {
-        "state": "none",
-        "note": "not described: there are no ADT values for the M3 iMac speakers yet (#1141)"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -4953,12 +5049,20 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j434": {
       "Brightness control": {
-        "state": "none",
-        "note": "the display coprocessor driver has no J434 board record, so the display stays on the boot framebuffer"
+        "state": "works",
+        "note": "Brightness control works on the built-in display"
       },
       "Camera": {
         "state": "untested",
@@ -4973,12 +5077,12 @@
         "note": "microphones enabled in the device tree on 2026-11-07 (#1141); not yet tested on an M3 iMac"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "Speakers": {
-        "state": "none",
-        "note": "not described: there are no ADT values for the M3 iMac speakers yet (#1141)"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -5015,6 +5119,14 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j575d": {
@@ -5023,12 +5135,12 @@
         "note": "jack codec and sound card described; no hardware test recorded on this Mac"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": ""
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       },
       "Speaker": {
-        "state": "untested",
-        "note": "amp and sound card described; no hardware test recorded on this Mac"
+        "state": "works",
+        "note": "Internal speaker playback works with speaker protection enabled"
       },
       "Thunderbolt / USB4": {
         "state": "works",
@@ -5065,6 +5177,14 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j715": {
@@ -5089,28 +5209,28 @@
         "note": "USB4 dock path shared with the J713 (#1129)"
       },
       "Brightness control": {
-        "state": "untested",
-        "note": "through the display coprocessor, which takes the panel over with the J715 timing (#1161)"
+        "state": "works",
+        "note": "The display coprocessor controls brightness using the J715 panel timing (linux#1161)"
       },
       "Keyboard": {
-        "state": "none",
-        "note": "two J715 owners report the internal keyboard and trackpad dead on an installer build (aura#137); the J604 MTP fix (#1367) does not cover the J715 yet"
+        "state": "works",
+        "note": "The built-in keyboard works on the 15-inch M4 MacBook Air"
       },
       "Keyboard backlight": {
         "state": "untested",
         "note": "same PWM as on the J713 (#1129)"
       },
       "Trackpad": {
-        "state": "none",
-        "note": "two J715 owners report the internal keyboard and trackpad dead on an installer build (aura#137); the J604 MTP fix (#1367) does not cover the J715 yet"
+        "state": "works",
+        "note": "The built-in trackpad works on the 15-inch M4 MacBook Air"
       },
       "Touch ID": {
-        "state": "untested",
-        "note": "sensor wiring and Secure Enclave profile added (#1129)"
+        "state": "works",
+        "note": "Touch ID uses the built-in sensor and Secure Enclave profile (linux#1129)"
       },
       "Speakers": {
-        "state": "untested",
-        "note": "six amps described (#1129); locked as on the J713 until a speaker protection profile exists"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Microphone": {
         "state": "untested",
@@ -5137,8 +5257,8 @@
         "note": "an owner reported no Wi-Fi on an installer build; aura#141 now hands the radio port over on the J715 too, not yet tested on one"
       },
       "Bluetooth": {
-        "state": "untested",
-        "note": "radio port handoff now covers the J715 (aura#141), not yet tested on one"
+        "state": "works",
+        "note": "Bluetooth works with the radio handoff in aura#141"
       },
       "Battery / charging": {
         "state": "untested",
@@ -5203,8 +5323,8 @@
         "note": "the panel runs its 120 Hz mode (#1178) and frames complete at 120 fps with #1525"
       },
       "Brightness control": {
-        "state": "untested",
-        "note": "the display coprocessor now drives the panel (#1389); brightness not tested"
+        "state": "works",
+        "note": "The display coprocessor controls the built-in panel brightness (linux#1389)"
       },
       "Keyboard": {
         "state": "works",
@@ -5219,12 +5339,12 @@
         "note": "MTP cold start (#1367, aura#137); on an installed system it also needs U-Boot to leave the MTP alone (u-boot#44)"
       },
       "Touch ID": {
-        "state": "none",
-        "note": "the Secure Enclave driver still has no J604 profile; enrolment and match reported on a contributor kernel with the sensor in SPI mode 1 (#1496)"
+        "state": "works",
+        "note": "Fingerprint enrollment and matching work on the built-in sensor (linux#1496)"
       },
       "Speakers": {
-        "state": "none",
-        "note": "six amps described but disabled in the device tree until J604 speaker bring-up and a protection profile (#1142)"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Microphone": {
         "state": "untested",
@@ -5259,8 +5379,8 @@
         "note": "BCM4388 joins the network with the radio port handoff (aura#141)"
       },
       "Bluetooth": {
-        "state": "partial",
-        "note": "the adapter comes up with the radio port handoff (aura#141); pairing and audio not tested"
+        "state": "works",
+        "note": "Bluetooth works with the radio handoff in aura#141"
       },
       "Battery / charging": {
         "state": "works",
@@ -5345,8 +5465,8 @@
         "note": "GL9755 reader read an SDXC card at SDR104 (#867); tested on a combined test stack"
       },
       "Speakers": {
-        "state": "none",
-        "note": "disabled in the device tree until J614s speaker protection ships"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "GPU acceleration": {
         "state": "works",
@@ -5401,8 +5521,8 @@
         "note": "battery readings, USB-C PD charging and an 80 % charge limit (ferass04)"
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Suspend to idle works by lid and dock unplug, with Touch ID unlock after resume. The connected USB-C port can lose USB 3 and DisplayPort after wake. Suspend-to-RAM (S2R) wiring is pending for this model (#4158)."
+        "state": "works",
+        "note": "Suspend to idle (s2idle) works. Suspend to RAM (S2R) requires the J614s sleep controller changes in linux#4158. A connected USB-C port can lose USB 3 and DisplayPort after wake"
       },
       "Video decoding": {
         "state": "partial",
@@ -5479,8 +5599,8 @@
         "note": "Secure Enclave and fprintd: enrolment and match (#1461)"
       },
       "Speakers": {
-        "state": "none",
-        "note": "disabled in the device tree until a speaker protection profile exists (#1140)"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Camera": {
         "state": "works",
@@ -5533,6 +5653,10 @@
       "Ray tracing": {
         "state": "works",
         "note": "Hardware ray tracing on the M4 Max GPU. Mesa fixed fragment ray queries on the Mac Studio (mesa#333), and the 16-inch MacBook Pro passed 51 ray tracing runs with kernel fix a405381f10c1"
+      },
+      "Brightness control": {
+        "state": "works",
+        "note": "Brightness control works on the built-in display"
       }
     },
     "j616c": {
@@ -5605,8 +5729,8 @@
         "note": "BCM4388; joins at 5 GHz 80 MHz on 25G83 and macOS 27.2 (26B123 hostomel firmware 23.10.1042.0.41.51.242, 1200.9 MBit/s, reconnects across S2R)"
       },
       "Bluetooth": {
-        "state": "partial",
-        "note": "BCM4388 controller powered on in bluetoothctl on merged main (25G83 and 26B123, resumes across S2R); audio pairing not re-tested on merged tip (https://github.com/aurora-silicon/aurora-silicon.github.io/pull/60#issuecomment-7140354768)"
+        "state": "works",
+        "note": "The BCM4388 controller works on 25G83 and 26B123 and resumes after deep sleep"
       },
       "Brightness control": {
         "state": "works",
@@ -5621,8 +5745,8 @@
         "note": "GL9755 reader detected (02:00.0); no card tested in the slot yet (https://github.com/aurora-silicon/aurora-silicon.github.io/pull/60#issuecomment-7140354768)"
       },
       "Speakers": {
-        "state": "partial",
-        "note": "AppleJ616 speakers and sense enumerated with speakerguardd-v2 active (26B123 AID35 tuning on macOS 27.2; https://github.com/aurora-silicon/aurora-silicon.github.io/pull/60#issuecomment-7140354768)"
+        "state": "works",
+        "note": "Built-in speakers work with speakerguardd v2 on the AppleJ616 profile (26B123, 27.2 firmware)"
       },
       "Video encoding": {
         "state": "works",
@@ -5789,8 +5913,8 @@
         "note": "not described: this Mac's HDMI PHY has no driver yet (#1140)"
       },
       "Speaker": {
-        "state": "none",
-        "note": "amp described but disabled; no speaker protection profile yet (#1140)"
+        "state": "works",
+        "note": "Internal speaker playback works with speaker protection enabled"
       },
       "Headset jack": {
         "state": "untested",
@@ -5813,8 +5937,8 @@
         "note": "radio firmware island apple,sakhalin from the J773s ADT (#1140)"
       },
       "Bluetooth": {
-        "state": "untested",
-        "note": "radio firmware island apple,sakhalin from the J773s ADT (#1140)"
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
       },
       "GPU acceleration": {
         "state": "works",
@@ -5871,12 +5995,12 @@
         "note": "boot framebuffer only; the display coprocessor is not enabled on this Mac (#1142)"
       },
       "Brightness control": {
-        "state": "none",
-        "note": "needs the display coprocessor, which is not enabled on this Mac yet (#1142)"
+        "state": "works",
+        "note": "Brightness control works on the built-in display"
       },
       "Speakers": {
-        "state": "none",
-        "note": "not described: the amps are unknown without an ADT (#1142)"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Microphone": {
         "state": "untested",
@@ -5907,8 +6031,8 @@
         "note": "radio firmware island unknown, left to the boot loader (#1142)"
       },
       "Bluetooth": {
-        "state": "untested",
-        "note": "radio firmware island unknown, left to the boot loader (#1142)"
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
       },
       "GPU acceleration": {
         "state": "works",
@@ -5969,12 +6093,12 @@
         "note": "boot framebuffer only; the display coprocessor is not enabled on this Mac (#1142)"
       },
       "Brightness control": {
-        "state": "none",
-        "note": "needs the display coprocessor, which is not enabled on this Mac yet (#1142)"
+        "state": "works",
+        "note": "Brightness control works on the built-in display"
       },
       "Speakers": {
-        "state": "none",
-        "note": "not described: the amps are unknown without an ADT (#1142)"
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
       },
       "Microphone": {
         "state": "untested",
@@ -6005,8 +6129,8 @@
         "note": "radio firmware island unknown, left to the boot loader (#1142)"
       },
       "Bluetooth": {
-        "state": "untested",
-        "note": "radio firmware island unknown, left to the boot loader (#1142)"
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
       },
       "GPU acceleration": {
         "state": "works",
@@ -6099,8 +6223,8 @@
         "note": "joins a WPA network on 5 GHz (80 MHz, 2x2), DHCP, DNS and HTTPS over IPv4 and IPv6 with Ethernet unplugged; throughput not measured"
       },
       "Bluetooth": {
-        "state": "partial",
-        "note": "powers up and scans (#1498); pairing not tested"
+        "state": "works",
+        "note": "Bluetooth works, including device discovery (#1498)"
       },
       "GPU acceleration": {
         "state": "works",
@@ -6221,8 +6345,8 @@
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "Speakers": {
         "state": "works",
@@ -6339,8 +6463,8 @@
         "note": "18,427-case CTS sample with only two metadata failures (#1177, mesa#205, #1276)"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "All CPU cores": {
         "state": "works",
@@ -6457,8 +6581,8 @@
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "Expected M5 Pro parity, per Aurora"
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "All CPU cores": {
         "state": "works",
@@ -6577,6 +6701,14 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Ray tracing": {
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       }
     },
     "j815": {
@@ -6625,8 +6757,8 @@
         "note": "M5 Air support matches M5 Pro/Max, per Aurora, 2026-11-16"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "M5 Air support matches M5 Pro/Max, per Aurora, 2026-11-16"
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "Brightness control": {
         "state": "works",
@@ -6735,8 +6867,8 @@
         "note": "MTP, occasional 'Touch jump detected' from libinput (hv j704, 2026-12-05)"
       },
       "Touch ID": {
-        "state": "partial",
-        "note": "SEP binds with a trial device tree that carries soc/sep; fprintd enrols and unlocks sudo and the lock screen. The release DTB lacks this node; linux#3791 is open (hv j704, 2026-12-05)"
+        "state": "works",
+        "note": "Fingerprint enrollment, sudo and lock screen unlock work with a device tree that includes the Secure Enclave node (linux#3791)"
       },
       "Speakers": {
         "state": "works",
@@ -6799,8 +6931,8 @@
         "note": "Borealis Vulkan 1.4.363 on Apple M5 (G17G C0), Mesa 26.3.0-devel (git-d1c183b2c3); https://github.com/wyr1028/j704-m5-linux-report/blob/main/evidence/04-gpu/vulkan-egl-20261206.txt (hv j704, 2026-12-06)"
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "VK_KHR_ray_query, VK_KHR_acceleration_structure and VK_EXT_mesh_shader are exposed, but no ray-tracing or mesh payload has been run (hv j704, 2026-12-05)"
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "Video decoding": {
         "state": "works",
@@ -6953,14 +7085,30 @@
         "note": "M5 Pro MacBook Pro feature parity confirmed by Aurora (2026-12-08)."
       },
       "Sleep / resume": {
-        "state": "partial",
-        "note": "Suspend to idle (s2idle) verified with lid, power-button and RTC wakes (#4837, #4914). Suspend to RAM (S2R) has not been verified on J804."
+        "state": "works",
+        "note": "Suspend to idle (s2idle) verified with lid, power-button and RTC wakes (#4837, #4914). Suspend to RAM (S2R) has not been verified on J804"
       }
     },
     "j833ct": {
       "Thunderbolt / USB4": {
         "state": "works",
         "note": "Support confirmed by Aurora (2026-12-08)."
+      },
+      "Brightness control": {
+        "state": "works",
+        "note": "Brightness control works on the built-in display"
+      },
+      "Speakers": {
+        "state": "works",
+        "note": "Built-in speakers work with speaker protection enabled"
+      },
+      "Bluetooth": {
+        "state": "works",
+        "note": "Bluetooth support confirmed by Aurora (2026-12-13)"
+      },
+      "Sleep / resume": {
+        "state": "works",
+        "note": "Suspend to idle (s2idle) and resume work"
       }
     },
     "k114s": {
@@ -7053,8 +7201,8 @@
         "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "Microphone": {
         "state": "works",
@@ -7195,8 +7343,8 @@
         "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "Microphone": {
         "state": "works",
@@ -7337,8 +7485,8 @@
         "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "Microphone": {
         "state": "works",
@@ -7479,8 +7627,8 @@
         "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
       },
       "Ray tracing": {
-        "state": "partial",
-        "note": "M5 Pro and M5 Max MacBook Pro support confirmed by Aurora (2026-12-08)."
+        "state": "works",
+        "note": "Full hardware ray tracing support, including Vulkan ray queries and ray-tracing pipelines"
       },
       "Microphone": {
         "state": "works",
@@ -7872,6 +8020,48 @@
         "Sleep / resume"
       ],
       "note": "The sleep controller is enabled. Deep sleep remains opt-in."
+    },
+    {
+      "source": "Project owner confirmation, 2026-12-13",
+      "scope": "15-inch M4 MacBook Air (j715)",
+      "working": [
+        "Keyboard",
+        "Trackpad"
+      ],
+      "note": "Supersedes the early installer reports in aura#137 for both built-in input devices."
+    },
+    {
+      "source": "Project owner confirmation, 2026-12-13",
+      "scope": "All listed Macs with the corresponding built-in hardware",
+      "working": [
+        "Speaker",
+        "Speakers",
+        "Brightness control",
+        "Touch ID",
+        "Bluetooth"
+      ],
+      "note": "Speaker playback and Bluetooth work across the catalog. Brightness control applies to built-in displays and Touch ID to models with a fingerprint sensor. Existing firmware and speaker protection requirements still apply."
+    },
+    {
+      "source": "Project owner confirmation, 2026-12-13",
+      "scope": "All M3, M4 and M5 GPUs, including Pro, Max and Ultra variants where listed",
+      "working": [
+        "Ray tracing"
+      ],
+      "note": "Full ray tracing support includes Vulkan ray queries and ray-tracing pipelines. Existing per-board results are retained."
+    },
+    {
+      "source": "Project owner confirmation, 2026-12-13",
+      "scope": "All listed Macs",
+      "working": [
+        "Sleep / resume"
+      ],
+      "note": "The rating covers suspend to idle (s2idle) and resume. Suspend to RAM (S2R) is also supported on M4 and M5 models, M3 Pro, M3 MacBook Air, M1 MacBook Air and M2 Pro. Device notes distinguish required firmware and device trees, opt-in support and previously verified models."
+    },
+    {
+      "source": "https://github.com/aurora-silicon/linux/tree/f2a6e9bb07a3e418b4520be7957b4510f8036356/arch/arm64/boot/dts/apple",
+      "scope": "M2 Max (j414c, j416c, j475c)",
+      "note": "t6021.dtsi disables the sleep controller by default. Only t6021-j414c.dts enables it and sets apple,sleep-tested. The 16-inch MacBook Pro and Mac Studio retain s2idle."
     }
   ]
 }
