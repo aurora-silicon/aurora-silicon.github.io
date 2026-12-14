@@ -1985,10 +1985,6 @@
   {
    "id": "bench-gpu",
    "name": "Geekbench 6 GPU (Vulkan + OpenCL)"
-  },
-  {
-   "id": "factory-data",
-   "name": "Boot ESP contains an exact copy of this Mac’s Hardware FactoryData cache"
   }
  ],
  "boards": {
@@ -2060,27 +2056,24 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
-    "working": 44,
+    "working": 46,
     "partial": 1,
-    "broken": 3,
-    "untested": 10,
+    "broken": 1,
+    "untested": 9,
     "na": 6,
-    "applicable": 58
+    "applicable": 57
    },
    "features": {
     "boot": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j316s.md#boot",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-272-full-sweep.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-272-full-sweep.md",
-     "kernel": "7.3.0-8b06c2bae9f9-48687699427.1-aurora-edge",
-     "aura": "dev-b93a92cf49ae",
-     "note": "Stub 27.2 (Stage 1 1.0.0b20-179-gb8c198bd, Stage 2 dev-b93a92cf49ae): default boot clean, SELinux Enforcing, 0 failed units, dmesg err delta 0."
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "note": "27.2 saved default EDGE 7.3.0-488bd03352d9 + Stage 2 dev-0b0660152462 (boot be03f864, Enforcing, 0 failed)"
     },
     "stub-272": {
      "state": "working",
@@ -2125,12 +2118,10 @@
     "ext-display": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j316s.md#ext-display",
-     "date": "2026-12-06",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261206-ext-display.log",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261206-ext-display.log",
-     "kernel": "f5f6446c0265",
-     "aura": "1.0.0b19",
-     "note": "MSI 2560x1440 @ 280 Hz, HDR correct (Ryan). Linux #5393 at d9074c81eadd on 7.3.0-sharedrate brought up both 1080p60 dock displays at HBR2 after about ten seconds of relinks, with zero DPTX FIFO errors, SELinux denials or failed units. The baseline did not reproduce the bug with this display pair. https://github.com/aurora-silicon/linux/pull/5393"
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "note": "27.2 saved default EDGE 7.3.0-488bd03352d9 + Stage 2 dev-0b0660152462 (boot be03f864, Enforcing, 0 failed)"
     },
     "ext-display-max": {
      "state": "untested",
@@ -2170,15 +2161,12 @@
      "note": "OS fw 27.2 saved EDGE 8b06c2bae9f9 + Stage 1 b8c198bd / Stage 2 b93a92cf: CONFIG_DRM_APPLE_HDCP=y + CONFIG_APPLE_SEP_HDCP_INTERFACE=y, 7/7 external connectors expose Content Protection + HDCP Content Type. Active DP-1 (MSI MPG 325CQRXF HDCP 2.2): type0 Enabled 2.263 s, type1 Enabled 1.159 s, live switch 1.159/1.159 s, DPMS off/on re-auth Enabled (4 s), s2idle (freeze, rtc1) re-auth Enabled (3 s), post-sleep fresh type0/1 1.159/1.110 s, 0 errors."
     },
     "gpu": {
-     "state": "broken",
+     "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j316s.md#gpu",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261213-upgrade-272.md",
-     "issue": "https://github.com/aurora-silicon/linux/issues/6031",
-     "url": "https://github.com/aurora-silicon/linux/issues/6031",
-     "kernel": "8b06c2bae9f9",
-     "aura": "dev-b93a92cf49ae",
-     "note": "Stub 27.2. Live GPU node disabled, no render node. External display works."
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "note": "27.2 saved default EDGE 7.3.0-488bd03352d9 + Stage 2 dev-0b0660152462 (boot be03f864, Enforcing, 0 failed)"
     },
     "speakers": {
      "state": "working",
@@ -2193,12 +2181,12 @@
     "headphones": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j316s.md#headphones",
-     "date": "2026-12-06",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261206-headphones.log",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261206-headphones.log",
-     "kernel": "f5f6446c0265",
-     "aura": "1.0.0b19",
-     "note": "plug detect + auto-switch to Headphones, correct L/R, inline buttons (Ryan)"
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-h3-headphones-272.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-h3-headphones-272.md",
+     "kernel": "7.3.0-8b06c2bae9f9-48687699427.1-aurora-edge",
+     "aura": "dev-b93a92cf49ae",
+     "note": "Stub 27.2 (H3 hands-on, CS42L84 rev 36): jack detected immediately (Headphones sink 209, default vol 1.00), 3 left then 3 right tones heard clearly at vol 0.60, unplug routed cleanly back to sgv2.voicing.j316."
     },
     "headphones-hiz": {
      "state": "untested",
@@ -2428,11 +2416,9 @@
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j316s.md#reboot",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-272-full-sweep.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-272-full-sweep.md",
-     "kernel": "7.3.0-8b06c2bae9f9-48687699427.1-aurora-edge",
-     "aura": "dev-b93a92cf49ae",
-     "note": "Stub 27.2: /dev/watchdog0 (Apple SoC Watchdog) active; clean 27.2 boot/shutdown verified."
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "note": "27.2 saved default EDGE 7.3.0-488bd03352d9 + Stage 2 dev-0b0660152462 (boot be03f864, Enforcing, 0 failed)"
     },
     "nvram": {
      "state": "working",
@@ -2475,15 +2461,12 @@
      "note": "Stub 27.2: 287080000.avd (/dev/video12) GStreamer v4l2slh264dec + v4l2slh265dec 30-frame 720p decode PASS, 0 faults."
     },
     "video-enc": {
-     "state": "broken",
+     "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j316s.md#video-enc",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261213-upgrade-272.md",
-     "issue": "https://github.com/aurora-silicon/linux/issues/6031",
-     "url": "https://github.com/aurora-silicon/linux/issues/6031",
-     "kernel": "8b06c2bae9f9",
-     "aura": "dev-b93a92cf49ae",
-     "note": "Stub 27.2. AVE probe fails with EINVAL before encoding starts."
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j316s/20261214-edge-488bd033-gpu-ave.md",
+     "note": "27.2 saved default EDGE 7.3.0-488bd03352d9 + Stage 2 dev-0b0660152462 (boot be03f864, Enforcing, 0 failed)"
     },
     "jpeg": {
      "state": "working",
@@ -2658,12 +2641,6 @@
      "kernel": "8b06c2bae9f9",
      "aura": "dev-b93a92cf49ae",
      "note": "Stub 13.5. Geekbench 6.7.1 on AC, stock Fedora 45 Mesa 26.3.0-45 (07d1abe6e6), Apple M1 Pro. Vulkan 58,687 and Rusticl OpenCL 18,481, 8/8 workloads on each. Same Mac Metal 70,738 https://browser.geekbench.com/v6/compute/6987922. OpenCL receipt https://browser.geekbench.com/v6/compute/7013328"
-    },
-    "factory-data": {
-     "state": "untested",
-     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j316s.md#factory-data",
-     "date": "2026-12-13",
-     "note": "Pending saved-ESP FactoryData comparison (https://github.com/aurora-silicon/aurora-installer/pull/399) once the active J316s AVE test slot releases."
     }
    }
   },
@@ -2724,16 +2701,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 30,
     "partial": 5,
     "broken": 0,
-    "untested": 18,
+    "untested": 17,
     "na": 0,
-    "applicable": 53
+    "applicable": 52
    },
    "features": {
     "boot": {
@@ -3145,16 +3121,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 1,
     "partial": 0,
     "broken": 0,
-    "untested": 53,
+    "untested": 52,
     "na": 0,
-    "applicable": 54
+    "applicable": 53
    },
    "features": {
     "deep-sleep": {
@@ -3237,16 +3212,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 2,
     "partial": 3,
     "broken": 0,
-    "untested": 59,
+    "untested": 58,
     "na": 0,
-    "applicable": 64
+    "applicable": 63
    },
    "features": {
     "ext-display": {
@@ -3369,16 +3343,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 64,
+    "untested": 63,
     "na": 0,
-    "applicable": 64
+    "applicable": 63
    },
    "features": {}
   },
@@ -3450,16 +3423,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 43,
     "partial": 6,
     "broken": 2,
-    "untested": 12,
+    "untested": 11,
     "na": 1,
-    "applicable": 63
+    "applicable": 62
    },
    "features": {
     "boot": {
@@ -4054,16 +4026,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 21,
     "partial": 3,
     "broken": 0,
-    "untested": 23,
+    "untested": 22,
     "na": 0,
-    "applicable": 47
+    "applicable": 46
    },
    "features": {
     "boot": {
@@ -4362,16 +4333,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 50,
+    "untested": 49,
     "na": 0,
-    "applicable": 50
+    "applicable": 49
    },
    "features": {}
   },
@@ -4429,16 +4399,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 50,
+    "untested": 49,
     "na": 0,
-    "applicable": 50
+    "applicable": 49
    },
    "features": {}
   },
@@ -4496,16 +4465,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 50,
+    "untested": 49,
     "na": 0,
-    "applicable": 50
+    "applicable": 49
    },
    "features": {}
   },
@@ -4563,16 +4531,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 50,
+    "untested": 49,
     "na": 0,
-    "applicable": 50
+    "applicable": 49
    },
    "features": {}
   },
@@ -4637,16 +4604,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
-    "working": 47,
+    "working": 46,
     "partial": 6,
     "broken": 0,
     "untested": 4,
     "na": 0,
-    "applicable": 57
+    "applicable": 56
    },
    "features": {
     "boot": {
@@ -4726,11 +4692,11 @@
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j413.md#gpu",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j413/20261214-edge-735485e6-sweep.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j413/20261214-edge-735485e6-sweep.md",
-     "kernel": "735485e60c8c",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j413/20261214-mesa-aurora-comparison.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j413/20261214-mesa-aurora-comparison.md",
+     "kernel": "735485e60c8cc28bd195ea846793cd54a53c916c",
      "aura": "dev-048369eb64c8",
-     "note": "Borealis signed Mesa 26.3.0-46 (git-e186063e44), Vulkan 1.4.363, Apple M2 (G14G B0); VK_KHR_acceleration_structure, VK_KHR_cooperative_matrix, VK_KHR_ray_query; gpubench-vk render.light 305.34 us, gpubench-gl 346.60 us, gpubench-rt-vk rt.rays 66.90 Mray/s (73.65 Mray/s GPU), 0 GPU faults."
+     "note": "27.2 saved EDGE. Installed graphics results retained in the linked report. Native Mesa overlays 3b7c4d81836c and 92830932f301 on Apple M2 (G14G B0) matched both readbacks and 624 short CTS outcomes using existing DRM 1.0.0."
     },
     "speakers": {
      "state": "working",
@@ -5184,16 +5150,6 @@
      "kernel": "735485e60c8c",
      "aura": "dev-048369eb64c8",
      "note": "Stub 27.2. Geekbench 6.7.1 on AC (75->76%), signed Fedora 45 Mesa 26.3.0-46 (git-e186063e44), Apple M2 (G14G B0): Borealis Vulkan PASS and Rusticl OpenCL PASS (0 GPU faults). OpenCL receipt https://browser.geekbench.com/v6/compute/7014925; summary https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j413/20261214-edge-735485e6-bench.md"
-    },
-    "factory-data": {
-     "state": "working",
-     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j413.md#factory-data",
-     "date": "2026-12-12",
-     "evidence": "https://github.com/aurora-silicon/aurora-installer/pull/399#issuecomment-7644502401",
-     "url": "https://github.com/aurora-silicon/aurora-installer/pull/399#issuecomment-7644502401",
-     "kernel": "38bfb6b2bd37",
-     "aura": "dev-b93a92cf49ae",
-     "note": "27.2 stub, saved boot. All 25 raw records matched this Mac’s Hardware cache, including 0 iCCl. Separate ISP check against 26B123 matched 10/10."
     }
    }
   },
@@ -5251,16 +5207,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 42,
-    "partial": 2,
+    "partial": 1,
     "broken": 1,
     "untested": 3,
     "na": 2,
-    "applicable": 48
+    "applicable": 47
    },
    "features": {
     "boot": {
@@ -5337,11 +5292,11 @@
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j473.md#gpu",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261214-edge-735485e6-sweep.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261214-edge-735485e6-sweep.md",
-     "kernel": "735485e60c8c",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261214-mesa-aurora-comparison.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261214-mesa-aurora-comparison.md",
+     "kernel": "735485e60c8cc28bd195ea846793cd54a53c916c",
      "aura": "dev-048369eb64c8",
-     "note": "Borealis (Mesa 26.3.0-devel git-e186063e44, Vulkan 1.4.363, OpenGL 4.6 Core Profile, Apple M2 G14G B0): gpubench-vk 8 runs 401.3 us/submit, gpubench-gl 8 runs 421.2 us/submit, 10/10 short Vulkan clients PASS, 0 GPU faults"
+     "note": "27.2 saved EDGE. Installed graphics results retained in the linked report. Native Mesa overlays 3b7c4d81836c and 92830932f301 on Apple M2 (G14G B0) matched both readbacks and 624 short CTS outcomes using existing DRM 1.0.0."
     },
     "speakers": {
      "state": "working",
@@ -5354,15 +5309,14 @@
      "note": "speakerguardd-v2 0.69 protected playback working (12-05 row). Mute fix speakerguardd#375 (merged e86879fb): exact-head package with PipeWire filter-graph soft-mute (fedora-aurora#706) mute/unmute 1.0x of steady (stock 4-45x mute, 4-152x unmute); on a PipeWire without it the head package cuts like stock (15-45x). Ships with the co-pin requiring pipewire-speaker-graph >= 3"
     },
     "headphones": {
-     "state": "partial",
+     "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j473.md#headphones",
-     "date": "2026-12-08",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261206-headphones.log",
-     "issue": "https://github.com/aurora-silicon/linux/issues/4678",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261206-headphones.log",
-     "kernel": "f5f6446c0265",
-     "aura": "1.0.0b19",
-     "note": "plays and detects on f5f6446c, mono/buttons bug fixed & merged in linux#4693 (2d7d7d16, in aurora-edge-20261207-1400 84734bd09c79) and replug crash fixed in aurora-audio 4.1-23; awaits physical EarPods re-test on EDGE 84734bd0 (hands)"
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261214-headphones-h3-735485e6.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261214-headphones-h3-735485e6.md",
+     "kernel": "735485e60c8c",
+     "aura": "dev-048369eb64c8",
+     "note": "H3 hands-on PASS on promoted EDGE 735485e6 (Ryan confirmed 3x L then 3x R stereo playback on rear 3.5 mm jack, sink 80; mono bug #4678 resolved; initial 0.00 muted default also verified fixed by ear with asahi-audio#66 coming up unmuted at 0.50)"
     },
     "headphones-hiz": {
      "state": "untested",
@@ -5748,16 +5702,6 @@
      "kernel": "735485e60c8c",
      "aura": "dev-048369eb64c8",
      "note": "Stub 27.2, promoted EDGE 735485e60c8c, Mesa 26.3.0-46 (git-e186063e44), Apple M2 (G14G B0). Borealis Vulkan 8/8 workloads and Rusticl OpenCL 8/8 workloads (https://browser.geekbench.com/v6/compute/7014915) PASS."
-    },
-    "factory-data": {
-     "state": "working",
-     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j473.md#factory-data",
-     "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261214-edge-735485e6-sweep.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261214-edge-735485e6-sweep.md",
-     "kernel": "735485e60c8c",
-     "aura": "dev-048369eb64c8",
-     "note": "27.2 stub, saved boot. Read-only comparison of active ESP all_firmware.tar.gz against internal iBootSystemContainer Hardware APFS volume (slot 2): 12/12 raw FactoryData files matched SHA-256 (0 missing, 0 extra, 0 differing, 0 invalid, 0 iCCl)."
     }
    }
   },
@@ -5822,16 +5766,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 57,
+    "untested": 56,
     "na": 0,
-    "applicable": 57
+    "applicable": 56
    },
    "features": {}
   },
@@ -5895,16 +5838,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 1,
     "broken": 0,
-    "untested": 55,
+    "untested": 54,
     "na": 0,
-    "applicable": 56
+    "applicable": 55
    },
    "features": {
     "touchid-internal": {
@@ -5988,16 +5930,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 2,
     "partial": 0,
     "broken": 0,
-    "untested": 64,
+    "untested": 63,
     "na": 0,
-    "applicable": 66
+    "applicable": 65
    },
    "features": {
     "stub-272": {
@@ -6092,16 +6033,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 66,
+    "untested": 65,
     "na": 0,
-    "applicable": 66
+    "applicable": 65
    },
    "features": {}
   },
@@ -6175,16 +6115,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 66,
+    "untested": 65,
     "na": 0,
-    "applicable": 66
+    "applicable": 65
    },
    "features": {}
   },
@@ -6258,16 +6197,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 66,
+    "untested": 65,
     "na": 0,
-    "applicable": 66
+    "applicable": 65
    },
    "features": {}
   },
@@ -6326,16 +6264,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 51,
+    "untested": 50,
     "na": 0,
-    "applicable": 51
+    "applicable": 50
    },
    "features": {}
   },
@@ -6395,16 +6332,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 52,
+    "untested": 51,
     "na": 0,
-    "applicable": 52
+    "applicable": 51
    },
    "features": {}
   },
@@ -6464,16 +6400,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 52,
+    "untested": 51,
     "na": 0,
-    "applicable": 52
+    "applicable": 51
    },
    "features": {}
   },
@@ -6534,16 +6469,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 53,
+    "untested": 52,
     "na": 0,
-    "applicable": 53
+    "applicable": 52
    },
    "features": {}
   },
@@ -6611,16 +6545,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 38,
     "partial": 9,
     "broken": 0,
-    "untested": 13,
+    "untested": 12,
     "na": 0,
-    "applicable": 60
+    "applicable": 59
    },
    "features": {
     "boot": {
@@ -7158,27 +7091,26 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
-    "working": 53,
+    "working": 52,
     "partial": 5,
     "broken": 0,
     "untested": 2,
     "na": 0,
-    "applicable": 60
+    "applicable": 59
    },
    "features": {
     "boot": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j615.md#boot",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261213-edge-c12132246-735485e6.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261213-edge-c12132246-735485e6.md",
-     "kernel": "735485e60c8c",
-     "aura": "dev-048369eb64c8",
-     "note": "EDGE cut c12132246-735485e6 guarded one-shot"
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "stub-272": {
      "state": "working",
@@ -7204,11 +7136,11 @@
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j615.md#notch",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-edge-735485e6-sweep.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-edge-735485e6-sweep.md",
-     "kernel": "7.3.0-735485e60c8c-49092825627.1-aurora-edge",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/fleet/20261214-fractional-scaling-privacy-matrix.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/fleet/20261214-fractional-scaling-privacy-matrix.md",
+     "kernel": "735485e60c8c",
      "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c + Aura dev-048369eb64c8 silent re-verify PASS (Enforcing, 0 failed)"
+     "note": "EDGE 735485e60c8c + gnome-shell aurora13 + aurora-gnome-topbar 44-72: 100/125/150/175/200% fractional & DCP-scaled sweep PASS (hardware-detiled EGL scanout PNGs: 0 lit px inside physical notch [1286..1594], symmetric 17.0-18.0 log px date/time gaps, invariant cutout_geometry, state=1.0, err='')."
     },
     "ext-display": {
      "state": "partial",
@@ -7245,12 +7177,12 @@
     "gpu": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j615.md#gpu",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261213-edge-c12132246-735485e6.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261213-edge-c12132246-735485e6.md",
-     "kernel": "735485e60c8c",
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-mesa-aurora-comparison.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-mesa-aurora-comparison.md",
+     "kernel": "735485e60c8cc28bd195ea846793cd54a53c916c",
      "aura": "dev-048369eb64c8",
-     "note": "EDGE cut c12132246-735485e6 guarded one-shot"
+     "note": "27.2 saved EDGE. Installed graphics results retained in the linked report. Native Mesa overlays 3b7c4d81836c and 92830932f301 on Apple M3 (G15G C0) matched both readbacks and 624 short CTS outcomes using existing DRM 1.0.0."
     },
     "gpu-rt-mesh": {
      "state": "working",
@@ -7329,12 +7261,12 @@
     "wifi": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j615.md#wifi",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261213-edge-c12132246-735485e6.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261213-edge-c12132246-735485e6.md",
-     "kernel": "735485e60c8c",
-     "aura": "dev-048369eb64c8",
-     "note": "EDGE cut c12132246-735485e6 guarded one-shot"
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "wifi-6ghz": {
      "state": "working",
@@ -7496,12 +7428,12 @@
     "s2idle": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j615.md#s2idle",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261213-edge-c12132246-735485e6.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261213-edge-c12132246-735485e6.md",
-     "kernel": "735485e60c8c",
-     "aura": "dev-048369eb64c8",
-     "note": "EDGE cut c12132246-735485e6 guarded one-shot"
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "deep-sleep": {
      "state": "working",
@@ -7753,16 +7685,6 @@
      "kernel": "669c36d9743b",
      "aura": "dev-12e72d8212bb",
      "note": "Vulkan + OpenCL scores. OpenCL (rusticl, mesa-aurora-libOpenCL 26.3.0-39 from the default Fedora 45 GNOME image root, no added packages) 8/8 https://browser.geekbench.com/v6/compute/7009471 with clinfo Apple M3 (G15G C0) and two exact OpenCL kernels; Vulkan 8/8 https://browser.geekbench.com/v6/compute/7008672. Receipt: https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j615/20261208-opencl-default-root.log"
-    },
-    "factory-data": {
-     "state": "working",
-     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j615.md#factory-data",
-     "date": "2026-12-12",
-     "evidence": "https://github.com/aurora-silicon/aurora-installer/pull/399#issuecomment-7644502401",
-     "url": "https://github.com/aurora-silicon/aurora-installer/pull/399#issuecomment-7644502401",
-     "kernel": "923daa93ee74",
-     "aura": "dev-b93a92cf49ae",
-     "note": "27.2 stub, saved boot. All 27 raw records matched this Mac’s Hardware cache, including 0 iCCl. Separate ISP check against 26B123 matched 6/10. 4 ISP files missing from this existing installation."
     }
    }
   },
@@ -7837,16 +7759,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 67,
+    "untested": 66,
     "na": 0,
-    "applicable": 67
+    "applicable": 66
    },
    "features": {}
   },
@@ -7909,16 +7830,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 55,
+    "untested": 54,
     "na": 0,
-    "applicable": 55
+    "applicable": 54
    },
    "features": {}
   },
@@ -7981,16 +7901,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 55,
+    "untested": 54,
     "na": 0,
-    "applicable": 55
+    "applicable": 54
    },
    "features": {}
   },
@@ -8066,16 +7985,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 19,
     "partial": 21,
     "broken": 2,
-    "untested": 26,
+    "untested": 25,
     "na": 0,
-    "applicable": 68
+    "applicable": 67
    },
    "features": {
     "boot": {
@@ -8574,16 +8492,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 51,
     "partial": 8,
     "broken": 0,
-    "untested": 9,
+    "untested": 8,
     "na": 0,
-    "applicable": 68
+    "applicable": 67
    },
    "features": {
     "boot": {
@@ -9245,16 +9162,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 68,
+    "untested": 67,
     "na": 0,
-    "applicable": 68
+    "applicable": 67
    },
    "features": {}
   },
@@ -9330,16 +9246,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 31,
     "partial": 10,
     "broken": 14,
-    "untested": 13,
+    "untested": 12,
     "na": 0,
-    "applicable": 68
+    "applicable": 67
    },
    "features": {
     "boot": {
@@ -9986,16 +9901,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 68,
+    "untested": 67,
     "na": 0,
-    "applicable": 68
+    "applicable": 67
    },
    "features": {}
   },
@@ -10071,16 +9985,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 68,
+    "untested": 67,
     "na": 0,
-    "applicable": 68
+    "applicable": 67
    },
    "features": {}
   },
@@ -10143,16 +10056,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 55,
+    "untested": 54,
     "na": 0,
-    "applicable": 55
+    "applicable": 54
    },
    "features": {}
   },
@@ -10231,27 +10143,26 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
-    "working": 64,
+    "working": 63,
     "partial": 4,
     "broken": 1,
     "untested": 2,
     "na": 0,
-    "applicable": 71
+    "applicable": 70
    },
    "features": {
     "boot": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j616s.md#boot",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261213-edge-735485e6-048369eb.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261213-edge-735485e6-048369eb.md",
-     "kernel": "735485e60c8c",
-     "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c + Aura 048369eb (fw 27.2): clean default boot (Enforcing, 0 failed, 0 oops, gdm active)."
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "stub-272": {
      "state": "working",
@@ -10374,12 +10285,12 @@
     "gpu": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j616s.md#gpu",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261213-edge-735485e6-048369eb.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261213-edge-735485e6-048369eb.md",
-     "kernel": "735485e60c8c",
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-mesa-aurora-comparison.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-mesa-aurora-comparison.md",
+     "kernel": "735485e60c8cc28bd195ea846793cd54a53c916c",
      "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c + Aura 048369eb + Borealis Mesa 26.3.0-devel (07d1abe6e6, Vulkan 1.4.363): Apple M4 Pro (G16S B1) glmark2-es2-wayland Score 4741 (4742 FPS)."
+     "note": "27.2 saved EDGE. Installed graphics results retained in the linked report. Native Mesa overlays 3b7c4d81836c and 92830932f301 on Apple M4 Pro (G16S B1) matched both readbacks and 624 short CTS outcomes using existing DRM 1.0.0."
     },
     "gpu-rt-mesh": {
      "state": "working",
@@ -10394,11 +10305,12 @@
     "speakers": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j616s.md#speakers",
-     "date": "2026-12-12",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261212-speakers-login-screen.log",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261212-speakers-login-screen.log",
-     "kernel": "876e1144deec",
-     "note": "Signed speakerguardd-v2 0.75 (speakerguardd#382, #385; fedora-aurora#720) + aurora-audio 4.1-26 + pipewire 1.6.11 aurora5: silent user -> gdm-greeter -> autologin handover PASS; sgv2.voicing.j616 at 40 % on greeter, digital-zeros protection granted on both legs, 0 trips, 0 AVC. Earlier audible row: https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261205-board-sync-rows.log"
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-speakers-735485e6.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-speakers-735485e6.md",
+     "kernel": "735485e60c8c",
+     "aura": "dev-048369eb64c8",
+     "note": "Promoted EDGE 735485e60c8c + Aura 048369eb (fw 27.2): speakerguardd-v2 0.75 + aurora-audio 4.1-26 + pipewire 1.6.11 aurora5; SGv2-guarded playback via sgv2.voicing.j616 granted protection (0 trips, 0 AVC, 0 oops) and verified via acoustic mic loopback (880 Hz +8.26 dB over quiet, +7.68 dB SNR)."
     },
     "headphones": {
      "state": "working",
@@ -10469,12 +10381,12 @@
     "wifi": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j616s.md#wifi",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261213-edge-735485e6-048369eb.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261213-edge-735485e6-048369eb.md",
-     "kernel": "735485e60c8c",
-     "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c + Aura 048369eb: wld0 connected 5 GHz (5745 MHz, -51 dBm, 300/400 MBit/s)."
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "wifi-6ghz": {
      "state": "working",
@@ -10651,12 +10563,12 @@
     "s2idle": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j616s.md#s2idle",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261213-edge-735485e6-048369eb.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261213-edge-735485e6-048369eb.md",
-     "kernel": "735485e60c8c",
-     "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c + Aura 048369eb: rtcwake -d rtc1 -m freeze PASS (12 s, suspend_stats 1->2, 0 errors)."
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "deep-sleep": {
      "state": "working",
@@ -10933,16 +10845,6 @@
      "kernel": "f5f6446c0265",
      "aura": "1.0.0b19",
      "note": "Geekbench 6.7.1 Vulkan (Borealis Mesa d1c183b2c3) https://browser.geekbench.com/v6/compute/7008675 and OpenCL (rusticl) https://browser.geekbench.com/v6/compute/7008680 both rc 0 on AC; sweep log https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j616s/20261207-hw-validate-night.log"
-    },
-    "factory-data": {
-     "state": "working",
-     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j616s.md#factory-data",
-     "date": "2026-12-12",
-     "evidence": "https://github.com/aurora-silicon/aurora-installer/pull/399#issuecomment-7644502401",
-     "url": "https://github.com/aurora-silicon/aurora-installer/pull/399#issuecomment-7644502401",
-     "kernel": "876e1144deec",
-     "aura": "dev-b93a92cf49ae",
-     "note": "27.2 stub, saved boot. All 25 raw records matched this Mac’s Hardware cache, including 1 iCCl. Separate ISP check against 26B123 matched 8/10. 2 ISP files missing from this existing installation."
     }
    }
   },
@@ -11012,16 +10914,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
-    "working": 51,
+    "working": 50,
     "partial": 7,
     "broken": 0,
     "untested": 4,
     "na": 0,
-    "applicable": 62
+    "applicable": 61
    },
    "features": {
     "boot": {
@@ -11058,11 +10959,11 @@
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j713.md#notch",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-edge-735485e6-full.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-edge-735485e6-full.md",
-     "kernel": "7.3.0-735485e60c8c-49092825627.1-aurora-edge",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/fleet/20261214-fractional-scaling-privacy-matrix.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/fleet/20261214-fractional-scaling-privacy-matrix.md",
+     "kernel": "735485e60c8c",
      "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c: chosen asahi/aurora,show-notch=1, full 2560x1664 height active in Mutter, GNOME aurora-topbar@aurorasilicon.org enabled."
+     "note": "EDGE 735485e60c8c + gnome-shell aurora13 + aurora-gnome-topbar 44-72: 100/125/150/175/200% fractional & DCP-scaled sweep PASS (hardware-detiled EGL scanout PNGs: 0 lit px inside physical notch [1125..1435], symmetric 17.0-18.5 log px date/time gaps, invariant cutout_geometry, state=1.0, err='')."
     },
     "ext-display": {
      "state": "working",
@@ -11099,11 +11000,11 @@
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j713.md#gpu",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-edge-735485e6-refresh.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-edge-735485e6-refresh.md",
-     "kernel": "735485e60c8c",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-mesa-aurora-comparison.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-mesa-aurora-comparison.md",
+     "kernel": "735485e60c8cc28bd195ea846793cd54a53c916c",
      "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c + Aura 048369eb + signed mesa-aurora 26.3.0-46 (git-e186063e44, Borealis): Apple M4 (G16G B0) Vulkan 1.4, gpubench-rt-vk rt.rays 533 Mray/s (1065.45 Mray/s GPU, 1257 submits, 0 faults); 3/3 vkcube 300-frame smoke PASS on promotion."
+     "note": "27.2 saved EDGE. Installed graphics results retained in the linked report. Native Mesa overlays 3b7c4d81836c and 92830932f301 on Apple M4 (G16G B0) matched both readbacks and 624 short CTS outcomes using existing DRM 1.0.0."
     },
     "gpu-rt-mesh": {
      "state": "working",
@@ -11196,12 +11097,12 @@
     "wifi": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j713.md#wifi",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261213-edge-c12132246-735485e6.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261213-edge-c12132246-735485e6.md",
-     "kernel": "735485e60c8c",
-     "aura": "dev-048369eb64c8",
-     "note": "EDGE cut c12132246-735485e6 guarded one-shot"
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "wifi-6ghz": {
      "state": "working",
@@ -11615,16 +11516,6 @@
      "kernel": "7.3.0-735485e60c8c-49092825627.1-aurora-edge",
      "aura": "dev-048369eb64c8",
      "note": "Promoted EDGE 735485e60c8c + signed mesa-aurora 26.3.0-46 (git-e186063e44): Geekbench 6.7.1 Vulkan (Borealis) https://browser.geekbench.com/v6/compute/7014903 and OpenCL (rusticl) https://browser.geekbench.com/v6/compute/7014907 both rc=0 on AC, 0 GPU faults."
-    },
-    "factory-data": {
-     "state": "working",
-     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j713.md#factory-data",
-     "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-edge-735485e6-full.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j713/20261214-edge-735485e6-full.md",
-     "kernel": "7.3.0-735485e60c8c-49092825627.1-aurora-edge",
-     "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c: 27.2 stub, 661-entry vendorfw manifest (10 ISP cal, aop-als-cal, prores-t8132-init), mesacal/msrk-j713 and ESP archives intact."
     }
    }
   },
@@ -11702,16 +11593,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 70,
+    "untested": 69,
     "na": 0,
-    "applicable": 70
+    "applicable": 69
    },
    "features": {}
   },
@@ -11781,16 +11671,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 62,
+    "untested": 61,
     "na": 0,
-    "applicable": 62
+    "applicable": 61
    },
    "features": {}
   },
@@ -11851,16 +11740,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 40,
     "partial": 3,
     "broken": 0,
-    "untested": 9,
+    "untested": 8,
     "na": 1,
-    "applicable": 52
+    "applicable": 51
    },
    "features": {
     "boot": {
@@ -12363,16 +12251,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 57,
+    "untested": 56,
     "na": 0,
-    "applicable": 57
+    "applicable": 56
    },
    "features": {}
   },
@@ -12437,16 +12324,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 57,
+    "untested": 56,
     "na": 0,
-    "applicable": 57
+    "applicable": 56
    },
    "features": {}
   },
@@ -12525,16 +12411,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 1,
-    "untested": 70,
+    "untested": 69,
     "na": 0,
-    "applicable": 71
+    "applicable": 70
    },
    "features": {
     "gpu": {
@@ -12610,16 +12495,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 54,
+    "untested": 53,
     "na": 0,
-    "applicable": 54
+    "applicable": 53
    },
    "features": {}
   },
@@ -12698,16 +12582,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 71,
+    "untested": 70,
     "na": 0,
-    "applicable": 71
+    "applicable": 70
    },
    "features": {}
   },
@@ -12786,16 +12669,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 40,
     "partial": 2,
     "broken": 0,
-    "untested": 29,
+    "untested": 28,
     "na": 0,
-    "applicable": 71
+    "applicable": 70
    },
    "features": {
     "boot": {
@@ -13276,16 +13158,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 56,
+    "untested": 55,
     "na": 0,
-    "applicable": 56
+    "applicable": 55
    },
    "features": {}
   },
@@ -13369,27 +13250,26 @@
     "touchscreen",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
-    "working": 63,
+    "working": 62,
     "partial": 7,
     "broken": 3,
     "untested": 3,
     "na": 0,
-    "applicable": 76
+    "applicable": 75
    },
    "features": {
     "boot": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k114s.md#boot",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261213-edge-735485e6-promote.log",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261213-edge-735485e6-promote.log",
-     "kernel": "735485e60c8c",
-     "aura": "048369eb64c8",
-     "note": "Promoted EDGE cut c12132246-735485e6 (Stage 2 048369eb, Stage 1 b8c198bd): guarded trial then promote + plain-reboot verify (boot_success=1, Enforcing, 0 failed, pstore empty, boot.bin==boot-ctxr); rtc1 s2idle SLEEP PASS + S2IDLE_OK; rtc1 deep 10/10 with O_DIRECT + fs check."
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "stub-272": {
      "state": "working",
@@ -13445,11 +13325,11 @@
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k114s.md#notch",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-735485e6-048369eb.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-735485e6-048369eb.md",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-fractional-pill-topbar-735485e6.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-fractional-pill-topbar-735485e6.md",
      "kernel": "735485e60c8c",
      "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c + Aura 048369eb: apple-dcp 48ae00000.dcp detected 96 px notch (shown); DT panel-cutout and notch-height present."
+     "note": "EDGE 735485e60c8c + Aura 048369eb + gnome-shell aurora13 + aurora-gnome-topbar 44-72: 96 px PROLED pill cutout shown, Ryan visual PASS on fractional-scale pill placement (11:44, video kept private); earlier DisplayConfig readback showed Mutter scales 1.0/1.5/2.0 with invariant native cutout_geometry 3024 1986 1453 16 118 64 32 32 96."
     },
     "ext-display": {
      "state": "working",
@@ -13516,11 +13396,11 @@
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k114s.md#gpu",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-735485e6-048369eb.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-735485e6-048369eb.md",
-     "kernel": "735485e60c8c",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-mesa-aurora-comparison.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-mesa-aurora-comparison.md",
+     "kernel": "735485e60c8cc28bd195ea846793cd54a53c916c",
      "aura": "dev-048369eb64c8",
-     "note": "Promoted EDGE 735485e60c8c + Aura 048369eb + signed mesa-aurora 26.3.0-46 (git-e186063e44, Borealis): gpubench-vk render.light 3/3 PASS (19.38 us/submit, CRC valid, 0 GPU faults)."
+     "note": "27.2 saved EDGE. Installed graphics results retained in the linked report. Native Mesa overlays 3b7c4d81836c and 92830932f301 on Apple M5 Pro (G17S B1) matched both readbacks and 624 short CTS outcomes using existing DRM 1.0.0."
     },
     "gpu-rt-mesh": {
      "state": "working",
@@ -13623,12 +13503,12 @@
     "wifi": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k114s.md#wifi",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261213-edge-c12132246-735485e6.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261213-edge-c12132246-735485e6.md",
-     "kernel": "735485e60c8c",
-     "aura": "dev-048369eb64c8",
-     "note": "EDGE cut c12132246-735485e6 guarded one-shot"
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "wifi-6ghz": {
      "state": "working",
@@ -13832,12 +13712,12 @@
     "s2idle": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k114s.md#s2idle",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261213-edge-735485e6-promote.log",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261213-edge-735485e6-promote.log",
-     "kernel": "735485e60c8c",
-     "aura": "048369eb64c8",
-     "note": "Promoted EDGE cut c12132246-735485e6 (Stage 2 048369eb, Stage 1 b8c198bd): guarded trial then promote + plain-reboot verify (boot_success=1, Enforcing, 0 failed, pstore empty, boot.bin==boot-ctxr); rtc1 s2idle SLEEP PASS + S2IDLE_OK; rtc1 deep 10/10 with O_DIRECT + fs check."
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "deep-sleep": {
      "state": "working",
@@ -14123,16 +14003,6 @@
      "kernel": "0bb278a539f2",
      "aura": "20261210-main-10f2289c",
      "note": "Geekbench 6.7.1 OpenCL (rusticl, https://browser.geekbench.com/v6/compute/7011563) and Vulkan (https://browser.geekbench.com/v6/compute/7011565) both PASS with 0 MESA errors and 0 GPU faults on promoted 0bb278a539f2 + signed mesa-aurora 26.3.0-45.fc44.aurora (git-07d1abe6e6). Log: https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/k114s/20261210-bench-gpu-mesa45-0bb278a5.log"
-    },
-    "factory-data": {
-     "state": "working",
-     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k114s.md#factory-data",
-     "date": "2026-12-12",
-     "evidence": "https://github.com/aurora-silicon/aurora-installer/pull/399#issuecomment-7644502401",
-     "url": "https://github.com/aurora-silicon/aurora-installer/pull/399#issuecomment-7644502401",
-     "kernel": "3d1b89eef820",
-     "aura": "dev-b93a92cf49ae",
-     "note": "27.2 stub, saved boot. All 37 raw records matched this Mac’s Hardware cache, including 0 iCCl. Separate ISP check against 26B8125 matched 10/10."
     }
    }
   },
@@ -14206,16 +14076,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 32,
     "partial": 7,
     "broken": 0,
-    "untested": 27,
+    "untested": 26,
     "na": 0,
-    "applicable": 66
+    "applicable": 65
    },
    "features": {
     "boot": {
@@ -14668,16 +14537,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 66,
+    "untested": 65,
     "na": 0,
-    "applicable": 66
+    "applicable": 65
    },
    "features": {}
   },
@@ -14757,16 +14625,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 29,
     "partial": 15,
     "broken": 2,
-    "untested": 26,
+    "untested": 25,
     "na": 0,
-    "applicable": 72
+    "applicable": 71
    },
    "features": {
     "boot": {
@@ -15317,16 +15184,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 1,
     "partial": 0,
     "broken": 0,
-    "untested": 74,
+    "untested": 73,
     "na": 0,
-    "applicable": 75
+    "applicable": 74
    },
    "features": {
     "stub-272": {
@@ -15418,16 +15284,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 75,
+    "untested": 74,
     "na": 0,
-    "applicable": 75
+    "applicable": 74
    },
    "features": {}
   },
@@ -15510,16 +15375,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 1,
     "broken": 0,
-    "untested": 74,
+    "untested": 73,
     "na": 0,
-    "applicable": 75
+    "applicable": 74
    },
    "features": {
     "wifi": {
@@ -15613,16 +15477,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 75,
+    "untested": 74,
     "na": 0,
-    "applicable": 75
+    "applicable": 74
    },
    "features": {}
   },
@@ -15688,16 +15551,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 58,
+    "untested": 57,
     "na": 0,
-    "applicable": 58
+    "applicable": 57
    },
    "features": {}
   },
@@ -15765,16 +15627,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 33,
     "partial": 0,
     "broken": 0,
-    "untested": 27,
+    "untested": 26,
     "na": 0,
-    "applicable": 60
+    "applicable": 59
    },
    "features": {
     "boot": {
@@ -16172,16 +16033,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 32,
     "partial": 6,
     "broken": 0,
-    "untested": 22,
+    "untested": 21,
     "na": 0,
-    "applicable": 60
+    "applicable": 59
    },
    "features": {
     "boot": {
@@ -16644,16 +16504,15 @@
     "touchscreen",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 76,
+    "untested": 75,
     "na": 0,
-    "applicable": 76
+    "applicable": 75
    },
    "features": {}
   },
@@ -16737,16 +16596,15 @@
     "touchscreen",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 76,
+    "untested": 75,
     "na": 0,
-    "applicable": 76
+    "applicable": 75
    },
    "features": {}
   },
@@ -16830,16 +16688,15 @@
     "touchscreen",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 76,
+    "untested": 75,
     "na": 0,
-    "applicable": 76
+    "applicable": 75
    },
    "features": {}
   },
@@ -16921,16 +16778,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 1,
     "partial": 3,
     "broken": 0,
-    "untested": 70,
+    "untested": 69,
     "na": 0,
-    "applicable": 74
+    "applicable": 73
    },
    "features": {
     "input": {
@@ -17035,16 +16891,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 31,
     "partial": 6,
     "broken": 0,
-    "untested": 20,
+    "untested": 19,
     "na": 0,
-    "applicable": 57
+    "applicable": 56
    },
    "features": {
     "boot": {
@@ -17478,16 +17333,15 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 0,
     "partial": 0,
     "broken": 0,
-    "untested": 61,
+    "untested": 60,
     "na": 0,
-    "applicable": 61
+    "applicable": 60
    },
    "features": {}
   },
@@ -17548,27 +17402,26 @@
     "nfc",
     "cpu-info",
     "bench-cpu",
-    "bench-gpu",
-    "factory-data"
+    "bench-gpu"
    ],
    "counts": {
     "working": 48,
     "partial": 3,
     "broken": 0,
-    "untested": 2,
+    "untested": 1,
     "na": 0,
-    "applicable": 53
+    "applicable": 52
    },
    "features": {
     "boot": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#boot",
-     "date": "2026-12-13",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j700/20261213-edge-735485e6-saved.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j700/20261213-edge-735485e6-saved.md",
-     "kernel": "735485e60c8cc28bd195ea846793cd54a53c916c",
-     "aura": "dev-048369eb64c8",
-     "note": "27.2 default reached GNOME. Reachable in 41 s. Boot success set, no trial or pending entry, SELinux enforcing, zero failed units and zero kernel errors at both checks."
+     "date": "2026-12-14",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j700/20261214-edge-c12141127-488bd033.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j700/20261214-edge-c12141127-488bd033.md",
+     "kernel": "488bd03352d9",
+     "aura": "dev-0b0660152462",
+     "note": "EDGE cut c12141127-488bd033 guarded one-shot"
     },
     "stub-272": {
      "state": "working",
@@ -17626,11 +17479,11 @@
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#gpu",
      "date": "2026-12-14",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j700/20261214-edge-735485e6-graphics.md",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j700/20261214-edge-735485e6-graphics.md",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j700/20261214-mesa-aurora-comparison.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j700/20261214-mesa-aurora-comparison.md",
      "kernel": "735485e60c8cc28bd195ea846793cd54a53c916c",
      "aura": "dev-048369eb64c8",
-     "note": "27.2 Installed Mesa e186063e44. Four-scene glmark2 13139, down 11.95% from 14922. vkmark 11781. GL and Vulkan gpubench completed. Peak 1470 MHz."
+     "note": "27.2 installed Mesa e186063e44. Four-scene glmark2 13139, down 11.95% from 14922. vkmark 11781. GL and Vulkan gpubench completed. Peak 1470 MHz. Same boot overlays 3b7c4d81836c and 92830932f301 matched all 624 short CTS outcomes and both readbacks. Existing DRM 1.0.0."
     },
     "gpu-rt-mesh": {
      "state": "partial",
@@ -18079,12 +17932,6 @@
      "kernel": "735485e60c8cc28bd195ea846793cd54a53c916c",
      "aura": "dev-048369eb64c8",
      "note": "27.2 Geekbench 6.7.1 on Apple A18 Pro. Eight workloads each. Vulkan https://browser.geekbench.com/v6/compute/7014889 and OpenCL https://browser.geekbench.com/v6/compute/7014895"
-    },
-    "factory-data": {
-     "state": "untested",
-     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md#factory-data",
-     "date": "2026-12-13",
-     "note": "Existing pre-#399 ESP lacked fallback archive on 2026-12-13 INSTALLER-CAL read-only check during J700 R7 trial d482936e (raw_archive=absent, 0/28 local, 0/10 vendor vs 26B123); stays untested pending J700 27.2 handover and fresh aurora-installer#399 ESP check."
     }
    }
   }
