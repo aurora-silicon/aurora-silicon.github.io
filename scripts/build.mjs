@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +41,8 @@ if (process.platform === 'linux' && process.arch === 'arm64' &&
   }
 }
 
+run(process.execPath, [resolve(root, 'scripts/fetch-hv.mjs')]);
+
 const astroPackageUrl = new URL(import.meta.resolve('astro/package.json'));
 const { bin } = JSON.parse(readFileSync(astroPackageUrl, 'utf8'));
 run(process.execPath, [fileURLToPath(new URL(bin.astro, astroPackageUrl)), 'build']);
@@ -50,4 +52,10 @@ run(process.execPath, [fileURLToPath(new URL(bin.astro, astroPackageUrl)), 'buil
 if (!existsSync(resolve(root, 'dist/pagefind/pagefind.js'))) {
   console.error('Build did not generate the documentation search index.');
   process.exit(1);
+}
+
+// Publish non-sensitive sync metadata so scheduled rebuilds can skip unchanged HV exports.
+const hvSyncMeta = resolve(root, '.cache/hv-sync-meta.json');
+if (existsSync(hvSyncMeta)) {
+  copyFileSync(hvSyncMeta, resolve(root, 'dist/hv-sync.json'));
 }

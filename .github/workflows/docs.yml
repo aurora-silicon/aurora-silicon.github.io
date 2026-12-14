@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  repository_dispatch:
+    types: [hardware-validation-updated]
+  schedule:
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -14,7 +18,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check-hv:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+    steps:
+      - name: check whether hardware-validation status changed
+        id: check
+        run: |
+          hv_url="https://raw.githubusercontent.com/aurora-silicon/hardware-validation/main/data/status.json"
+          tmp_hv=$(mktemp)
+          trap 'rm -f "$tmp_hv"' EXIT
+          if ! curl -fsSL --max-time 15 "$hv_url" -o "$tmp_hv" || [ ! -s "$tmp_hv" ]; then
+            echo "hardware-validation data/status.json unavailable; skipping scheduled rebuild."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          live_sha=$(sha256sum "$tmp_hv" | awk '{print $1}')
+          site_sha=$(curl -fsSL --max-time 15 "https://aurorasilicon.org/hv-sync.json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("sha256","") if d.get("mode")=="live" else "")' 2>/dev/null || true)
+          if [ "$live_sha" = "$site_sha" ]; then
+            echo "hardware-validation data/status.json unchanged (${live_sha:0:12}); skipping scheduled rebuild."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          else
+            deployed_short=${site_sha:0:12}
+            echo "hardware-validation changed (live=${live_sha:0:12}, deployed=${deployed_short:-none}); rebuilding."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          fi
   build:
+    needs: [check-hv]
+    if: ${{ always() && !cancelled() && (needs.check-hv.result == 'skipped' || (needs.check-hv.result == 'success' && needs.check-hv.outputs.should_build == 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,6 +56,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run test:hv
       - run: npm run check
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5

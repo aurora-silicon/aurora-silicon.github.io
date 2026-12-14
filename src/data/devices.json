@@ -6,7 +6,7 @@
     "soc": "t8140",
     "year": "",
     "generation": "A18 Pro",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/72",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j700.md",
     "profile": "neo",
     "installerTested": true
   },
@@ -17,7 +17,7 @@
     "soc": "t8152",
     "year": "",
     "generation": "M6",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/93",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j873g.md",
     "profile": "desktop"
   },
   {
@@ -27,7 +27,7 @@
     "soc": "t8152",
     "year": "",
     "generation": "M6",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/1222",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j804.md",
     "profile": "mbp"
   },
   {
@@ -37,7 +37,7 @@
     "soc": "t8152",
     "year": "",
     "generation": "M6",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/1221",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j833ct.md",
     "profile": "imac",
     "experimental": true
   },
@@ -48,7 +48,7 @@
     "soc": "t8142",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/135",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j813.md",
     "profile": "laptop",
     "installerTested": true
   },
@@ -59,7 +59,7 @@
     "soc": "t8142",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/135",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j815.md",
     "profile": "laptop"
   },
   {
@@ -69,7 +69,7 @@
     "soc": "t8142",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/142",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j704.md",
     "profile": "mbp"
   },
   {
@@ -79,7 +79,7 @@
     "soc": "t6050",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/142",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j714s.md",
     "profile": "mbp"
   },
   {
@@ -89,7 +89,7 @@
     "soc": "t6051",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/142",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j714c.md",
     "profile": "mbp"
   },
   {
@@ -99,7 +99,7 @@
     "soc": "t6050",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/142",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j716s.md",
     "profile": "mbp"
   },
   {
@@ -109,7 +109,7 @@
     "soc": "t6051",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/142",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j716c.md",
     "profile": "mbp"
   },
   {
@@ -119,7 +119,7 @@
     "soc": "t6050",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/142",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k114s.md",
     "profile": "mbp"
   },
   {
@@ -129,7 +129,7 @@
     "soc": "t6051",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/142",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k114c.md",
     "profile": "mbp"
   },
   {
@@ -139,7 +139,7 @@
     "soc": "t6050",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/142",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k116s.md",
     "profile": "mbp"
   },
   {
@@ -149,7 +149,7 @@
     "soc": "t6051",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/142",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/k116c.md",
     "profile": "mbp"
   },
   {
@@ -159,7 +159,7 @@
     "soc": "t6050",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/146",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j873s.md",
     "profile": "desktop"
   },
   {
@@ -169,7 +169,7 @@
     "soc": "t6051",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/92",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j775c.md",
     "profile": "desktop"
   },
   {
@@ -179,7 +179,7 @@
     "soc": "t6052",
     "year": "",
     "generation": "M5",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/92",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j775d.md",
     "profile": "desktop"
   },
   {
@@ -189,7 +189,7 @@
     "soc": "t8132",
     "year": "2025",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/133",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j713.md",
     "profile": "laptop"
   },
   {
@@ -199,7 +199,7 @@
     "soc": "t8132",
     "year": "2025",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/133",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j715.md",
     "profile": "laptop"
   },
   {
@@ -209,7 +209,7 @@
     "soc": "t8132",
     "year": "2024",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/129",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j604.md",
     "profile": "mbp"
   },
   {
@@ -219,7 +219,7 @@
     "soc": "t6040",
     "year": "2024",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/129",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j614s.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -230,7 +230,7 @@
     "soc": "t6041",
     "year": "2024",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/129",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j614c.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -241,7 +241,7 @@
     "soc": "t6040",
     "year": "2024",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/129",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j616s.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -252,7 +252,7 @@
     "soc": "t6041",
     "year": "2024",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/129",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j616c.md",
     "profile": "mbp"
   },
   {
@@ -262,7 +262,7 @@
     "soc": "t8132",
     "year": "2024",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/130",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j773g.md",
     "profile": "desktop"
   },
   {
@@ -272,7 +272,7 @@
     "soc": "t6040",
     "year": "2024",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/130",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j773s.md",
     "profile": "desktop"
   },
   {
@@ -282,7 +282,7 @@
     "soc": "t8132",
     "year": "2024",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/131",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j623.md",
     "profile": "imac"
   },
   {
@@ -292,7 +292,7 @@
     "soc": "t8132",
     "year": "2024",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/131",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j624.md",
     "profile": "imac"
   },
   {
@@ -302,7 +302,7 @@
     "soc": "t6041",
     "year": "2025",
     "generation": "M4",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/141",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j575c.md",
     "profile": "desktop"
   },
   {
@@ -312,7 +312,7 @@
     "soc": "t8122",
     "year": "2024",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/120",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j613.md",
     "profile": "laptop"
   },
   {
@@ -322,7 +322,7 @@
     "soc": "t8122",
     "year": "2024",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/120",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j615.md",
     "profile": "laptop"
   },
   {
@@ -332,7 +332,7 @@
     "soc": "t8122",
     "year": "2023",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/119",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j504.md",
     "profile": "mbp"
   },
   {
@@ -342,7 +342,7 @@
     "soc": "t6030",
     "year": "2023",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/119",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j514s.md",
     "profile": "mbp"
   },
   {
@@ -352,7 +352,7 @@
     "soc": "t6030",
     "year": "2023",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/119",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j516s.md",
     "profile": "mbp"
   },
   {
@@ -362,7 +362,7 @@
     "soc": "t6031",
     "year": "2023",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/119",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j514c.md",
     "profile": "mbp"
   },
   {
@@ -372,7 +372,7 @@
     "soc": "t6031",
     "year": "2023",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/119",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j516c.md",
     "profile": "mbp"
   },
   {
@@ -382,7 +382,7 @@
     "soc": "t6034",
     "year": "2023",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/119",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j514m.md",
     "profile": "mbp"
   },
   {
@@ -392,7 +392,7 @@
     "soc": "t6034",
     "year": "2023",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/119",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j516m.md",
     "profile": "mbp"
   },
   {
@@ -402,7 +402,7 @@
     "soc": "t8122",
     "year": "2023",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/117",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j433.md",
     "profile": "imac"
   },
   {
@@ -412,7 +412,7 @@
     "soc": "t8122",
     "year": "2023",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/117",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j434.md",
     "profile": "imac"
   },
   {
@@ -422,7 +422,7 @@
     "soc": "t6032",
     "year": "2025",
     "generation": "M3",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/128",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j575d.md",
     "profile": "desktop"
   },
   {
@@ -432,7 +432,7 @@
     "soc": "t8112",
     "year": "2022",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/105",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j413.md",
     "profile": "laptop",
     "installerTested": true
   },
@@ -443,7 +443,7 @@
     "soc": "t8112",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/105",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j415.md",
     "profile": "laptop",
     "installerTested": true
   },
@@ -454,7 +454,7 @@
     "soc": "t8112",
     "year": "2022",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/106",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j493.md",
     "profile": "laptop",
     "installerTested": true
   },
@@ -465,7 +465,7 @@
     "soc": "t6020",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/106",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j414s.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -476,7 +476,7 @@
     "soc": "t6021",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/106",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j414c.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -487,7 +487,7 @@
     "soc": "t6020",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/106",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j416s.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -498,7 +498,7 @@
     "soc": "t6021",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/106",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j416c.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -509,7 +509,7 @@
     "soc": "t8112",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/107",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j473.md",
     "profile": "desktop",
     "installerTested": true
   },
@@ -520,7 +520,7 @@
     "soc": "t6020",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/107",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j474s.md",
     "profile": "desktop",
     "installerTested": true
   },
@@ -531,7 +531,7 @@
     "soc": "t6021",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/114",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j475c.md",
     "profile": "desktop",
     "installerTested": true
   },
@@ -542,7 +542,7 @@
     "soc": "t6022",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/114",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j475d.md",
     "profile": "desktop",
     "installerTested": true
   },
@@ -553,7 +553,7 @@
     "soc": "t6022",
     "year": "2023",
     "generation": "M2",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/116",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j180d.md",
     "profile": "desktop",
     "installerTested": true
   },
@@ -564,7 +564,7 @@
     "soc": "t8103",
     "year": "2020",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/96",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j313.md",
     "profile": "laptop",
     "installerTested": true
   },
@@ -575,7 +575,7 @@
     "soc": "t8103",
     "year": "2020",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/95",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j293.md",
     "profile": "laptop",
     "installerTested": true
   },
@@ -586,7 +586,7 @@
     "soc": "t6000",
     "year": "2021",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/95",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j314s.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -597,7 +597,7 @@
     "soc": "t6001",
     "year": "2021",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/95",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j314c.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -608,7 +608,7 @@
     "soc": "t6000",
     "year": "2021",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/95",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j316s.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -619,7 +619,7 @@
     "soc": "t6001",
     "year": "2021",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/95",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j316c.md",
     "profile": "mbp",
     "installerTested": true
   },
@@ -630,7 +630,7 @@
     "soc": "t8103",
     "year": "2020",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/94",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j274.md",
     "profile": "desktop",
     "installerTested": true
   },
@@ -641,7 +641,7 @@
     "soc": "t8103",
     "year": "2021",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/97",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j456.md",
     "profile": "imac",
     "installerTested": true
   },
@@ -652,7 +652,7 @@
     "soc": "t8103",
     "year": "2021",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/97",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j457.md",
     "profile": "imac",
     "installerTested": true
   },
@@ -663,7 +663,7 @@
     "soc": "t6001",
     "year": "2022",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/103",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j375c.md",
     "profile": "desktop",
     "installerTested": true
   },
@@ -674,7 +674,7 @@
     "soc": "t6002",
     "year": "2022",
     "generation": "M1",
-    "discussion": "https://github.com/aurora-silicon/linux/discussions/103",
+    "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j375d.md",
     "profile": "desktop",
     "installerTested": true
   }
