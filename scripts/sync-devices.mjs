@@ -2,8 +2,8 @@
 // Sync hardware facts in src/data/devices.json from the hardware-validation information base.
 //
 // aurora-silicon/hardware-validation is the single source of hardware facts (boards.yml, chips.yml, gpus.yml);
-// its CI writes data/hardware.json. This script fills the facts the site shows (year, soc) from it and reports
-// drift. Site-owned fields (model, chip, generation, profile, discussion, installerTested, experimental) are never
+// its CI writes data/hardware.json. This script fills the facts the site shows (year, soc, board page URL) from it
+// and reports drift. Site-owned fields (model, chip, generation, profile, installerTested, experimental) are never
 // changed: the site's support logic keys on them.
 //
 //   node scripts/sync-devices.mjs            # report drift only
@@ -40,6 +40,11 @@ for (const device of devices) {
   if (board.year && String(board.year) !== String(device.year)) {
     changes.push(`${device.device}: year ${JSON.stringify(device.year)} -> ${board.year}`);
     device.year = String(board.year);
+  }
+  const boardPage = board.validation?.page ?? `https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/${device.device}.md`;
+  if (device.discussion !== boardPage) {
+    changes.push(`${device.device}: board page ${JSON.stringify(device.discussion)} -> ${boardPage}`);
+    device.discussion = boardPage;
   }
   // soc: the board uses the kernel DT SoC id. Report a different site value, never rewrite it silently: some site
   // values are deliberate (e.g. a per-tier id the DT does not use).

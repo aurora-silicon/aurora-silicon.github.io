@@ -1,5 +1,5 @@
-import supportData from '../data/support.json';
-import historyData from '../data/feature-reports.json';
+import supportData from 'virtual:support-data';
+import historyData from 'virtual:feature-reports';
 
 export type State = 'works' | 'partial' | 'untested' | 'none' | 'unknown' | 'reported';
 export interface Device {
@@ -11,7 +11,7 @@ export interface Device {
   installerTested?: boolean;
 }
 export interface FeatureGroup { name: string; features: string[]; }
-export interface Record { state: Exclude<State, 'unknown' | 'reported'>; note: string; }
+export interface Record { state: Exclude<State, 'unknown' | 'reported'>; note: string; boardUrl?: string; evidence?: string; date?: string; }
 export interface History { date: string; title: string; detail: string; url: string; }
 export const deviceClasses = ['MacBook Air', 'MacBook Neo', 'MacBook Pro', 'Mac mini', 'Mac Studio', 'Mac Pro', 'iMac'];
 export function getDeviceClass(device: Device): string {
@@ -26,9 +26,20 @@ export function featureLabel(device: Device, feature: string): string {
 }
 export const support = supportData as {
   profiles: { [profile: string]: FeatureGroup[] };
+  boardPages?: { [device: string]: string };
+  featureUrls?: { [device: string]: { [feature: string]: string } };
   results: { [device: string]: { [feature: string]: Record } };
   series: string[];
 };
+const HV_BOARDS_BASE = 'https://github.com/aurora-silicon/hardware-validation/blob/main/Boards';
+export function getBoardUrl(device: Device): string {
+  return support.boardPages?.[device.device] || device.discussion || `${HV_BOARDS_BASE}/${device.device}.md`;
+}
+export function getFeatureUrl(device: Device, feature: string): string {
+  return support.results[device.device]?.[feature]?.boardUrl
+    || support.featureUrls?.[device.device]?.[feature]
+    || `${getBoardUrl(device)}#validation`;
+}
 // Chip series, newest first, as the Support page tabs show them.
 export function getSeries(devices: Device[]): string[] {
   return support.series.filter(series => devices.some(device => device.generation === series));
