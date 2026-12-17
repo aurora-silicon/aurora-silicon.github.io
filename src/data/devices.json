@@ -18,7 +18,8 @@
     "year": "",
     "generation": "M6",
     "discussion": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j873g.md",
-    "profile": "desktop"
+    "profile": "desktop",
+    "installerTested": true
   },
   {
     "model": "MacBook Pro 14-inch",
