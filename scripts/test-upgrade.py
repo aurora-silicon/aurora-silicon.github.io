@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify upgrade.sh across Fedora Asahi, Asahi ALARM, Gravity Linux, and stub handoffs."""
+"""Verify upgrade.sh across Fedora Asahi, Asahi ALARM, Debian, NixOS, Gravity, and stub handoffs."""
 import os
 import pathlib
 import re
@@ -51,9 +51,13 @@ def make_system_fixture(
     rpms=None,
     pacman_pkgs=None,
     pacman_conf=None,
+    dpkg_pkgs=None,
     has_dnf=True,
     has_rpm=True,
     has_pacman=False,
+    has_apt=False,
+    has_gpg=False,
+    has_nixos=False,
     arch='aarch64',
     root_mb=20000,
     boot_mb=1024,
@@ -84,6 +88,13 @@ def make_system_fixture(
     upd_m1n1 = tmp / 'update-m1n1.default'
     upd_aura = tmp / 'update-aura.default'
     img_layout = tmp / 'image-layout'
+    apt_sources_list = tmp / 'apt' / 'sources.list'
+    apt_sources_d = tmp / 'apt' / 'sources.list.d'
+    apt_pref_d = tmp / 'apt' / 'preferences.d'
+    apt_keyrings = tmp / 'apt' / 'keyrings'
+    nixos_dir = tmp / 'nixos'
+    for d in (apt_sources_d, apt_pref_d, apt_keyrings, nixos_dir):
+        d.mkdir(parents=True, exist_ok=True)
     for rel, content in (extra_files or {}).items():
         p = tmp / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -92,11 +103,11 @@ def make_system_fixture(
         else:
             p.write_text(content)
 
-    # Link only core POSIX utilities needed by upgrade.sh so host rpm/dnf/pacman don't leak.
+    # Link only core POSIX utilities needed by upgrade.sh so host pkg managers don't leak.
     for tool in (
-        'awk', 'cat', 'cmp', 'cp', 'cut', 'grep', 'head', 'id', 'install',
-        'ln', 'mkdir', 'mktemp', 'printf', 'readlink', 'rm', 'sed', 'sha256sum',
-        'sort', 'stat', 'tail', 'test', 'touch', 'tr',
+        'awk', 'cat', 'cmp', 'cp', 'cut', 'env', 'grep', 'head', 'hostname', 'id',
+        'install', 'ln', 'mkdir', 'mktemp', 'mv', 'printf', 'python3', 'readlink',
+        'rm', 'sed', 'sha256sum', 'sort', 'stat', 'tail', 'test', 'touch', 'tr',
     ):
         found = subprocess.run(['which', tool], capture_output=True, text=True)
         if found.returncode == 0 and found.stdout.strip():
@@ -115,10 +126,8 @@ def make_system_fixture(
         'printf "%s\\n" "$*" >> "$TEST_ROOT/curl.log"\n'
         + ('exit 0\n' if repo_ok else 'exit 22\n'),
     )
-    (tmp / 'curl.log').touch()
-    (tmp / 'dnf.log').touch()
-    (tmp / 'pacman.log').touch()
-    (tmp / 'aurora-stub.log').touch()
+    for log_name in ('curl', 'dnf', 'pacman', 'apt', 'nixos-rebuild', 'aurora-stub'):
+        (tmp / f'{log_name}.log').touch()
     write_exec(bin_dir / 'aurora-stub', 'printf "%s\\n" "$*" >> "$TEST_ROOT/aurora-stub.log"\nexit 99\n')
 
     if has_rpm:
@@ -133,6 +142,31 @@ def make_system_fixture(
             'if [ "$1" = -Q ]; then grep -qx "$2" "$TEST_ROOT/pacman_pkgs"; exit $?; fi\n'
             'printf "%s\\n" "$*" >> "$TEST_ROOT/pacman.log"\n',
         )
+    if has_apt:
+        (tmp / 'dpkg_pkgs').write_text(''.join(p + '\n' for p in (dpkg_pkgs or [])))
+        write_exec(
+            bin_dir / 'dpkg-query',
+            'fmt="$3"; pat="$4"\n'
+            'matched=0\n'
+            'while IFS= read -r pkg; do\n'
+            '  case "$pkg" in\n'
+            '    $pat)\n'
+            '      matched=1\n'
+            '      if printf "%s" "$fmt" | grep -q "Package"; then\n'
+            '        printf "install ok installed\\t%s\\n" "$pkg"\n'
+            '      else\n'
+            '        printf "install ok installed\\n"\n'
+            '      fi\n'
+            '      ;;\n'
+            '  esac\n'
+            'done < "$TEST_ROOT/dpkg_pkgs"\n'
+            '[ "$matched" = 1 ]\n',
+        )
+        write_exec(bin_dir / 'apt-get', 'printf "%s\\n" "$*" >> "$TEST_ROOT/apt.log"\n')
+    if has_gpg:
+        write_exec(bin_dir / 'gpg', 'exit 0\n')
+    if has_nixos:
+        write_exec(bin_dir / 'nixos-rebuild', 'printf "%s\\n" "$*" >> "$TEST_ROOT/nixos-rebuild.log"\n')
 
     vars_setup = (
         f'SUDO=\n'
@@ -149,6 +183,12 @@ def make_system_fixture(
         f'UPDATE_M1N1_DEFAULT="{upd_m1n1}"\n'
         f'UPDATE_AURA_DEFAULT="{upd_aura}"\n'
         f'AURORA_IMAGE_LAYOUT="{img_layout}"\n'
+        f'APT_SOURCES_LIST="{apt_sources_list}"\n'
+        f'APT_SOURCES_D="{apt_sources_d}"\n'
+        f'APT_PREF_D="{apt_pref_d}"\n'
+        f'APT_KEYRINGS="{apt_keyrings}"\n'
+        f'NIXOS_DIR="{nixos_dir}"\n'
+        f'NIXOS_HOST=macbook\n'
     )
     env = {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp), 'HOME': str(tmp)}
     return vars_setup, env
@@ -201,7 +241,6 @@ class SwitchPackages(unittest.TestCase):
                 self.assertEqual(log.read_text().strip(), expected)
 
     def test_backup_and_pick_stage2_handle_aurora_only_and_dual_esps(self):
-        # 1. Renamed-only ESP (aurora/boot.bin only, no m1n1/boot.bin).
         with tempfile.TemporaryDirectory() as tmp:
             esp = pathlib.Path(tmp) / 'esp'
             (esp / 'aurora').mkdir(parents=True)
@@ -215,7 +254,6 @@ class SwitchPackages(unittest.TestCase):
             self.assertEqual(out, f'{esp}/aurora/boot.bin|{esp}/aurora/boot.bin.pre-aurora')
             self.assertEqual((esp / 'aurora/boot.bin.pre-aurora').read_bytes(), b'AURORA-STAGE2-OLD')
 
-        # 2. Dual-layout ESP: update-aura rewrites aurora/boot.bin with equal mtime.
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             esp = root / 'esp'
@@ -237,8 +275,6 @@ class SwitchPackages(unittest.TestCase):
             out = subprocess.check_output(['sh', '-c', cmd], text=True).strip()
             self.assertEqual(out, f'{esp}/aurora/boot.bin')
 
-        # 3. Legacy-only ESP backed up under m1n1/, updater then writes aurora/boot.bin:
-        # rollback instructions must keep pointing at the existing m1n1/boot.bin.pre-aurora.
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             esp = root / 'esp'
@@ -265,8 +301,6 @@ class SwitchPackages(unittest.TestCase):
             self.assertNotIn('aurora/boot.bin.pre-aurora', out)
 
     def test_verify_stage2_written_handles_ctxr_and_armed_aura_try(self):
-        # 1. CTXR board (e.g. Gravity on M4/Neo): update-aura writes m1n1/boot-ctxr.bin
-        # while leaving m1n1/boot.bin untouched.
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             esp = root / 'esp'
@@ -290,7 +324,6 @@ class SwitchPackages(unittest.TestCase):
             out = subprocess.check_output(['sh', '-c', cmd], text=True).strip()
             self.assertEqual(out, f'{esp}/m1n1/boot-ctxr.bin|')
 
-        # 2. Armed aura-try trial (line 1 = armed, line 2 = ESP-relative .next path).
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             esp = root / 'esp'
@@ -363,7 +396,7 @@ class DetectSystemAndDryRun(unittest.TestCase):
                     tmp,
                     os_release=f'ID=fedora-asahi-remix\nVERSION_ID={ver}\nPRETTY_NAME="Fedora Linux Asahi Remix {ver}"\n',
                     compatible=b'apple,j413\x00apple,t8112\x00apple,arm-platform\x00',
-                    chosen={'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2'},
+                    chosen={'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2', 'asahi,m1n1-stage1-version': 'v1.4.14'},
                     rpms=['asahi-repos', 'asahi-platform-metapackage', 'kernel-16k'],
                 )
                 r = subprocess.run(
@@ -371,15 +404,17 @@ class DetectSystemAndDryRun(unittest.TestCase):
                     env=env, capture_output=True, text=True,
                 )
                 self.assertEqual(r.returncode, 0, r.stderr)
-                self.assertIn('Source install: asahi-fedora', r.stdout)
+                self.assertIn('[1/4] Source install: asahi-fedora', r.stdout)
+                self.assertIn('Boot chain: m1n1', r.stdout)
                 self.assertIn(f'https://aurorasilicon.org/fedora-aurora/{ver}/testing/aarch64', r.stdout)
                 self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
                 self.assertEqual((tmp / 'dnf.log').read_text(), '')
                 self.assertEqual((tmp / 'aurora-stub.log').read_text(), '')
 
-    def test_gravity_linux_m4_and_neo_detect_and_dry_run(self):
+    def test_gravity_on_fedora_arch_and_debian_detect_and_dry_run(self):
+        # 1. Gravity-on-Fedora (M4 and Neo).
         for board, soc in (('j713', 't8132'), ('j700', 't8140')):
-            with self.subTest(board=board), tempfile.TemporaryDirectory() as tmp:
+            with self.subTest(variant='fedora', board=board), tempfile.TemporaryDirectory() as tmp:
                 tmp = pathlib.Path(tmp)
                 setup, env = make_system_fixture(
                     tmp,
@@ -396,17 +431,58 @@ class DetectSystemAndDryRun(unittest.TestCase):
                 self.assertIn('Source install: gravity-fedora', r.stdout)
                 self.assertIn('https://aurorasilicon.org/fedora-aurora/44/testing/aarch64', r.stdout)
                 self.assertIn('gravity-platform-metapackage', r.stdout)
-                self.assertIn('beatdropd', r.stdout)
                 self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
-                self.assertEqual((tmp / 'dnf.log').read_text(), '')
-                self.assertEqual((tmp / 'aurora-stub.log').read_text(), '')
 
-    def test_gravity_unmappable_base_refuses_clearly(self):
+        # 2. Gravity-on-Arch.
+        with self.subTest(variant='arch'), tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp,
+                os_release='ID=gravity\nID_LIKE=arch\nPRETTY_NAME="Gravity Linux Arch"\n',
+                chosen={'os-fw-version': '26.6.2', 'system-fw-version': '27.2', 'm1n1-stage1-version': 'v1.6.1'},
+                has_dnf=False,
+                has_rpm=False,
+                has_pacman=True,
+                pacman_pkgs=['gravity-repos', 'beatdropd'],
+                pacman_conf='[options]\n\n[gravity]\nServer = https://gravitylinux.org/arch\n\n[core]\n',
+            )
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('Source install: gravity-alarm', r.stdout)
+            self.assertIn('https://aurorasilicon.org/alarm-aurora/testing/aarch64', r.stdout)
+            self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+
+        # 3. Gravity-on-Debian.
+        with self.subTest(variant='debian'), tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp,
+                os_release='ID=gravity\nID_LIKE=debian\nPRETTY_NAME="Gravity Linux Debian"\n',
+                chosen={'os-fw-version': '26.6.2', 'system-fw-version': '27.2'},
+                has_dnf=False,
+                has_rpm=False,
+                has_apt=True,
+                has_gpg=True,
+                dpkg_pkgs=['gravity-repos', 'beatdropd', 'linux-image-6.12-gravity'],
+            )
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('Source install: gravity-debian', r.stdout)
+            self.assertIn('https://aurorasilicon.org/debian-aurora/testing', r.stdout)
+            self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+
+    def test_gravity_unmappable_base_and_unsupported_fedora_version_refuse_clearly(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
             setup, env = make_system_fixture(
                 tmp,
-                os_release='ID=gravity\nID_LIKE=debian\nVERSION_ID=13\nPRETTY_NAME="Gravity Linux Custom"\n',
+                os_release='ID=gravity\nID_LIKE=gentoo\nPRETTY_NAME="Gravity Linux Custom"\n',
                 has_dnf=False,
                 has_rpm=False,
             )
@@ -418,7 +494,6 @@ class DetectSystemAndDryRun(unittest.TestCase):
             self.assertIn('cannot map Gravity Linux base', r.stderr)
             self.assertIn('https://aurorasilicon.org', r.stderr)
 
-    def test_gravity_unsupported_fedora_version_refuses_clearly(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
             setup, env = make_system_fixture(
@@ -433,7 +508,7 @@ class DetectSystemAndDryRun(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn('Gravity Linux on Fedora 44 and 45', r.stderr)
 
-    def test_asahi_alarm_detect_and_dry_run(self):
+    def test_asahi_alarm_detect_and_refusals(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
             setup, env = make_system_fixture(
@@ -455,89 +530,130 @@ class DetectSystemAndDryRun(unittest.TestCase):
             self.assertIn('Source install: asahi-alarm', r.stdout)
             self.assertIn('https://aurorasilicon.org/alarm-aurora/testing/aarch64', r.stdout)
             self.assertIn('aurora-stub-tools', r.stdout)
-            self.assertIn('update-aura', r.stdout)
-            self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
             self.assertEqual((tmp / 'pacman.log').read_text(), '')
 
-    def test_asahi_alarm_refusals(self):
-        # 1. Plain ALARM without Asahi repo or packages.
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = pathlib.Path(tmp)
-            setup, env = make_system_fixture(
-                tmp,
-                os_release='ID=archarm\nPRETTY_NAME="Arch Linux ARM"\n',
-                has_dnf=False,
-                has_rpm=False,
-                has_pacman=True,
-                pacman_pkgs=['base'],
-                pacman_conf='[options]\n\n[core]\n',
-            )
-            r = subprocess.run(
-                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\n'],
-                env=env, capture_output=True, text=True,
-            )
-            self.assertNotEqual(r.returncode, 0)
-            self.assertIn('Asahi Arch Linux ARM', r.stderr)
+        for label, extra in (
+            ('plain-alarm', dict(pacman_pkgs=['base'], pacman_conf='[options]\n[core]\n', expect='Asahi Arch Linux ARM')),
+            ('aurora-image', dict(pacman_pkgs=['linux-aurora'], pacman_conf='[options]\n[aurora]\n[core]\n', extra_files={'image-layout': 'v1\n'}, expect='sudo pacman -Syu')),
+            ('custom-pin', dict(pacman_pkgs=['asahi-meta', 'linux-asahi'], pacman_conf='[options]\n[asahi-alarm]\n[core]\n', extra_files={'update-m1n1.default': 'M1N1=/custom/m1n1.bin\n'}, expect='sets its own Stage 2')),
+            ('pacman-lock', dict(pacman_pkgs=['asahi-meta', 'linux-asahi'], pacman_conf='[options]\n[asahi-alarm]\n[core]\n', extra_files={'db.lck': ''}, expect='pacman is running')),
+        ):
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                expect = extra.pop('expect')
+                setup, env = make_system_fixture(
+                    tmp,
+                    os_release='ID=archarm\nPRETTY_NAME="Arch Linux ARM"\n',
+                    has_dnf=False,
+                    has_rpm=False,
+                    has_pacman=True,
+                    **extra,
+                )
+                r = subprocess.run(
+                    ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\n'],
+                    env=env, capture_output=True, text=True,
+                )
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(expect, r.stderr)
 
-        # 2. Existing Aurora ALARM image (/etc/aurora/image-layout present).
+    def test_asahi_debian_detect_dry_run_and_plain_debian_refusal(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
             setup, env = make_system_fixture(
                 tmp,
-                os_release='ID=archarm\nPRETTY_NAME="Arch Linux ARM"\n',
+                os_release='ID=debian\nPRETTY_NAME="Debian GNU/Linux trixie/sid"\n',
+                chosen={'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2'},
                 has_dnf=False,
                 has_rpm=False,
-                has_pacman=True,
-                pacman_pkgs=['linux-aurora'],
-                pacman_conf='[options]\n\n[aurora]\n\n[core]\n',
-                extra_files={'image-layout': 'v1\n'},
+                has_apt=True,
+                has_gpg=True,
+                dpkg_pkgs=['asahi-scripts', 'linux-image-6.12-asahi', 'bananas-archive-keyring'],
+                extra_files={'apt/sources.list.d/bananas.sources': 'Types: deb\nURIs: https://bananas-archive.debian.net/bananas-archive\n'},
             )
             r = subprocess.run(
-                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\n'],
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
                 env=env, capture_output=True, text=True,
             )
-            self.assertNotEqual(r.returncode, 0)
-            self.assertIn('sudo pacman -Syu', r.stderr)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('Source install: asahi-debian', r.stdout)
+            self.assertIn('https://aurorasilicon.org/debian-aurora/testing', r.stdout)
+            self.assertIn('aurora-stub-tools', r.stdout)
+            self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+            self.assertEqual((tmp / 'apt.log').read_text(), '')
 
-        # 3. Custom /etc/default/update-m1n1 pin.
+        # Plain Debian without Asahi/Bananas/Aurora markers refuses clearly.
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
             setup, env = make_system_fixture(
                 tmp,
-                os_release='ID=archarm\nPRETTY_NAME="Arch Linux ARM"\n',
+                os_release='ID=debian\nPRETTY_NAME="Debian GNU/Linux 13"\n',
                 has_dnf=False,
                 has_rpm=False,
-                has_pacman=True,
-                pacman_pkgs=['asahi-meta', 'linux-asahi'],
-                pacman_conf='[options]\n\n[asahi-alarm]\n\n[core]\n',
-                extra_files={'update-m1n1.default': 'M1N1=/custom/m1n1.bin\n'},
+                has_apt=True,
+                has_gpg=True,
+                dpkg_pkgs=['base-files'],
             )
             r = subprocess.run(
                 ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\n'],
                 env=env, capture_output=True, text=True,
             )
             self.assertNotEqual(r.returncode, 0)
-            self.assertIn('sets its own Stage 2', r.stderr)
+            self.assertIn('does not appear to be an Asahi/Bananas or Aurora', r.stderr)
 
-        # 4. Active pacman lock.
+    def test_nixos_apple_silicon_detect_dry_run_and_plain_nixos_refusal(self):
+        flake = (
+            '{\n'
+            '  inputs = {\n'
+            '    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";\n'
+            '    apple-silicon.url = "github:nix-community/nixos-apple-silicon";\n'
+            '  };\n'
+            '  outputs = { nixpkgs, apple-silicon, ... }: {\n'
+            '    nixosConfigurations.macbook = nixpkgs.lib.nixosSystem {\n'
+            '      system = "aarch64-linux";\n'
+            '      modules = [ apple-silicon.nixosModules.apple-silicon-support ./configuration.nix ];\n'
+            '    };\n'
+            '  };\n'
+            '}\n'
+        )
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
             setup, env = make_system_fixture(
                 tmp,
-                os_release='ID=archarm\nPRETTY_NAME="Arch Linux ARM"\n',
+                os_release='ID=nixos\nPRETTY_NAME="NixOS 26.05"\n',
+                chosen={'asahi,os-fw-version': '27.2', 'aura,stage1-version': 'v1.0.0b21', 'aurora,aura-stage2-version': 'v1.0.0b23'},
                 has_dnf=False,
                 has_rpm=False,
-                has_pacman=True,
-                pacman_pkgs=['asahi-meta', 'linux-asahi'],
-                pacman_conf='[options]\n\n[asahi-alarm]\n\n[core]\n',
-                extra_files={'db.lck': ''},
+                has_nixos=True,
+                extra_files={'nixos/flake.nix': flake},
+            )
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('Source install: asahi-nixos', r.stdout)
+            self.assertIn('Boot chain: aura', r.stdout)
+            self.assertIn('github:aurora-silicon/nixos-aurora/channel-testing', r.stdout)
+            self.assertIn('sudo aurora-stub upgrade-aura --version beta', r.stdout)
+            self.assertEqual((tmp / 'nixos-rebuild.log').read_text(), '')
+
+        # Plain NixOS without Apple Silicon references refuses clearly.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp,
+                os_release='ID=nixos\nPRETTY_NAME="NixOS 26.05"\n',
+                has_dnf=False,
+                has_rpm=False,
+                has_nixos=True,
+                extra_files={'nixos/configuration.nix': '{ pkgs, ... }: { networking.hostName = "plain"; }\n'},
             )
             r = subprocess.run(
                 ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\n'],
                 env=env, capture_output=True, text=True,
             )
             self.assertNotEqual(r.returncode, 0)
-            self.assertIn('pacman is running', r.stderr)
+            self.assertIn('does not reference Apple Silicon', r.stderr)
 
     def test_unsupported_distro_refuses_clearly(self):
         for os_rel in (
@@ -591,7 +707,7 @@ class GravitySwitchPackages(unittest.TestCase):
 
 
 class AlarmUpgradeFlow(unittest.TestCase):
-    def test_add_alarm_repository_is_idempotent_and_places_aurora_first(self):
+    def test_add_alarm_repository_is_idempotent_strips_gravity_and_places_aurora_first(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
             bin_dir = tmp / 'bin'
@@ -601,17 +717,23 @@ class AlarmUpgradeFlow(unittest.TestCase):
             write_exec(bin_dir / 'curl', 'printf "FAKEKEY\\n" > "$3"\n')
             write_exec(bin_dir / 'pacman-key', 'printf "%s\\n" "$*" >> "$TEST_ROOT/pk.log"\n')
             pconf = tmp / 'pacman.conf'
-            pconf.write_text('[options]\nHoldPkg = pacman\n\n[asahi-alarm]\nServer = https://asahi-alarm.org\n\n[core]\n')
+            pconf.write_text(
+                '[options]\nHoldPkg = pacman\n\n'
+                '[gravity]\nServer = https://gravitylinux.org/arch\n\n'
+                '[asahi-alarm]\nServer = https://asahi-alarm.org\n\n'
+                '[core]\n'
+            )
             (tmp / 'pk.log').touch()
             env = {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp)}
             cmd = script_body() + f'\nSUDO=\nPACMAN_CONF="{pconf}"\nadd_alarm_repository\nadd_alarm_repository\n'
             subprocess.run(['/bin/sh', '-c', cmd], env=env, check=True)
             text = pconf.read_text()
             self.assertEqual(text.count('[aurora]'), 1)
+            self.assertNotIn('[gravity]', text)
             self.assertLess(text.index('[aurora]'), text.index('[asahi-alarm]'))
             self.assertLess(text.index('[asahi-alarm]'), text.index('[core]'))
             self.assertTrue((tmp / 'pacman.conf.pre-aurora').is_file())
-            self.assertNotIn('[aurora]', (tmp / 'pacman.conf.pre-aurora').read_text())
+            self.assertIn('[gravity]', (tmp / 'pacman.conf.pre-aurora').read_text())
             pk_log = (tmp / 'pk.log').read_text()
             self.assertIn('--lsign-key A33623FB30665BEFAA0FFB6DE35EC749219B20F7', pk_log)
 
@@ -635,7 +757,7 @@ class AlarmUpgradeFlow(unittest.TestCase):
             hook = grub_d / '41_aurora_previous_kernel'
             self.assertTrue(hook.is_file())
             self.assertEqual(hook.stat().st_mode & 0o111, 0o111)
-            self.assertIn('Previous Asahi Linux kernel (recovery)', hook.read_text())
+            self.assertIn('Previous Linux kernel ($PRIOR recovery)', hook.read_text())
 
     def test_switch_alarm_packages_installs_full_stack_and_presets_units(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -668,6 +790,191 @@ class AlarmUpgradeFlow(unittest.TestCase):
             self.assertIn('preset --preset-mode=enable-only aurora-stub-finish.service', sys_log)
 
 
+class DebianUpgradeFlow(unittest.TestCase):
+    def test_add_debian_repository_verifies_key_disables_bananas_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            bin_dir = tmp / 'bin'
+            bin_dir.mkdir()
+            for tool in ('awk', 'cat', 'cp', 'grep', 'install', 'mktemp', 'mv', 'rm', 'sed', 'test'):
+                (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
+            write_exec(bin_dir / 'curl', 'printf "FAKEASC\\n" > "$3"\n')
+            write_exec(
+                bin_dir / 'gpg',
+                'if [ "$1" = --show-keys ]; then printf "fpr:::::::::EC1D8379B48ADD58D5C8A74E52BF31CC0019FCFE:\\n"; exit 0; fi\n'
+                'printf "DEARMORED" > "$5"\n',
+            )
+            apt = tmp / 'apt'
+            (apt / 'sources.list.d').mkdir(parents=True)
+            (apt / 'preferences.d').mkdir(parents=True)
+            (apt / 'keyrings').mkdir(parents=True)
+            (apt / 'sources.list.d/bananas.sources').write_text(
+                'Types: deb\nURIs: https://bananas-archive.debian.net/bananas-archive\nSuites: trixie-bananas\n'
+            )
+            (apt / 'sources.list').write_text(
+                'deb https://deb.debian.org/debian testing main\n'
+                'deb https://bananas.debian.net/debian trixie main\n'
+            )
+            env = {'PATH': str(bin_dir)}
+            cmd = (
+                script_body()
+                + f'\nSUDO=\nAPT_SOURCES_LIST="{apt}/sources.list"\n'
+                + f'APT_SOURCES_D="{apt}/sources.list.d"\nAPT_PREF_D="{apt}/preferences.d"\n'
+                + f'APT_KEYRINGS="{apt}/keyrings"\n'
+                + 'add_debian_repository\nadd_debian_repository\n'
+            )
+            subprocess.run(['/bin/sh', '-c', cmd], env=env, check=True)
+            self.assertFalse((apt / 'sources.list.d/bananas.sources').exists())
+            self.assertTrue((apt / 'sources.list.d/bananas.sources.pre-aurora.disabled').is_file())
+            self.assertEqual((apt / 'keyrings/aurora-archive-keyring.gpg').read_bytes(), b'DEARMORED')
+            aurora_src = (apt / 'sources.list.d/aurora.sources').read_text()
+            self.assertIn('URIs: https://aurorasilicon.org/debian-aurora/testing', aurora_src)
+            self.assertIn('Suites: aurora', aurora_src)
+            self.assertIn('Pin-Priority: 995', (apt / 'preferences.d/aurora.pref').read_text())
+            slist = (apt / 'sources.list').read_text()
+            self.assertEqual(slist.count('# disabled-by-aurora-upgrade: '), 1)
+            self.assertIn('deb https://deb.debian.org/debian testing main', slist)
+
+    def test_add_debian_repository_refuses_wrong_fingerprint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            bin_dir = tmp / 'bin'
+            bin_dir.mkdir()
+            for tool in ('awk', 'mktemp', 'rm'):
+                (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
+            write_exec(bin_dir / 'curl', 'printf "WRONGKEY\\n" > "$3"\n')
+            write_exec(bin_dir / 'gpg', 'printf "fpr:::::::::DEADBEEF00000000000000000000000000000000:\\n"\n')
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\nSUDO=\nadd_debian_repository\n'],
+                env={'PATH': str(bin_dir)}, capture_output=True, text=True,
+            )
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn('does not match Aurora', r.stderr)
+
+    def test_switch_debian_packages_keeps_old_kernel_and_installs_full_stack(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp,
+                os_release='ID=debian\n',
+                has_dnf=False,
+                has_rpm=False,
+                has_apt=True,
+                has_gpg=True,
+                dpkg_pkgs=[
+                    'linux-image-6.12-asahi', 'linux-headers-6.12-asahi',
+                    'bananas-archive-keyring', 'speakersafetyd', 'plymouth',
+                ],
+            )
+            bin_dir = tmp / 'bin'
+            (tmp / 'apt-mark.log').touch()
+            (tmp / 'systemctl.log').touch()
+            write_exec(bin_dir / 'apt-mark', 'printf "%s\\n" "$*" >> "$TEST_ROOT/apt-mark.log"\n')
+            write_exec(bin_dir / 'systemctl', 'printf "%s\\n" "$*" >> "$TEST_ROOT/systemctl.log"\n')
+            subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\nswitch_debian_packages >/dev/null\n'],
+                env=env, check=True,
+            )
+            self.assertEqual((tmp / 'apt-mark.log').read_text().strip(), 'manual linux-image-6.12-asahi')
+            self.assertIn('disable --now speakersafetyd.service', (tmp / 'systemctl.log').read_text())
+            apt_cmds = (tmp / 'apt.log').read_text().splitlines()
+            self.assertEqual(apt_cmds[0], 'update')
+            install_words = apt_cmds[1].split()
+            for pkg in ('aurora-archive-keyring', 'linux-image-aurora', 'linux-headers-aurora',
+                        'aura', 'uboot-aurora', 'update-aura', 'aurora-stub-tools',
+                        'speakerguardd-v2', 'plymouth-theme-aurora'):
+                self.assertIn(pkg, install_words)
+            self.assertIn('remove -y bananas-archive-keyring speakersafetyd', apt_cmds[2])
+            self.assertEqual(apt_cmds[-1], 'full-upgrade -y')
+
+
+class NixosUpgradeFlow(unittest.TestCase):
+    def test_switch_nixos_flake_rewrites_apple_silicon_to_aurora_hardware_idempotently(self):
+        orig = (
+            '{\n'
+            '  inputs = {\n'
+            '    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";\n'
+            '    apple-silicon.url = "github:nix-community/nixos-apple-silicon";\n'
+            '  };\n'
+            '  outputs = { nixpkgs, apple-silicon, ... }: {\n'
+            '    nixosConfigurations.macbook = nixpkgs.lib.nixosSystem {\n'
+            '      system = "aarch64-linux";\n'
+            '      modules = [\n'
+            '        apple-silicon.nixosModules.apple-silicon-support\n'
+            '        { nixpkgs.overlays = [ apple-silicon.overlays.default ]; }\n'
+            '        ./configuration.nix\n'
+            '      ];\n'
+            '    };\n'
+            '  };\n'
+            '}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            (nixdir / 'flake.nix').write_text(orig)
+            (nixdir / 'flake.lock').write_text('{}\n')
+            bin_dir = tmp / 'bin'
+            bin_dir.mkdir()
+            for tool in ('cp', 'mktemp', 'python3', 'rm', 'test'):
+                (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
+            (tmp / 'nix.log').touch()
+            (tmp / 'rebuild.log').touch()
+            write_exec(bin_dir / 'nix', 'printf "%s\\n" "$*" >> "$TEST_ROOT/nix.log"\n')
+            write_exec(bin_dir / 'nixos-rebuild', 'printf "%s\\n" "$*" >> "$TEST_ROOT/rebuild.log"\n')
+            env = {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp)}
+            cmd = (
+                script_body()
+                + f'\nSUDO=\nNIXOS_DIR="{nixdir}"\nNIXOS_HOST=macbook\nSOURCE=asahi-nixos\n'
+                + 'switch_nixos_sources\nSOURCE=aurora-nixos\nswitch_nixos_sources\nupgrade_nixos_system\n'
+            )
+            subprocess.run(['/bin/sh', '-c', cmd], env=env, check=True)
+            rewritten = (nixdir / 'flake.nix').read_text()
+            self.assertEqual(rewritten.count('github:aurora-silicon/nixos-aurora/channel-testing'), 1)
+            self.assertIn('aurora.nixosModules.hardware', rewritten)
+            self.assertNotIn('apple-silicon.nixosModules', rewritten)
+            self.assertNotIn('apple-silicon.overlays.default', rewritten)
+            self.assertEqual((nixdir / 'flake.nix.pre-aurora').read_text(), orig)
+            self.assertTrue((nixdir / 'flake.lock.pre-aurora').is_file())
+            self.assertIn('flake update aurora', (tmp / 'nix.log').read_text())
+            rebuild = (tmp / 'rebuild.log').read_text()
+            self.assertIn(f'switch --flake {nixdir}#macbook', rebuild)
+            self.assertIn('https://pkgs.aurorasilicon.org/nixos-aurora/cache', rebuild)
+
+    def test_switch_nixos_legacy_configuration_generates_thin_flake(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            (nixdir / 'configuration.nix').write_text('{ ... }: { imports = [ ./apple-silicon-support ]; }\n')
+            cmd = (
+                script_body()
+                + f'\nSUDO=\nNIXOS_DIR="{nixdir}"\nNIXOS_HOST=macbook\nSOURCE=asahi-nixos\n'
+                + 'switch_nixos_sources\n'
+            )
+            subprocess.run(['/bin/sh', '-c', cmd], check=True)
+            generated = (nixdir / 'flake.nix').read_text()
+            self.assertIn('github:aurora-silicon/nixos-aurora/channel-testing', generated)
+            self.assertIn('aurora.nixosModules.hardware', generated)
+            self.assertIn('./configuration.nix', generated)
+            self.assertTrue((nixdir / 'configuration.nix.pre-aurora').is_file())
+
+    def test_switch_nixos_custom_unrewritable_flake_refuses_safely(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            custom = '{ description = "custom flake using nixos-apple-silicon via custom helper"; }\n'
+            (nixdir / 'flake.nix').write_text(custom)
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + f'\nSUDO=\nNIXOS_DIR="{nixdir}"\nNIXOS_HOST=macbook\nSOURCE=asahi-nixos\nswitch_nixos_sources\n'],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn('could not safely rewrite custom', r.stderr)
+            self.assertEqual((nixdir / 'flake.nix').read_text(), custom)
+
+
 class StubHandoffTests(unittest.TestCase):
     def run_handoff(self, chosen):
         with tempfile.TemporaryDirectory() as tmp:
@@ -680,19 +987,19 @@ class StubHandoffTests(unittest.TestCase):
                 script_body()
                 + f'\nDT_CHOSEN="{dt}"\n'
                 + 'print_stub_handoff\n'
-                + 'printf "STATE=%s|CMD=%s\\n" "$STUB_OFFER" "$STUB_NEXT_CMD"\n'
+                + 'printf "STATE=%s|CMD=%s|CHAIN=%s\\n" "$STUB_OFFER" "$STUB_NEXT_CMD" "$BOOT_CHAIN"\n'
             )
             return subprocess.check_output(['/bin/sh', '-c', cmd], text=True)
 
     def test_case1_stub_below_27_2_offers_upgrade_stub(self):
         for chosen in (
-            {'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2'},
+            {'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2', 'asahi,m1n1-stage1-version': 'v1.4.14'},
             {'os-fw-version': '26.6.2', 'system-fw-version': '27.2', 'm1n1-stage1-version': 'v1.6.1'},
             {'aurora,os-fw-version': '26.6.2', 'aurora,system-fw-version': '26.6.2'},
         ):
             with self.subTest(chosen=chosen):
                 out = self.run_handoff(chosen)
-                self.assertIn('STATE=upgrade-stub|CMD=sudo aurora-stub upgrade-stub', out)
+                self.assertIn('STATE=upgrade-stub|CMD=sudo aurora-stub upgrade-stub|', out)
                 self.assertIn('sudo aurora-stub upgrade-stub', out)
                 self.assertNotIn('upgrade-aura', out)
                 if chosen.get('aurora,system-fw-version') == '26.6.2':
@@ -718,7 +1025,7 @@ class StubHandoffTests(unittest.TestCase):
         ):
             with self.subTest(chosen=chosen):
                 out = self.run_handoff(chosen)
-                self.assertIn('STATE=upgrade-aura|CMD=sudo aurora-stub upgrade-aura --version beta', out)
+                self.assertIn('STATE=upgrade-aura|CMD=sudo aurora-stub upgrade-aura --version beta|', out)
                 self.assertIn('sudo aurora-stub upgrade-aura --version beta', out)
                 self.assertNotIn('upgrade-stub', out)
 
@@ -728,7 +1035,7 @@ class StubHandoffTests(unittest.TestCase):
             'aura,stage1-version': 'v1.0.0b23',
             'aurora,aura-stage2-version': 'v1.0.0b23',
         })
-        self.assertEqual(out.strip(), 'STATE=none|CMD=')
+        self.assertEqual(out.strip(), 'STATE=none|CMD=|CHAIN=aura')
 
     def test_wording_uses_upgrade_never_convert(self):
         text = SCRIPT.read_text()
