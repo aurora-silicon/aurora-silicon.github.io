@@ -1,4 +1,4 @@
-name: Fedora Asahi upgrade script
+name: Aurora upgrade script
 on:
   pull_request:
     paths: ['public/upgrade.sh', 'public/fedora-upgrade-repair.sh', 'public/asahi-upgrade-repair.sh', 'scripts/test-upgrade.py', 'scripts/test-repair.py', '.github/workflows/upgrade.yml']

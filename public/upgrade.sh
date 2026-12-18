@@ -1,25 +1,184 @@
 #!/bin/sh
-# Moves a Fedora Asahi Remix install to Aurora's Stage 2, kernel and packages.
+# Universal Aurora Linux upgrader for Apple Silicon Macs running Linux.
+# Moves existing Asahi or Gravity installs onto Aurora Linux packages for the
+# same distribution:
+#   - Fedora Asahi Remix / Gravity-on-Fedora -> Aurora Fedora (44/45)
+#   - Asahi Arch Linux ARM / Gravity-on-Arch -> Aurora ALARM
+#   - Asahi/community Debian / Gravity-on-Debian -> Aurora Debian
+#   - NixOS on Apple Silicon (nixos-apple-silicon) -> Aurora NixOS
 #
 #   curl -fsSL https://aurorasilicon.org/upgrade.sh | sh
 #
-# To answer yes to both questions, including the reboot: curl -fsSL https://aurorasilicon.org/upgrade.sh | sh -s -- --yes
+# Preview what the upgrade would do without making changes:
+#   curl -fsSL https://aurorasilicon.org/upgrade.sh | sh -s -- --dry-run
 #
-# Stage 1 stays as it is. Nothing changes until you confirm, and the current
-# Stage 2 is kept on the ESP as m1n1/boot.bin.pre-aurora.
+# Answer yes to confirmation prompts (including the reboot):
+#   curl -fsSL https://aurorasilicon.org/upgrade.sh | sh -s -- --yes
+#
+# Flow:
+#   1. Detect distribution, origin (Asahi/Gravity/Aurora), and boot chain.
+#   2. Check and print any required boot-stub or Aura Stage 1/2 one-shot
+#      upgrade command (never run silently or automatically).
+#   3. Switch package sources to Aurora and remove Asahi/Gravity repositories.
+#   4. Perform the full upgrade (kernel, aura, U-Boot, update-aura,
+#      aurora-stub-tools, userland) while keeping the prior kernel for recovery.
 
 set -eu
 
 FEED=https://aurorasilicon.org/fedora-aurora
+ALARM_FEED=https://aurorasilicon.org/alarm-aurora
+ALARM_REPO=$ALARM_FEED/testing/aarch64
+ALARM_KEY=A33623FB30665BEFAA0FFB6DE35EC749219B20F7
+DEBIAN_FEED=https://aurorasilicon.org/debian-aurora
+DEBIAN_REPO=$DEBIAN_FEED/testing
+DEBIAN_SUITE=aurora
+DEBIAN_KEY=EC1D8379B48ADD58D5C8A74E52BF31CC0019FCFE
+NIXOS_FLAKE_URL=github:aurora-silicon/nixos-aurora/channel-testing
+NIXOS_CACHE_URL=https://pkgs.aurorasilicon.org/nixos-aurora/cache
+NIXOS_CACHE_KEY=aurora-nixos-1:ZxmPNEWsrzgXai+W+dlTE8cachb1xaatfXKK8X8go14=
+
 ESP=/boot/efi
+BOOT=/boot
+GRUB_EFI=$ESP/EFI/BOOT/BOOTAA64.EFI
+GRUB_CFG=$BOOT/grub/grub.cfg
+GRUB_D=/etc/grub.d
+OS_RELEASE=/etc/os-release
+DT_COMPAT=/proc/device-tree/compatible
+DT_CHOSEN=/proc/device-tree/chosen
+PACMAN_CONF=/etc/pacman.conf
+PACMAN_LOCK=/var/lib/pacman/db.lck
+UPDATE_M1N1_DEFAULT=/etc/default/update-m1n1
+UPDATE_AURA_DEFAULT=/etc/default/update-aura
+AURORA_IMAGE_LAYOUT=/etc/aurora/image-layout
+APT_SOURCES_LIST=/etc/apt/sources.list
+APT_SOURCES_D=/etc/apt/sources.list.d
+APT_PREF_D=/etc/apt/preferences.d
+APT_KEYRINGS=/usr/share/keyrings
+NIXOS_DIR=/etc/nixos
+NIXOS_HOST=
+NIXOS_FLAKE_ARG=
+
+OFFER_TARGET_FW=27.2
+OFFER_TARGET_AURA=v1.0.0b23
 STAGE2=
+STAGE2_TRIAL=
+STAGE2_JUST_UPDATED=0
 BACKUP=
 STAGE2_UPDATER=
+BOOT_CHAIN=
+DISTRO=
+SOURCE=
+FEDORA=
+REPO_CHECK=
+STUB_OFFER=
+STUB_NEXT_CMD=
+STUB_OS_FW=
+STUB_SYS_FW=
+STUB_S1=
+STUB_S2=
 MIN_ROOT_MB=4096
 MIN_BOOT_MB=300
 
+# The package set an Aurora Fedora system installs on upgrade.
+PACKAGES="
+    kernel-aurora kernel-aurora-modules-extra aurora-userpages aura uboot-aurora
+    update-aura aurora-stub-tools
+    aurora-platform aurora-release aurora-logos aurora-remix-scripts aurora-firstboot
+    aurora-sep aurora-firmware aurora-audio avd-fw alsa-ucm-conf-aurora speakerguardd-v2
+    mesa-aurora-dri-drivers mesa-aurora-vulkan-drivers
+    aurora-flatpak-gl
+"
+
+# Gravity Linux RPM packages replaced by Aurora's Fedora stack (never includes kernel-16k*).
+GRAVITY_REMOVE_CANDIDATES="
+    gravity-platform-metapackage gravity-platform-metapackage-core
+    gravity-platform-metapackage-audio gravity-platform-metapackage-desktop
+    gravity-platform-metapackage-mesa gravity-platform-metapackage-plasma
+    gravity-platform-metapackage-fex
+    gravity-release gravity-repos gravity-repos-experimental
+    gravity-logos gravity-remix-scripts gravity-bootloader
+    gravity-scripts gravity-fwupdate dracut-gravity python3-gravity_firmware
+    gravity-audio beatdropd
+    gravity-flatpak-graphics gravity-appstream-metadata
+    gravity-x86 gravity-x86-mesa
+"
+
+# Prior Fedora kernels preserved in /boot and GRUB for recovery.
+FEDORA_RECOVERY_KERNELS="
+    kernel-16k kernel-16k-core kernel-16k-modules kernel-16k-modules-extra
+    kernel-asahi kernel-asahi-core kernel-asahi-modules kernel-asahi-modules-extra
+"
+
+# Aurora's package set for Arch Linux ARM, without imposing a desktop.
+ALARM_PACKAGES="
+    aurora-keyring linux-aurora aurora-userpages aurora-boot aurora-firstboot
+    aurora-sep libfprint-aurora aurora-firmware aura uboot-aurora
+    update-aura aurora-stub-tools
+    avd-fw libva-v4l2-request-avd upower-aurora
+    mesa-aurora vulkan-aurora mesa-aurora-fex-guest aurora-flatpak-gl
+    aurora-system-fixes aurora-logos
+    aurora-audio speakerguardd-v2 aurora-speaker-upgrade
+    alsa-utils-aurora alsa-ucm-conf-aurora
+    aurora-bless aurora-nvram aurora-btsync aurora-wifisync aurora-wifi-firmware
+    aurora-panel-nits aurora-camera-denoise aurora-kbd-light
+    aurora-secboot aurora-fido aurora-sep-sk aurora-sep-luks
+"
+
+# Gravity packages removed on Arch Linux ARM if a Gravity-on-Arch install is present.
+GRAVITY_ALARM_REMOVE_CANDIDATES="
+    gravity-repos gravity-repos-experimental gravity-platform-metapackage
+    gravity-bootloader gravity-scripts gravity-audio beatdropd gravity-logos
+"
+
+# Aurora's package set for Debian, without imposing a desktop.
+DEBIAN_PACKAGES="
+    aurora-archive-keyring linux-image-aurora aurora-userpages aurora-boot
+    aurora-firstboot aurora-firmware aura uboot-aurora
+    update-aura aurora-stub-tools
+    aurora-sep aurora-audio speakerguardd-v2 aurora-speaker-upgrade
+    alsa-ucm-conf-aurora avd-fw libva-v4l2-request
+    mesa-vulkan-drivers libgl1-mesa-dri libegl-mesa0 mesa-aurora-fex-guest
+    aurora-flatpak-gl aurora-system-fixes aurora-logos
+    aurora-bless aurora-nvram aurora-btsync aurora-wifisync aurora-wifi-firmware
+    aurora-panel-nits aurora-camera-denoise aurora-kbd-light
+    aurora-secboot aurora-fido aurora-sep-sk aurora-sep-luks
+"
+
+# Conflicting Asahi/Gravity Debian packages cleaned up after Aurora packages install.
+DEBIAN_LEGACY_REMOVE_CANDIDATES="
+    bananas-archive-keyring asahi-audio alsa-ucm-conf-asahi speakersafetyd
+    beatdropd gravity-repos gravity-audio gravity-platform-metapackage
+"
+
+say() { printf '\n==> %s\n' "$*"; }
+die() {
+    printf 'error: %s\n' "$*" >&2
+    exit 1
+}
+
+usage() {
+    cat <<'EOF'
+Usage: upgrade.sh [OPTIONS]
+
+Upgrades existing Apple Silicon Linux installs (Asahi or Gravity) onto Aurora
+Linux packages for the same distribution:
+  - Fedora Asahi Remix / Gravity-on-Fedora -> Aurora Fedora (44/45)
+  - Asahi Arch Linux ARM / Gravity-on-Arch -> Aurora ALARM
+  - Asahi/community Debian / Gravity-on-Debian -> Aurora Debian
+  - NixOS on Apple Silicon (nixos-apple-silicon) -> Aurora NixOS
+
+Options:
+  -n, --dry-run          Detect the system and print the 4-step plan without changes
+  -y, --yes              Answer yes to confirmation prompts (including reboot)
+      --flake DIR[#HOST] NixOS flake directory (and optional host) instead of /etc/nixos
+  -h, --help             Show this help message and exit
+EOF
+}
+
+free_mb() { df -Pm "$1" | awk 'NR == 2 { print $4 }'; }
+
 find_aura_bin() {
-    for p in /usr/lib/aurora-boot/aura.bin /usr/lib64/aura/aura.bin /usr/lib64/m1n1/m1n1.bin; do
+    for p in /usr/lib/aurora-boot/aura.bin /usr/lib64/aura/aura.bin /usr/lib64/m1n1/m1n1.bin /usr/lib/asahi-boot/m1n1.bin /usr/lib/m1n1/m1n1.bin; do
         if $SUDO test -s "$p"; then
             printf '%s\n' "$p"
             return 0
@@ -44,57 +203,112 @@ pick_stage2() {
     pre_a=${1:-}
     pre_m=${2:-}
     bin=${3:-}
+    pre_ac=${4:-}
+    pre_mc=${5:-}
+    has_ac=0
+    has_mc=0
     has_a=0
     has_m=0
+    $SUDO test -s "$ESP/aurora/boot-ctxr.bin" && has_ac=1
+    $SUDO test -s "$ESP/m1n1/boot-ctxr.bin" && has_mc=1
     $SUDO test -s "$ESP/aurora/boot.bin" && has_a=1
     $SUDO test -s "$ESP/m1n1/boot.bin" && has_m=1
-    if [ "$has_a" = 1 ] && [ "$has_m" = 1 ]; then
-        if [ -n "$pre_a" ] || [ -n "$pre_m" ]; then
-            now_a=$(stage2_hash "$ESP/aurora/boot.bin")
-            now_m=$(stage2_hash "$ESP/m1n1/boot.bin")
-            if [ "$now_a" != "$pre_a" ] && [ "$now_m" = "$pre_m" ]; then
-                printf '%s\n' "$ESP/aurora/boot.bin"
-                return 0
-            elif [ "$now_m" != "$pre_m" ] && [ "$now_a" = "$pre_a" ]; then
-                printf '%s\n' "$ESP/m1n1/boot.bin"
-                return 0
-            fi
-        fi
-        if [ -n "$bin" ]; then
-            sz=$($SUDO stat -L -c %s "$bin")
-            match_a=0
-            match_m=0
-            $SUDO cmp -s -n "$sz" "$bin" "$ESP/aurora/boot.bin" && match_a=1
-            $SUDO cmp -s -n "$sz" "$bin" "$ESP/m1n1/boot.bin" && match_m=1
-            if [ "$match_a" = 1 ] && [ "$match_m" = 0 ]; then
-                printf '%s\n' "$ESP/aurora/boot.bin"
-                return 0
-            elif [ "$match_m" = 1 ] && [ "$match_a" = 0 ]; then
-                printf '%s\n' "$ESP/m1n1/boot.bin"
-                return 0
-            fi
-        fi
-        if stage2_newer "$ESP/aurora/boot.bin" "$ESP/m1n1/boot.bin"; then
-            printf '%s\n' "$ESP/aurora/boot.bin"
-        elif stage2_newer "$ESP/m1n1/boot.bin" "$ESP/aurora/boot.bin"; then
-            printf '%s\n' "$ESP/m1n1/boot.bin"
-        elif [ -n "$STAGE2_UPDATER" ]; then
-            case $STAGE2_UPDATER in
-            update-aura) printf '%s\n' "$ESP/aurora/boot.bin" ;;
-            *) printf '%s\n' "$ESP/m1n1/boot.bin" ;;
-            esac
-        elif command -v update-aura >/dev/null 2>&1; then
-            printf '%s\n' "$ESP/aurora/boot.bin"
-        else
-            printf '%s\n' "$ESP/m1n1/boot.bin"
-        fi
-    elif [ "$has_a" = 1 ]; then
-        printf '%s\n' "$ESP/aurora/boot.bin"
-    elif [ "$has_m" = 1 ]; then
+
+    present_count=$((has_ac + has_mc + has_a + has_m))
+    [ "$present_count" -gt 0 ] || return 1
+    if [ "$present_count" -eq 1 ]; then
+        [ "$has_ac" = 1 ] && { printf '%s\n' "$ESP/aurora/boot-ctxr.bin"; return 0; }
+        [ "$has_mc" = 1 ] && { printf '%s\n' "$ESP/m1n1/boot-ctxr.bin"; return 0; }
+        [ "$has_a" = 1 ] && { printf '%s\n' "$ESP/aurora/boot.bin"; return 0; }
         printf '%s\n' "$ESP/m1n1/boot.bin"
-    else
-        return 1
+        return 0
     fi
+
+    if [ -n "$pre_a" ] || [ -n "$pre_m" ] || [ -n "$pre_ac" ] || [ -n "$pre_mc" ]; then
+        changed=
+        changed_count=0
+        if [ "$has_ac" = 1 ]; then
+            now_ac=$(stage2_hash "$ESP/aurora/boot-ctxr.bin")
+            if [ "$now_ac" != "$pre_ac" ]; then
+                changed="$ESP/aurora/boot-ctxr.bin"
+                changed_count=$((changed_count + 1))
+            fi
+        fi
+        if [ "$has_mc" = 1 ]; then
+            now_mc=$(stage2_hash "$ESP/m1n1/boot-ctxr.bin")
+            if [ "$now_mc" != "$pre_mc" ]; then
+                changed="$ESP/m1n1/boot-ctxr.bin"
+                changed_count=$((changed_count + 1))
+            fi
+        fi
+        if [ "$has_a" = 1 ]; then
+            now_a=$(stage2_hash "$ESP/aurora/boot.bin")
+            if [ "$now_a" != "$pre_a" ]; then
+                changed="$ESP/aurora/boot.bin"
+                changed_count=$((changed_count + 1))
+            fi
+        fi
+        if [ "$has_m" = 1 ]; then
+            now_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+            if [ "$now_m" != "$pre_m" ]; then
+                changed="$ESP/m1n1/boot.bin"
+                changed_count=$((changed_count + 1))
+            fi
+        fi
+        if [ "$changed_count" -eq 1 ]; then
+            printf '%s\n' "$changed"
+            return 0
+        fi
+    fi
+
+    if [ -n "$bin" ]; then
+        sz=$($SUDO stat -L -c %s "$bin")
+        matched=
+        matched_count=0
+        for rel in aurora/boot-ctxr.bin m1n1/boot-ctxr.bin aurora/boot.bin m1n1/boot.bin; do
+            cand="$ESP/$rel"
+            if $SUDO test -s "$cand" && $SUDO cmp -s -n "$sz" "$bin" "$cand"; then
+                matched="$cand"
+                matched_count=$((matched_count + 1))
+            fi
+        done
+        if [ "$matched_count" -eq 1 ]; then
+            printf '%s\n' "$matched"
+            return 0
+        fi
+    fi
+
+    # Prefer the most recently modified image; break ties by updater preference.
+    best=
+    for rel in aurora/boot-ctxr.bin m1n1/boot-ctxr.bin aurora/boot.bin m1n1/boot.bin; do
+        cand="$ESP/$rel"
+        $SUDO test -s "$cand" || continue
+        if [ -z "$best" ]; then
+            best=$cand
+        elif stage2_newer "$cand" "$best"; then
+            best=$cand
+        elif stage2_newer "$best" "$cand"; then
+            :
+        else
+            case "${STAGE2_UPDATER:-}" in
+            update-aura) ;;
+            update-m1n1)
+                case $cand in
+                "$ESP/m1n1/"*) best=$cand ;;
+                esac
+                ;;
+            *)
+                if ! command -v update-aura >/dev/null 2>&1; then
+                    case $cand in
+                    "$ESP/m1n1/"*) best=$cand ;;
+                    esac
+                fi
+                ;;
+            esac
+        fi
+    done
+    [ -n "$best" ] || return 1
+    printf '%s\n' "$best"
 }
 
 run_stage2_updater() {
@@ -107,58 +321,574 @@ run_stage2_updater() {
     fi
 }
 
-# The set an Aurora Fedora image is built from.
-PACKAGES="
-    kernel-aurora kernel-aurora-modules-extra aurora-userpages aura uboot-aurora
-    aurora-platform aurora-release aurora-logos aurora-remix-scripts aurora-firstboot
-    aurora-sep aurora-firmware aurora-audio avd-fw alsa-ucm-conf-aurora speakerguardd-v2
-    mesa-aurora-dri-drivers mesa-aurora-vulkan-drivers
-    aurora-flatpak-gl
-"
-
-say() { printf '\n==> %s\n' "$*"; }
-die() {
-    printf 'error: %s\n' "$*" >&2
-    exit 1
+read_dt_chosen() {
+    for key in "$@"; do
+        if [ -r "$DT_CHOSEN/$key" ]; then
+            val=$(tr -d '\0\r\n' <"$DT_CHOSEN/$key" 2>/dev/null || true)
+            if [ -n "$val" ]; then
+                printf '%s' "$val"
+                return 0
+            fi
+        fi
+    done
+    return 1
 }
 
-free_mb() { df -Pm "$1" | awk 'NR == 2 { print $4 }'; }
+# Compare macOS firmware versions (handles beta suffixes such as "27.3 beta").
+# Returns: 0 if $1 >= $2, 1 if $1 < $2, 2 if either value is unparseable.
+fw_cmp() {
+    raw_a=${1:-}
+    raw_b=${2:-}
+    while :; do
+        case $raw_a in " "* | "	"*) raw_a=${raw_a#?} ;; *) break ;; esac
+    done
+    while :; do
+        case $raw_a in *" " | *"	") raw_a=${raw_a%?} ;; *) break ;; esac
+    done
+    while :; do
+        case $raw_b in " "* | "	"*) raw_b=${raw_b#?} ;; *) break ;; esac
+    done
+    while :; do
+        case $raw_b in *" " | *"	") raw_b=${raw_b%?} ;; *) break ;; esac
+    done
+    [ -n "$raw_a" ] && [ -n "$raw_b" ] || return 2
 
-check_system() {
-    [ "$(uname -m)" = aarch64 ] || die "this script is for Apple Silicon Macs running Linux"
+    a1=${raw_a%%.*}
+    a2_raw=0
+    a3_raw=0
+    case $raw_a in
+    *.*)
+        a_rest=${raw_a#*.}
+        a2_raw=${a_rest%%.*}
+        case $a_rest in
+        *.*) a3_raw=${a_rest#*.}; a3_raw=${a3_raw%%.*} ;;
+        esac
+        ;;
+    esac
+    a2=${a2_raw%%[!0-9]*}
+    a3=${a3_raw%%[!0-9]*}
+    a_beta=0
+    case $raw_a in
+    *[Bb][Ee][Tt][Aa]* | *[0-9][Bb][0-9]* | *[0-9][Bb]) a_beta=1 ;;
+    esac
 
-    # shellcheck disable=SC1091
-    . /etc/os-release
-    if ! rpm -q aurora-release >/dev/null 2>&1; then
-        [ "${ID:-}" = fedora-asahi-remix ] || die "this script is for Fedora Asahi Remix (found: ${PRETTY_NAME:-unknown})"
+    b1=${raw_b%%.*}
+    b2_raw=0
+    b3_raw=0
+    case $raw_b in
+    *.*)
+        b_rest=${raw_b#*.}
+        b2_raw=${b_rest%%.*}
+        case $b_rest in
+        *.*) b3_raw=${b_rest#*.}; b3_raw=${b3_raw%%.*} ;;
+        esac
+        ;;
+    esac
+    b2=${b2_raw%%[!0-9]*}
+    b3=${b3_raw%%[!0-9]*}
+    b_beta=0
+    case $raw_b in
+    *[Bb][Ee][Tt][Aa]* | *[0-9][Bb][0-9]* | *[0-9][Bb]) b_beta=1 ;;
+    esac
+
+    [ -n "$a1" ] && [ -n "$a2" ] && [ -n "$a3" ] && [ -n "$b1" ] && [ -n "$b2" ] && [ -n "$b3" ] || return 2
+    case "$a1$a2$a3$b1$b2$b3" in
+    *[!0-9]*) return 2 ;;
+    esac
+
+    if [ "$a1" -gt "$b1" ]; then
+        return 0
+    elif [ "$a1" -lt "$b1" ]; then
+        return 1
+    elif [ "$a2" -gt "$b2" ]; then
+        return 0
+    elif [ "$a2" -lt "$b2" ]; then
+        return 1
+    elif [ "$a3" -gt "$b3" ]; then
+        return 0
+    elif [ "$a3" -lt "$b3" ]; then
+        return 1
+    elif [ "$a_beta" = 1 ] && [ "$b_beta" = 0 ]; then
+        return 1
+    fi
+    return 0
+}
+
+fw_ge() {
+    fw_cmp "$1" "$2"
+}
+
+aura_ge_b23() {
+    v=$1
+    auth=$2
+    [ -n "$v" ] || return 1
+    case $v in
+    aura-*) auth=1; v=${v#aura-} ;;
+    "aura "*) auth=1; v=${v#"aura "} ;;
+    aura[0-9v]*) auth=1; v=${v#aura} ;;
+    esac
+    v=${v#v}
+    case $v in
+    1.0.0b[0-9]*)
+        rest=${v#1.0.0b}
+        num=${rest%%[!0-9]*}
+        [ -n "$num" ] && [ "$num" -ge 23 ]
+        return $?
+        ;;
+    1.0.0 | 1.0.0-rc[0-9]* | 1.0.0-g* | 1.0.0-[0-9]*-g* | 1.0.0-dirty)
+        return 0
+        ;;
+    1.0.[1-9]* | 1.[1-9]* | [2-9].*)
+        [ "$auth" = 1 ]
+        return $?
+        ;;
+    *) return 1 ;;
+    esac
+}
+
+# Inspect /proc/device-tree/chosen (canonical aurora,* and legacy asahi,* keys)
+# for boot chain identity (m1n1 vs Aura) and Ryan's three stub/Aura cases.
+# Never runs aurora-stub automatically.
+detect_stub_handoff() {
+    STUB_OFFER=unknown
+    STUB_NEXT_CMD=
+    BOOT_CHAIN=unknown
+    STUB_OS_FW=$(read_dt_chosen "aurora,os-fw-version" "asahi,os-fw-version" "os-fw-version" || true)
+    STUB_SYS_FW=$(read_dt_chosen "aurora,system-fw-version" "asahi,system-fw-version" "system-fw-version" || true)
+
+    auth_s1=$(read_dt_chosen "aura,stage1-version" || true)
+    aura_s1=$(read_dt_chosen "aurora,aura-stage1-version" "aura-stage1-version" || true)
+    m1n1_s1=$(read_dt_chosen "asahi,m1n1-stage1-version" "m1n1-stage1-version" || true)
+    aura_s2=$(read_dt_chosen "aurora,aura-stage2-version" "aura,stage2-version" "aura-stage2-version" || true)
+    m1n1_s2=$(read_dt_chosen "asahi,m1n1-stage2-version" "m1n1-stage2-version" || true)
+
+    if [ -n "$auth_s1" ] || [ -n "$aura_s1" ] || [ -n "$aura_s2" ]; then
+        BOOT_CHAIN=aura
+    elif [ -n "$m1n1_s1" ] || [ -n "$m1n1_s2" ]; then
+        BOOT_CHAIN=m1n1
+    fi
+
+    STUB_S1=${auth_s1:-${aura_s1:-${m1n1_s1:-unknown}}}
+    STUB_S2=${aura_s2:-${m1n1_s2:-unknown}}
+
+    [ -n "$STUB_OS_FW" ] || return 0
+
+    os_cmp=0
+    fw_cmp "$STUB_OS_FW" "$OFFER_TARGET_FW" || os_cmp=$?
+    if [ "$os_cmp" -eq 2 ]; then
+        STUB_OFFER=unknown
+        STUB_NEXT_CMD=
+        return 0
+    elif [ "$os_cmp" -eq 1 ]; then
+        STUB_OFFER=upgrade-stub
+        STUB_NEXT_CMD="sudo aurora-stub upgrade-stub"
+        return 0
+    fi
+
+    s1_ok=0
+    if [ -n "$auth_s1" ]; then
+        aura_ge_b23 "$auth_s1" 1 && s1_ok=1
+    elif [ -n "$aura_s1" ]; then
+        aura_ge_b23 "$aura_s1" 0 && s1_ok=1
+    elif [ -n "$m1n1_s1" ]; then
+        aura_ge_b23 "$m1n1_s1" 0 && s1_ok=1
+    fi
+
+    s2_ok=0
+    if [ "${STAGE2_JUST_UPDATED:-0}" = 1 ]; then
+        # Stage 2 on the ESP was just refreshed and verified in this run; the
+        # still-running boot's DT only reflects the pre-upgrade Stage 2.
+        s2_ok=1
+    elif [ -n "$aura_s2" ]; then
+        aura_ge_b23 "$aura_s2" 1 && s2_ok=1
+    elif [ -n "$m1n1_s2" ]; then
+        aura_ge_b23 "$m1n1_s2" 0 && s2_ok=1
+    fi
+
+    if [ "$s1_ok" != 1 ] || [ "$s2_ok" != 1 ]; then
+        STUB_OFFER=upgrade-aura
+        STUB_NEXT_CMD="sudo aurora-stub upgrade-aura --version beta"
+        return 0
+    fi
+
+    STUB_OFFER=none
+    STUB_NEXT_CMD=
+}
+
+print_stub_handoff() {
+    detect_stub_handoff
+    case $STUB_OFFER in
+    upgrade-stub)
+        sys_cmp=2
+        if [ -n "$STUB_SYS_FW" ]; then
+            sys_cmp=0
+            fw_cmp "$STUB_SYS_FW" "$OFFER_TARGET_FW" || sys_cmp=$?
+        fi
+        if [ "$sys_cmp" -eq 1 ]; then
+            cat <<EOF
+Boot stub upgrade available (macOS $STUB_OS_FW -> $OFFER_TARGET_FW + Aura $OFFER_TARGET_AURA Stage 1 & Stage 2).
+macOS system firmware $OFFER_TARGET_FW+ is required first (currently $STUB_SYS_FW).
+Update macOS first, then after rebooting into Aurora run:
+  $STUB_NEXT_CMD
+This handles Stage 1 and the 27.2 stub in one Recovery visit; nothing is staged or run silently.
+
+EOF
+        else
+            cat <<EOF
+Boot stub upgrade available (macOS $STUB_OS_FW -> $OFFER_TARGET_FW + Aura $OFFER_TARGET_AURA Stage 1 & Stage 2).
+After rebooting into Aurora, run this one-shot command when ready:
+  $STUB_NEXT_CMD
+This handles Stage 1 and the 27.2 stub in one Recovery visit; nothing is staged or run silently.
+
+EOF
+        fi
+        ;;
+    upgrade-aura)
+        cat <<EOF
+Aura bootloader upgrade available (boot stub is macOS $STUB_OS_FW; Stage 1 is $STUB_S1, Stage 2 is $STUB_S2; target is $OFFER_TARGET_AURA).
+After rebooting into Aurora, run this one-shot command when ready:
+  $STUB_NEXT_CMD
+This handles Stage 1 in one Recovery visit; nothing is staged or run silently.
+
+EOF
+        ;;
+    none | unknown)
+        ;;
+    esac
+}
+
+has_rpm_any() {
+    command -v rpm >/dev/null 2>&1 || return 1
+    for pkg in "$@"; do
+        rpm -q "$pkg" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+has_pacman_any() {
+    command -v pacman >/dev/null 2>&1 || return 1
+    for pkg in "$@"; do
+        pacman -Q "$pkg" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+has_dpkg_any() {
+    command -v dpkg-query >/dev/null 2>&1 || return 1
+    for pkg in "$@"; do
+        dpkg-query -W -f '${Status}\n' "$pkg" 2>/dev/null | grep -qx 'install ok installed' && return 0
+    done
+    return 1
+}
+
+has_dpkg_pattern() {
+    command -v dpkg-query >/dev/null 2>&1 || return 1
+    dpkg-query -W -f '${Status}\t${Package}\n' "$1" 2>/dev/null | grep -q '^install ok installed	'
+}
+
+has_debian_legacy_sources() {
+    for f in "$APT_SOURCES_LIST" "$APT_SOURCES_D"/*.list "$APT_SOURCES_D"/*.sources; do
+        [ -r "$f" ] || continue
+        case ${f##*/} in
+        aurora.sources | aurora-*.sources | *.pre-aurora*) continue ;;
+        esac
+        if grep -vE '^[[:space:]]*#' "$f" 2>/dev/null | grep -qiE 'bananas-archive\.debian\.net|bananas\.debian\.net|asahi|gravitylinux'; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+check_gravity() {
+    # Map Gravity Linux onto the matching Aurora distribution repository based
+    # on its underlying base distro (Fedora, Arch/ALARM, or Debian).
+    base=
+    case " ${ID_LIKE:-} " in
+    *" fedora "*) base=fedora ;;
+    *" arch "* | *" archarm "*) base=alarm ;;
+    *" debian "*) base=debian ;;
+    esac
+
+    if [ -z "$base" ]; then
+        if has_rpm_any gravity-release fedora-repos gravity-repos gravity-platform-metapackage; then
+            base=fedora
+        elif command -v pacman >/dev/null 2>&1 && { has_pacman_any gravity-repos gravity-bootloader linux-gravity || grep -q '^\[gravity\]' "$PACMAN_CONF" 2>/dev/null; }; then
+            base=alarm
+        elif command -v apt-get >/dev/null 2>&1 && { has_dpkg_any gravity-repos gravity-audio beatdropd || has_debian_legacy_sources; }; then
+            base=debian
+        fi
+    fi
+
+    case $base in
+    fedora)
+        DISTRO=fedora
+        SOURCE=gravity-fedora
+        command -v rpm >/dev/null 2>&1 && command -v dnf >/dev/null 2>&1 ||
+            die "cannot map Gravity Linux base (${PRETTY_NAME:-${ID:-unknown}}) safely without rpm and dnf; back up your files and install Aurora with the Aurora installer (https://aurorasilicon.org)"
+        FEDORA=${VERSION_ID:-}
+        case $FEDORA in
+        44 | 45) ;;
+        *)
+            die "this script supports Gravity Linux on Fedora 44 and 45 (found: ${FEDORA:-unknown}); upgrade to Fedora 44 or 45 first, or back up your files and install Aurora with the Aurora installer (https://aurorasilicon.org)"
+            ;;
+        esac
+        REPO_CHECK=$FEED/$FEDORA/testing/aarch64/repodata/repomd.xml
+        ;;
+    alarm)
+        check_alarm gravity-alarm
+        ;;
+    debian)
+        check_debian gravity-debian
+        ;;
+    *)
+        die "cannot map Gravity Linux base (${PRETTY_NAME:-${ID:-unknown}}, ID_LIKE=${ID_LIKE:-none}) safely to an Aurora repository; back up your files and install Aurora with the Aurora installer (https://aurorasilicon.org)"
+        ;;
+    esac
+}
+
+check_fedora() {
+    DISTRO=fedora
+    command -v rpm >/dev/null 2>&1 && command -v dnf >/dev/null 2>&1 ||
+        die "rpm and dnf are required to upgrade Fedora installs"
+    if has_rpm_any asahi-platform-metapackage asahi-repos fedora-asahi-remix-release || [ "${ID:-}" = fedora-asahi-remix ]; then
+        SOURCE=asahi-fedora
+    elif rpm -q aurora-release >/dev/null 2>&1; then
+        SOURCE=aurora-fedora
+    else
+        die "unsupported distribution (${PRETTY_NAME:-${ID:-unknown}}); this script upgrades Fedora Asahi Remix (44/45), Asahi Arch Linux ARM, Asahi/community Debian, NixOS on Apple Silicon, and Gravity Linux to Aurora Linux"
     fi
     FEDORA=${VERSION_ID:-}
-    # The releases the Aurora feed publishes.
     case $FEDORA in
     44 | 45) ;;
     *) die "this script supports Fedora Asahi Remix 44 and 45 (found: ${FEDORA:-unknown})" ;;
     esac
+    REPO_CHECK=$FEED/$FEDORA/testing/aarch64/repodata/repomd.xml
+}
 
-    # Fedora Asahi Remix runs on M1 and M2. Other SoCs need the Aurora installer.
-    tr '\0' '\n' </proc/device-tree/compatible 2>/dev/null |
-        grep -qE '^apple,t(8103|8112|600[012]|602[012])$' ||
-        die "this script supports M1 and M2 Macs"
+check_alarm() {
+    DISTRO=alarm
+    SOURCE=${1:-asahi-alarm}
+    [ ! -e "$AURORA_IMAGE_LAYOUT" ] ||
+        die "this is already an Aurora Linux install; update it with: sudo pacman -Syu"
+    command -v pacman >/dev/null 2>&1 ||
+        die "pacman not found; cannot upgrade Arch Linux ARM"
+
+    if [ "$SOURCE" = asahi-alarm ]; then
+        has_asahi_pkg=0
+        has_pacman_any asahi-meta asahi-desktop-meta linux-asahi asahi-scripts && has_asahi_pkg=1
+        has_asahi_repo=0
+        grep -q '^\[asahi-alarm\]' "$PACMAN_CONF" 2>/dev/null && has_asahi_repo=1
+        has_aurora_rerun=0
+        if grep -q '^\[aurora\]' "$PACMAN_CONF" 2>/dev/null && pacman -Q linux-aurora >/dev/null 2>&1; then
+            has_aurora_rerun=1
+        fi
+
+        if [ "$has_aurora_rerun" != 1 ]; then
+            if [ "$has_asahi_repo" != 1 ] && [ "$has_asahi_pkg" != 1 ]; then
+                die "this script is for Asahi Arch Linux ARM, but neither [asahi-alarm] in $PACMAN_CONF nor Asahi packages (asahi-meta, asahi-desktop-meta, linux-asahi) were found"
+            fi
+            if [ "$has_asahi_pkg" != 1 ]; then
+                die "this script is for Asahi Arch Linux ARM, but no Asahi meta or kernel package (asahi-meta, asahi-desktop-meta, linux-asahi, linux-aurora) is installed"
+            fi
+        fi
+    fi
+
+    # Custom pins would keep a Stage 2, U-Boot or device trees other than Aurora's.
+    for cfg in "$UPDATE_M1N1_DEFAULT" "$UPDATE_AURA_DEFAULT"; do
+        if grep -Eq '^[[:space:]]*(M1N1|AURA|U_BOOT|DTBS|M1N1_UPDATE_DISABLED|AURA_UPDATE_DISABLED)=' "$cfg" 2>/dev/null; then
+            die "$cfg sets its own Stage 2, U-Boot or device trees; remove those settings and run this again"
+        fi
+    done
+
+    [ ! -e "$PACMAN_LOCK" ] ||
+        die "pacman is running; run this again when it has finished (if it isn't, remove $PACMAN_LOCK)"
+
+    REPO_CHECK=$ALARM_REPO/aurora.db
+}
+
+check_debian() {
+    DISTRO=debian
+    SOURCE=${1:-asahi-debian}
+    command -v dpkg-query >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1 ||
+        die "dpkg-query and apt-get are required to upgrade Debian installs"
+    command -v gpg >/dev/null 2>&1 ||
+        die "gpg is required to verify Aurora's Debian archive signing key ($DEBIAN_KEY); install gpg and run this again"
+
+    if [ "$SOURCE" = asahi-debian ]; then
+        has_asahi_deb=0
+        if has_dpkg_any asahi-scripts asahi-audio asahi-fwextract alsa-ucm-conf-asahi m1n1 bananas-archive-keyring linux-image-asahi ||
+            has_dpkg_pattern 'linux-image-*-asahi*' ||
+            has_debian_legacy_sources; then
+            has_asahi_deb=1
+        fi
+        if [ "$has_asahi_deb" != 1 ]; then
+            if has_dpkg_any aurora-archive-keyring linux-image-aurora; then
+                SOURCE=aurora-debian
+            else
+                die "this Debian install does not appear to be an Asahi/Bananas or Aurora Apple Silicon install (no asahi-scripts, bananas source, or Asahi kernel found)"
+            fi
+        fi
+    fi
+
+    for cfg in "$UPDATE_M1N1_DEFAULT" "$UPDATE_AURA_DEFAULT"; do
+        if grep -Eq '^[[:space:]]*(M1N1|AURA|U_BOOT|DTBS|M1N1_UPDATE_DISABLED|AURA_UPDATE_DISABLED)=' "$cfg" 2>/dev/null; then
+            die "$cfg sets its own Stage 2, U-Boot or device trees; remove those settings and run this again"
+        fi
+    done
+
+    REPO_CHECK=$DEBIAN_REPO/dists/$DEBIAN_SUITE/InRelease
+}
+
+check_nixos() {
+    DISTRO=nixos
+    command -v nixos-rebuild >/dev/null 2>&1 ||
+        die "nixos-rebuild not found; cannot upgrade NixOS"
+
+    if [ -n "$NIXOS_FLAKE_ARG" ]; then
+        case $NIXOS_FLAKE_ARG in
+        *#*)
+            NIXOS_DIR=${NIXOS_FLAKE_ARG%%#*}
+            NIXOS_HOST=${NIXOS_FLAKE_ARG#*#}
+            ;;
+        *)
+            NIXOS_DIR=$NIXOS_FLAKE_ARG
+            ;;
+        esac
+    fi
+    if [ -z "$NIXOS_HOST" ]; then
+        NIXOS_HOST=$(hostname 2>/dev/null || cat /proc/sys/kernel/hostname 2>/dev/null || echo aurora)
+    fi
+
+    if [ -r "$NIXOS_DIR/flake.nix" ]; then
+        if grep -qE 'aurora-silicon/nixos-aurora' "$NIXOS_DIR/flake.nix"; then
+            SOURCE=aurora-nixos
+        elif grep -qE 'nixos-apple-silicon|apple-silicon' "$NIXOS_DIR/flake.nix"; then
+            SOURCE=asahi-nixos
+        else
+            die "$NIXOS_DIR/flake.nix does not reference nixos-apple-silicon or nixos-aurora; pass --flake DIR#HOST pointing at your Apple Silicon flake"
+        fi
+    elif [ -r "$NIXOS_DIR/configuration.nix" ]; then
+        if grep -qE 'apple-silicon|asahi|m1n1|aurora' "$NIXOS_DIR/configuration.nix"; then
+            SOURCE=asahi-nixos
+        else
+            die "$NIXOS_DIR/configuration.nix does not reference Apple Silicon / Asahi modules; pass --flake DIR#HOST or add aurora.nixosModules.hardware manually"
+        fi
+    else
+        die "no $NIXOS_DIR/flake.nix or $NIXOS_DIR/configuration.nix found; pass --flake DIR#HOST pointing at your NixOS configuration"
+    fi
+
+    REPO_CHECK=$NIXOS_CACHE_URL/nix-cache-info
+}
+
+check_system() {
+    [ "$(uname -m)" = aarch64 ] || die "this script is for Apple Silicon Macs running Linux"
+
+    # Any Apple Silicon Mac (M1, M2, M3, M4, M5, M6, Neo).
+    tr '\0' '\n' <"$DT_COMPAT" 2>/dev/null |
+        grep -qE '^apple,' ||
+        die "this script is for Apple Silicon Macs running Linux"
+
+    [ -r "$OS_RELEASE" ] || die "cannot read $OS_RELEASE"
+    ID=
+    ID_LIKE=
+    VERSION_ID=
+    PRETTY_NAME=
+    # shellcheck disable=SC1090
+    . "$OS_RELEASE"
+
+    if [ "${ID:-}" = gravity ] ||
+        has_rpm_any gravity-release gravity-repos gravity-repos-experimental gravity-platform-metapackage ||
+        has_pacman_any gravity-repos gravity-bootloader ||
+        has_dpkg_any gravity-repos beatdropd; then
+        check_gravity
+    elif [ "${ID:-}" = nixos ]; then
+        check_nixos
+    elif [ "${ID:-}" = debian ] || { case " ${ID_LIKE:-} " in *" debian "*) true ;; *) false ;; esac; }; then
+        check_debian asahi-debian
+    elif [ "${ID:-}" = archarm ] || { [ "${ID:-}" = arch ] && { has_pacman_any asahi-meta asahi-desktop-meta linux-asahi asahi-scripts || grep -q '^\[asahi-alarm\]' "$PACMAN_CONF" 2>/dev/null; }; }; then
+        check_alarm asahi-alarm
+    elif [ "${ID:-}" = fedora-asahi-remix ] || has_rpm_any aurora-release asahi-platform-metapackage asahi-repos fedora-asahi-remix-release; then
+        check_fedora
+    else
+        die "unsupported distribution (${PRETTY_NAME:-${ID:-unknown}}); this script upgrades Fedora Asahi Remix (44/45), Asahi Arch Linux ARM, Asahi/community Debian, NixOS on Apple Silicon, and Gravity Linux to Aurora Linux"
+    fi
 
     findmnt -n "$ESP" >/dev/null || die "the EFI system partition isn't mounted at $ESP"
 
     [ "$(free_mb /)" -ge "$MIN_ROOT_MB" ] || die "need ${MIN_ROOT_MB} MB free on /"
-    [ "$(free_mb /boot)" -ge "$MIN_BOOT_MB" ] || die "need ${MIN_BOOT_MB} MB free on /boot"
+    [ "$(free_mb "$BOOT")" -ge "$MIN_BOOT_MB" ] || die "need ${MIN_BOOT_MB} MB free on $BOOT"
 
-    curl -fsSL -o /dev/null "$FEED/$FEDORA/testing/aarch64/repodata/repomd.xml" ||
-        die "cannot reach the Aurora package repository"
+    curl -fsSL -o /dev/null "$REPO_CHECK" ||
+        die "cannot reach the Aurora package repository ($REPO_CHECK)"
+
+    detect_stub_handoff
 }
 
 confirm() {
-    cat <<EOF
+    say "[1/4] Detected: $SOURCE (${PRETTY_NAME:-${ID:-unknown}}, boot chain: $BOOT_CHAIN)"
+    say "[2/4] Boot stub and Aura check"
+    if [ "$STUB_OFFER" = none ]; then
+        echo "Boot stub ($STUB_OS_FW) and Aura ($STUB_S1 / $STUB_S2) are already current."
+    elif [ "$STUB_OFFER" = unknown ]; then
+        echo "Boot stub firmware properties not present in $DT_CHOSEN."
+    else
+        print_stub_handoff
+    fi
 
-This replaces your bootloader's Stage 2, kernel, Mesa, audio stack and system
-identity with Aurora's, using its testing channel, and removes the Asahi
-repositories. Your files and settings stay.
+    case $DISTRO in
+    alarm)
+        cat <<EOF
+
+[3/4 & 4/4] Next, this script will add Aurora's ALARM repository ahead of other
+repositories in /etc/pacman.conf (removing any Gravity sections), install
+Aurora's Stage 2, GRUB, kernel, update-aura, aurora-stub-tools, Mesa and
+speakerguardd-v2 audio stack (testing channel), preserve the previous kernel
+for recovery, and upgrade the rest of the system. Your files and settings stay.
+EOF
+        ;;
+    debian)
+        cat <<EOF
+
+[3/4 & 4/4] Next, this script will verify and install Aurora's Debian archive
+signing key, add Aurora's APT source and pin, disable legacy Asahi/Bananas or
+Gravity APT sources, install Aurora's kernel, aura, U-Boot, update-aura,
+aurora-stub-tools, Mesa and speakerguardd-v2 audio stack while keeping your
+previous kernel for recovery, and run apt-get full-upgrade. Your files stay.
+EOF
+        ;;
+    nixos)
+        cat <<EOF
+
+[3/4 & 4/4] Next, this script will back up $NIXOS_DIR, switch your NixOS
+configuration to Aurora NixOS ($NIXOS_FLAKE_URL, using aurora.nixosModules.hardware
+for existing flakes or updating your existing aurora input), and run
+nixos-rebuild switch with Aurora's binary cache. Previous NixOS generations
+stay in GRUB for rollback. Your files and settings stay.
+EOF
+        ;;
+    *)
+        if [ "$SOURCE" = gravity-fedora ]; then
+            cat <<EOF
+
+[3/4 & 4/4] Next, this script will add Aurora's Fedora $FEDORA repository
+(testing channel), install Aurora's Stage 2, kernel, U-Boot, update-aura,
+aurora-stub-tools, Mesa, speakerguardd-v2 audio stack and system identity,
+remove Gravity's repositories and platform packages while keeping your previous
+kernel in GRUB for recovery, and upgrade the rest of the system. Your files stay.
+EOF
+        else
+            cat <<EOF
+
+[3/4 & 4/4] Next, this script will add Aurora's Fedora $FEDORA repository
+(testing channel), install Aurora's Stage 2, kernel, U-Boot, update-aura,
+aurora-stub-tools, Mesa, audio stack and system identity, remove the Asahi
+repositories while keeping the previous kernel in GRUB for recovery, and
+upgrade the rest of the system. Your files and settings stay.
+EOF
+        fi
+        ;;
+    esac
+    cat <<EOF
 
 Don't use the system until it has finished and rebooted. It replaces the
 graphics libraries, so applications started before the reboot may fail to
@@ -177,49 +907,351 @@ EOF
     esac
 }
 
+dry_run_summary() {
+    say "Dry run: no changes were made"
+    printf '[1/4] Source install: %s (%s)\n' "$SOURCE" "${PRETTY_NAME:-${ID:-unknown}}"
+    printf '      Boot chain: %s (stub=%s, Stage 1=%s, Stage 2=%s)\n' \
+        "$BOOT_CHAIN" "${STUB_OS_FW:-unknown}" "${STUB_S1:-unknown}" "${STUB_S2:-unknown}"
+    printf '[2/4] Boot stub / Aura offer: %s\n' "${STUB_NEXT_CMD:-none needed (current or unavailable)}"
+    case $DISTRO in
+    alarm)
+        printf '[3/4] Target repository: %s\n' "$ALARM_REPO"
+        printf '[4/4] Packages to install: %s\n' "$(echo "$ALARM_PACKAGES" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')"
+        printf '      Boot recovery: back up existing Stage 2 (*.pre-aurora), GRUB EFI, and prior kernel under %s/pre-aurora\n' "$BOOT"
+        printf '      Boot chain: mkinitcpio -p linux-aurora, grub-install, grub-mkconfig, update-aura\n'
+        ;;
+    debian)
+        printf '[3/4] Target repository: %s (suite=%s, key=%s)\n' "$DEBIAN_REPO" "$DEBIAN_SUITE" "$DEBIAN_KEY"
+        printf '      Legacy sources: disable matching Asahi/Bananas/Gravity APT sources (*.pre-aurora.disabled)\n'
+        printf '[4/4] Packages to install: %s\n' "$(echo "$DEBIAN_PACKAGES" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')"
+        printf '      Boot recovery: mark existing linux-image-* manual, back up Stage 2 (*.pre-aurora), GRUB EFI\n'
+        printf '      Boot chain: dracut/update-initramfs, grub-install, update-grub, update-aura\n'
+        ;;
+    nixos)
+        printf '[3/4] Target flake: %s (config dir: %s, host: %s)\n' "$NIXOS_FLAKE_URL" "$NIXOS_DIR" "$NIXOS_HOST"
+        printf '      Binary cache: %s\n' "$NIXOS_CACHE_URL"
+        printf '[4/4] Upgrade command: nixos-rebuild switch --flake %s#%s\n' "$NIXOS_DIR" "$NIXOS_HOST"
+        printf '      Boot recovery: previous NixOS generations and kernel stay in GRUB (--rollback)\n'
+        ;;
+    *)
+        printf '[3/4] Target repository: %s/%s/testing/aarch64\n' "$FEED" "$FEDORA"
+        printf '[4/4] Packages to install: %s\n' "$(echo "$PACKAGES" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')"
+        if [ "$SOURCE" = gravity-fedora ]; then
+            # shellcheck disable=SC2086
+            rem=$(installed_rpms $GRAVITY_REMOVE_CANDIDATES)
+            [ -z "$rem" ] || printf '      Gravity packages to remove: %s\n' "$rem"
+        elif has_rpm_any asahi-repos; then
+            printf '      Asahi repositories to remove: asahi-repos\n'
+        fi
+        printf '      Boot recovery: keep existing Stage 2 (*.pre-aurora) and prior kernel entries in GRUB\n'
+        printf '      Boot chain: dracut --no-hostonly, grubby default, /boot/dtb link, update-aura\n'
+        ;;
+    esac
+    printf '\n'
+    print_stub_handoff
+}
+
 back_up_stage2() {
     # Only root can read the ESP. Back up every existing Stage 2 image so
-    # aurora/boot.bin-only, m1n1/boot.bin-only, and dual-layout ESPs all work.
+    # aurora/*, m1n1/*, boot-ctxr.bin, boot.bin, and dual-layout ESPs all work.
     backed=0
-    for rel in aurora/boot.bin m1n1/boot.bin; do
+    for rel in aurora/boot-ctxr.bin m1n1/boot-ctxr.bin aurora/boot.bin m1n1/boot.bin; do
         src="$ESP/$rel"
         dst="$src.pre-aurora"
         if $SUDO test -s "$src"; then
-            # update-aura keeps only the previous boot.bin, and it runs several times here.
             $SUDO test -e "$dst" || $SUDO cp --preserve=timestamps "$src" "$dst"
             backed=1
         fi
     done
-    [ "$backed" = 1 ] || die "Stage 2 boot.bin not found at $ESP/aurora/boot.bin or $ESP/m1n1/boot.bin"
-    STAGE2=$(pick_stage2) || die "Stage 2 boot.bin not found on $ESP"
+    [ "$backed" = 1 ] ||
+        die "Stage 2 image not found on $ESP (checked aurora/ and m1n1/ boot.bin and boot-ctxr.bin)"
+    STAGE2=$(pick_stage2) || die "Stage 2 image not found on $ESP"
     BACKUP="$STAGE2.pre-aurora"
+}
+
+back_up_grub() {
+    $SUDO test -s "$GRUB_EFI" || die "$GRUB_EFI not found"
+    $SUDO test -e "$GRUB_EFI.pre-aurora" || $SUDO cp --preserve=timestamps "$GRUB_EFI" "$GRUB_EFI.pre-aurora"
+}
+
+back_up_alarm_kernel() {
+    # linux-aurora conflicts with linux-asahi, so pacman removes linux-asahi.
+    # Copy the prior kernel under $BOOT/pre-aurora/ (outside $BOOT/vmlinuz-*
+    # so update-aura's DTB check is unaffected) and register a GRUB recovery entry.
+    prior_name=
+    for cand in linux-asahi linux-gravity; do
+        if $SUDO test -s "$BOOT/vmlinuz-$cand"; then
+            prior_name=$cand
+            break
+        fi
+    done
+    [ -n "$prior_name" ] || return 0
+    if ! $SUDO test -s "$BOOT/pre-aurora/vmlinuz-$prior_name"; then
+        say "Backing up previous $prior_name kernel for GRUB recovery"
+        $SUDO mkdir -p "$BOOT/pre-aurora"
+        $SUDO cp --preserve=timestamps "$BOOT/vmlinuz-$prior_name" "$BOOT/pre-aurora/vmlinuz-$prior_name"
+        if $SUDO test -s "$BOOT/initramfs-$prior_name.img"; then
+            $SUDO cp --preserve=timestamps "$BOOT/initramfs-$prior_name.img" "$BOOT/pre-aurora/initramfs-$prior_name.img"
+        fi
+        if $SUDO test -s "$BOOT/initramfs-$prior_name-fallback.img"; then
+            $SUDO cp --preserve=timestamps "$BOOT/initramfs-$prior_name-fallback.img" "$BOOT/pre-aurora/initramfs-$prior_name-fallback.img"
+        fi
+    fi
+
+    if $SUDO test -d "$GRUB_D"; then
+        tmp_grub=$(mktemp)
+        cat <<EOF >"$tmp_grub"
+#!/bin/sh
+set -e
+PRIOR="$prior_name"
+# Initramfs-only emergency recovery entry (pacman removes the old kernel's
+# /usr/lib/modules tree when linux-aurora replaces linux-asahi).
+[ -s "/boot/pre-aurora/vmlinuz-\$PRIOR" ] || exit 0
+boot_uuid=\$(grub-probe --target=fs_uuid /boot 2>/dev/null || true)
+root_uuid=\$(grub-probe --target=fs_uuid / 2>/dev/null || true)
+# grub-mkrelpath handles both a separate /boot partition and btrfs subvolumes.
+prefix=\$(grub-mkrelpath /boot/pre-aurora 2>/dev/null || true)
+if [ -z "\$prefix" ]; then
+    prefix=/pre-aurora
+    if [ -n "\$boot_uuid" ] && [ "\$boot_uuid" = "\$root_uuid" ]; then
+        prefix=/boot/pre-aurora
+    fi
+fi
+# Carry root=/rootflags=/cryptdevice=/rd.luks.* args from the running boot so
+# btrfs subvolumes and LUKS-encrypted roots boot cleanly in recovery.
+kargs=
+if [ -r /proc/cmdline ]; then
+    for tok in \$(cat /proc/cmdline); do
+        case \$tok in
+        root=* | rootflags=* | cryptdevice=* | rd.luks.*)
+            kargs="\${kargs:+\$kargs }\$tok"
+            ;;
+        esac
+    done
+fi
+if [ -z "\$kargs" ]; then
+    [ -n "\$root_uuid" ] || exit 0
+    kargs="root=UUID=\$root_uuid"
+fi
+cat <<ENTRY
+menuentry 'Previous Linux kernel (\$PRIOR recovery)' --class gnu-linux --class gnu --class os {
+    insmod gzio
+    insmod part_gpt
+    insmod ext2
+    insmod btrfs
+ENTRY
+if [ -n "\$boot_uuid" ]; then
+    printf '    search --no-floppy --fs-uuid --set=root %s\n' "\$boot_uuid"
+fi
+printf '    linux %s/vmlinuz-%s %s rw\n' "\$prefix" "\$PRIOR" "\$kargs"
+if [ -s "/boot/pre-aurora/initramfs-\$PRIOR-fallback.img" ]; then
+    printf '    initrd %s/initramfs-%s-fallback.img\n' "\$prefix" "\$PRIOR"
+elif [ -s "/boot/pre-aurora/initramfs-\$PRIOR.img" ]; then
+    printf '    initrd %s/initramfs-%s.img\n' "\$prefix" "\$PRIOR"
+fi
+printf '}\n'
+EOF
+        $SUDO install -m 0755 "$tmp_grub" "$GRUB_D/41_aurora_previous_kernel"
+        rm -f "${tmp_grub:?}"
+    fi
+}
+
+installed_rpms() {
+    out=
+    for pkg in "$@"; do
+        if rpm -q "$pkg" >/dev/null 2>&1; then
+            out="${out:+$out }$pkg"
+        fi
+    done
+    printf '%s' "$out"
+}
+
+installed_pacman() {
+    out=
+    for pkg in "$@"; do
+        if pacman -Q "$pkg" >/dev/null 2>&1; then
+            out="${out:+$out }$pkg"
+        fi
+    done
+    printf '%s' "$out"
+}
+
+installed_dpkg() {
+    out=
+    for pkg in "$@"; do
+        if dpkg-query -W -f '${Status}\n' "$pkg" 2>/dev/null | grep -qx 'install ok installed'; then
+            out="${out:+$out }$pkg"
+        fi
+    done
+    printf '%s' "$out"
 }
 
 add_repository() {
     rpm -q aurora-repos >/dev/null 2>&1 && return
-    say "Adding the Aurora repository"
+    say "[3/4] Adding the Aurora Fedora repository"
     $SUDO dnf -y --repofrompath="aurora,$FEED/$FEDORA/testing/aarch64" \
         --setopt=aurora.gpgcheck=1 --setopt=aurora.gpgkey="$FEED/RPM-GPG-KEY-aurora" \
         install aurora-repos
 }
 
+add_alarm_repository() {
+    say "[3/4] Adding the Aurora ALARM repository"
+    key=$(mktemp)
+    curl -fsSL -o "$key" "$ALARM_FEED/aurora-alarm.asc" || {
+        rm -f "${key:?}"
+        die "cannot download Aurora's signing key"
+    }
+    $SUDO pacman-key --add "$key" >/dev/null
+    rm -f "${key:?}"
+    $SUDO pacman-key --lsign-key "$ALARM_KEY" >/dev/null ||
+        die "the downloaded key isn't Aurora's ($ALARM_KEY)"
+
+    conf=$(mktemp)
+    $SUDO test -e "$PACMAN_CONF.pre-aurora" || $SUDO cp -p "$PACMAN_CONF" "$PACMAN_CONF.pre-aurora"
+
+    # Strip any [gravity] / [gravity-experimental] sections so Gravity repos
+    # cannot shadow Aurora, and prepend [aurora] before the first repository.
+    has_aurora=0
+    grep -q '^\[aurora\]' "$PACMAN_CONF" && has_aurora=1
+    awk -v server="$ALARM_REPO" -v has_aurora="$has_aurora" '
+        /^\[gravity(-experimental)?\]$/ { skip = 1; next }
+        /^\[/ { skip = 0 }
+        skip { next }
+        !has_aurora && !done && /^\[/ && $0 != "[options]" {
+            print "[aurora]"
+            print "SigLevel = Required DatabaseRequired"
+            print "Server = " server
+            print ""
+            done = 1
+        }
+        { print }
+        END { if (!has_aurora && !done) exit 1 }' "$PACMAN_CONF" >"$conf" || {
+        rm -f "${conf:?}"
+        die "$PACMAN_CONF lists no repositories"
+    }
+    $SUDO cp "$conf" "$PACMAN_CONF"
+    rm -f "${conf:?}"
+}
+
+add_debian_repository() {
+    say "[3/4] Switching Debian APT sources to Aurora"
+    key_asc=$(mktemp)
+    key_gpg=$(mktemp)
+    curl -fsSL -o "$key_asc" "$DEBIAN_FEED/aurora-debian-archive.asc" || {
+        rm -f "${key_asc:?}" "${key_gpg:?}"
+        die "cannot download Aurora's Debian archive signing key"
+    }
+    fpr=$(gpg --show-keys --with-colons "$key_asc" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')
+    if [ "$fpr" != "$DEBIAN_KEY" ]; then
+        rm -f "${key_asc:?}" "${key_gpg:?}"
+        die "the downloaded Debian archive key fingerprint ($fpr) does not match Aurora's ($DEBIAN_KEY)"
+    fi
+    gpg --batch --yes --dearmor -o "$key_gpg" "$key_asc" || {
+        rm -f "${key_asc:?}" "${key_gpg:?}"
+        die "failed to dearmor Aurora's Debian archive key"
+    }
+    rm -f "${key_asc:?}"
+    $SUDO install -d -m 0755 "$APT_KEYRINGS" "$APT_SOURCES_D" "$APT_PREF_D"
+    $SUDO install -m 0644 "$key_gpg" "$APT_KEYRINGS/aurora-archive-keyring.gpg"
+    rm -f "${key_gpg:?}"
+
+    # Disable legacy Asahi/Bananas/Gravity APT sources so they cannot override Aurora.
+    for f in "$APT_SOURCES_D"/*.list "$APT_SOURCES_D"/*.sources; do
+        [ -f "$f" ] || continue
+        case ${f##*/} in
+        aurora.sources | aurora-*.sources | *.pre-aurora*) continue ;;
+        esac
+        if grep -vE '^[[:space:]]*#' "$f" 2>/dev/null | grep -qiE 'bananas-archive\.debian\.net|bananas\.debian\.net|asahi|gravitylinux'; then
+            $SUDO mv "$f" "$f.pre-aurora.disabled"
+        fi
+    done
+    if [ -f "$APT_SOURCES_LIST" ] && grep -vE '^[[:space:]]*#' "$APT_SOURCES_LIST" 2>/dev/null | grep -qiE 'bananas-archive\.debian\.net|bananas\.debian\.net|asahi|gravitylinux'; then
+        $SUDO test -e "$APT_SOURCES_LIST.pre-aurora" || $SUDO cp -p "$APT_SOURCES_LIST" "$APT_SOURCES_LIST.pre-aurora"
+        tmp_src=$(mktemp)
+        sed -E '/^[[:space:]]*#/! { /bananas-archive\.debian\.net|bananas\.debian\.net|asahi|gravitylinux/I s/^/# disabled-by-aurora-upgrade: /; }' "$APT_SOURCES_LIST" >"$tmp_src"
+        $SUDO cp "$tmp_src" "$APT_SOURCES_LIST"
+        rm -f "${tmp_src:?}"
+    fi
+
+    tmp_aurora=$(mktemp)
+    cat <<EOF >"$tmp_aurora"
+Types: deb
+URIs: $DEBIAN_REPO
+Suites: $DEBIAN_SUITE
+Components: main
+Signed-By: $APT_KEYRINGS/aurora-archive-keyring.gpg
+EOF
+    $SUDO install -m 0644 "$tmp_aurora" "$APT_SOURCES_D/aurora.sources"
+    rm -f "${tmp_aurora:?}"
+
+    tmp_pref=$(mktemp)
+    cat <<'EOF' >"$tmp_pref"
+Explanation: Aurora's builds of hardware and desktop packages replace Debian's
+Explanation: packages of the same name, even when Debian has a newer version or
+Explanation: a target release (priority 990) is set; Aurora rebases its builds
+Explanation: onto Debian's updates.
+Package: *
+Pin: release o=Aurora Silicon
+Pin-Priority: 995
+
+Explanation: Debian's own Asahi speaker stack never replaces Aurora's: its
+Explanation: profiles and daemon do not carry Aurora's protection.
+Package: asahi-audio alsa-ucm-conf-asahi speakersafetyd
+Pin: release o=Debian
+Pin-Priority: -1
+EOF
+    $SUDO install -m 0644 "$tmp_pref" "$APT_PREF_D/aurora.pref"
+    rm -f "${tmp_pref:?}"
+}
+
 switch_packages() {
-    say "Installing Aurora's packages"
+    say "[4/4] Installing Aurora's Fedora packages"
+
+    # Keep prior kernels user-installed so metapackage swaps never prune them.
+    # shellcheck disable=SC2086
+    prior_kernels=$(installed_rpms $FEDORA_RECOVERY_KERNELS)
+    if [ -n "$prior_kernels" ]; then
+        # shellcheck disable=SC2086
+        $SUDO dnf -y mark user $prior_kernels
+    fi
+
     extra=
-    # Only systems with a boot splash get Aurora's.
     rpm -q plymouth >/dev/null 2>&1 && extra=plymouth-theme-aurora
-    # Asahi ran FEX in muvm, which brought the x86 root filesystem along.
-    # Aurora's fex-emu, from the upgrade below, reads it on the host. Fedora's
-    # fex-emu already recommends it, so that upgrade won't add it. Aurora's x86
-    # Mesa goes over that filesystem for x86 programs; it must be the same
-    # build as the Mesa installed here.
-    rpm -q fex-emu >/dev/null 2>&1 && extra="$extra fex-emu-rootfs-fedora mesa-aurora-fex-guest"
-    # One transaction, so a failure leaves the system as it was. The vendor
-    # switch is needed once: Asahi's protected metapackage blocks it otherwise.
+    if rpm -q fex-emu >/dev/null 2>&1 || rpm -q gravity-x86 >/dev/null 2>&1 || rpm -q gravity-x86-mesa >/dev/null 2>&1; then
+        extra="${extra:+$extra }fex-emu-rootfs-fedora mesa-aurora-fex-guest"
+    fi
+
+    if [ "${SOURCE:-}" = gravity-fedora ]; then
+        if rpm -q beatdropd >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
+            $SUDO systemctl disable --now beatdropd.service >/dev/null 2>&1 || true
+        fi
+        # shellcheck disable=SC2086
+        gravity_remove=$(installed_rpms $GRAVITY_REMOVE_CANDIDATES)
+        if [ -n "$gravity_remove" ]; then
+            # shellcheck disable=SC2086
+            $SUDO dnf -y --refresh --setopt=protected_packages= \
+                --setopt=clean_requirements_on_remove=False --allow-vendor-change \
+                do --allowerasing --action=install $PACKAGES $extra --action=remove $gravity_remove
+        else
+            # shellcheck disable=SC2086
+            $SUDO dnf -y --refresh install --allowerasing --allow-vendor-change $PACKAGES $extra
+        fi
+
+        rem_repos=$(installed_rpms gravity-repos gravity-repos-experimental asahi-repos)
+        if [ -n "$rem_repos" ]; then
+            say "Removing old distribution repositories"
+            # shellcheck disable=SC2086
+            $SUDO dnf -y remove --noautoremove $rem_repos
+        fi
+
+        say "Updating the rest of the system"
+        $SUDO dnf -y --allow-vendor-change upgrade
+        return
+    fi
+
     # shellcheck disable=SC2086
     $SUDO dnf -y --refresh install --allowerasing --allow-vendor-change $PACKAGES $extra
 
-    # Asahi's kernels and bootloader must not replace Aurora's on a later update.
     if rpm -q asahi-repos >/dev/null 2>&1; then
         say "Removing the Asahi repositories"
         $SUDO dnf -y remove asahi-repos
@@ -227,6 +1259,214 @@ switch_packages() {
 
     say "Updating the rest of the system"
     $SUDO dnf -y upgrade
+}
+
+switch_alarm_packages() {
+    say "[4/4] Installing Aurora's ALARM packages"
+    extra=
+    pacman -Q linux-asahi-headers >/dev/null 2>&1 && extra=linux-aurora-headers
+    pacman -Q plymouth >/dev/null 2>&1 && extra="${extra:+$extra }plymouth-theme-aurora"
+
+    for svc in speakersafetyd.service beatdropd.service; do
+        pkg=${svc%.service}
+        if pacman -Q "$pkg" >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
+            $SUDO systemctl disable --now "$svc" >/dev/null 2>&1 || true
+        fi
+    done
+
+    if [ "${SOURCE:-}" = gravity-alarm ]; then
+        # shellcheck disable=SC2086
+        grav_rem=$(installed_pacman $GRAVITY_ALARM_REMOVE_CANDIDATES)
+        if [ -n "$grav_rem" ]; then
+            # shellcheck disable=SC2086
+            $SUDO pacman -Rns --noconfirm $grav_rem || $SUDO pacman -R --noconfirm $grav_rem
+        fi
+    fi
+
+    # shellcheck disable=SC2086
+    $SUDO pacman -Syu --noconfirm --needed --ask=4 $ALARM_PACKAGES $extra
+
+    # shellcheck disable=SC2086
+    units=$(pacman -Qlq $ALARM_PACKAGES |
+        sed -nE 's#^/usr/lib/systemd/system/([^/@]+[.](service|socket|timer|path))$#\1#p')
+    # shellcheck disable=SC2086
+    [ -z "$units" ] || $SUDO systemctl preset --preset-mode=enable-only $units
+    if $SUDO test -f /usr/lib/systemd/system/aurora-fex-mesa.service; then
+        $SUDO systemctl enable aurora-fex-mesa.service
+    fi
+}
+
+switch_debian_packages() {
+    say "[4/4] Installing Aurora's Debian packages"
+
+    # Keep prior kernels installed for GRUB recovery.
+    prior_debs=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*' 2>/dev/null |
+        awk -F'\t' '$1 == "install ok installed" && $2 !~ /^linux-image-(.*-)?aurora$/ { print $2 }' | tr '\n' ' ')
+    if [ -n "$prior_debs" ] && command -v apt-mark >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        $SUDO apt-mark manual $prior_debs
+    fi
+
+    for svc in speakersafetyd.service beatdropd.service; do
+        pkg=${svc%.service}
+        if has_dpkg_any "$pkg" && command -v systemctl >/dev/null 2>&1; then
+            $SUDO systemctl disable --now "$svc" >/dev/null 2>&1 || true
+        fi
+    done
+
+    extra=
+    has_dpkg_any plymouth && extra=plymouth-theme-aurora
+    has_dpkg_pattern 'linux-headers-*' && extra="${extra:+$extra }linux-headers-aurora"
+
+    $SUDO apt-get update
+    # shellcheck disable=SC2086
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades $DEBIAN_PACKAGES $extra
+
+    # shellcheck disable=SC2086
+    legacy_rem=$(installed_dpkg $DEBIAN_LEGACY_REMOVE_CANDIDATES)
+    if [ -n "$legacy_rem" ]; then
+        say "Removing conflicting Asahi/Gravity packages"
+        # shellcheck disable=SC2086
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get remove -y $legacy_rem
+    fi
+
+    say "Updating the rest of the system"
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y
+}
+
+switch_nixos_sources() {
+    say "[3/4] Switching NixOS configuration to Aurora NixOS"
+    if [ -r "$NIXOS_DIR/flake.nix" ]; then
+        $SUDO test -e "$NIXOS_DIR/flake.nix.pre-aurora" || $SUDO cp -p "$NIXOS_DIR/flake.nix" "$NIXOS_DIR/flake.nix.pre-aurora"
+        if [ -r "$NIXOS_DIR/flake.lock" ]; then
+            $SUDO test -e "$NIXOS_DIR/flake.lock.pre-aurora" || $SUDO cp -p "$NIXOS_DIR/flake.lock" "$NIXOS_DIR/flake.lock.pre-aurora"
+        fi
+        if [ "$SOURCE" = aurora-nixos ]; then
+            if command -v nix >/dev/null 2>&1; then
+                $SUDO nix flake update aurora --flake "$NIXOS_DIR" --extra-experimental-features "nix-command flakes"
+            fi
+            return 0
+        fi
+        command -v python3 >/dev/null 2>&1 ||
+            die "python3 is required to rewrite $NIXOS_DIR/flake.nix; add inputs.aurora.url = \"$NIXOS_FLAKE_URL\" and import aurora.nixosModules.hardware manually"
+        tmp_flake=$(mktemp)
+        if ! python3 - "$NIXOS_DIR/flake.nix" "$tmp_flake" "$NIXOS_FLAKE_URL" <<'EOF'
+import re, sys
+
+src_path, dst_path, aurora_url = sys.argv[1:4]
+text = open(src_path, encoding='utf-8').read()
+
+if 'aurora-silicon/nixos-aurora' in text:
+    open(dst_path, 'w', encoding='utf-8').write(text)
+    sys.exit(0)
+
+# Identify the existing Apple Silicon flake input name.
+m = re.search(
+    r'(?m)^\s*([A-Za-z0-9_-]+)\.url\s*=\s*"[^"]*nixos-apple-silicon[^"]*"\s*;',
+    text,
+)
+if not m:
+    m = re.search(
+        r'(?m)^\s*([A-Za-z0-9_-]+)\s*=\s*\{[^}]*url\s*=\s*"[^"]*nixos-apple-silicon[^"]*"',
+        text,
+        re.DOTALL,
+    )
+if not m:
+    sys.exit(2)
+old_input = m.group(1)
+
+# Add aurora input if absent.
+if not re.search(r'(?m)^\s*aurora(?:\.url|\s*=)', text):
+    text, n = re.subn(
+        r'(\binputs\s*=\s*\{)',
+        r'\1\n    aurora.url = "' + aurora_url + '";',
+        text,
+        count=1,
+    )
+    if n == 0:
+        # Handle inputs.foo.url = ... top-level style.
+        text, n = re.subn(
+            r'(?m)^(\s*inputs\.' + re.escape(old_input) + r'\.url\s*=[^\n]*\n)',
+            r'\1  inputs.aurora.url = "' + aurora_url + '";\n',
+            text,
+            count=1,
+        )
+        if n == 0:
+            sys.exit(2)
+
+# Add aurora to outputs = { ... }: argument set if not already present.
+def add_output_arg(match):
+    args = match.group(1)
+    if re.search(r'\baurora\b', args):
+        return match.group(0)
+    return 'outputs = { aurora, ' + args.lstrip() + ' }:'
+
+text, n_out = re.subn(r'outputs\s*=\s*\{([^}]*)\}\s*:', add_output_arg, text, count=1)
+if n_out == 0:
+    sys.exit(2)
+
+# Swap the old Apple Silicon nixosModule for aurora.nixosModules.hardware.
+text, n_mod = re.subn(
+    r'\b' + re.escape(old_input) + r'\.nixosModules\.(?:apple-silicon-support|default)\b',
+    'aurora.nixosModules.hardware',
+    text,
+)
+if n_mod == 0:
+    sys.exit(2)
+
+# Drop legacy nixos-apple-silicon overlay references so they do not conflict with
+# aurora.nixosModules.hardware's self-contained cached packages.
+text = re.sub(
+    r'\b' + re.escape(old_input) + r'\.overlays\.(?:apple-silicon-overlay|default)\b[ \t]*',
+    '',
+    text,
+)
+
+open(dst_path, 'w', encoding='utf-8').write(text)
+EOF
+        then
+            rm -f "${tmp_flake:?}"
+            die "could not safely rewrite custom $NIXOS_DIR/flake.nix; add inputs.aurora.url = \"$NIXOS_FLAKE_URL\"; replace your nixos-apple-silicon module with aurora.nixosModules.hardware, and run: sudo nixos-rebuild switch --flake $NIXOS_DIR#$NIXOS_HOST"
+        fi
+        $SUDO cp "$tmp_flake" "$NIXOS_DIR/flake.nix"
+        rm -f "${tmp_flake:?}"
+        if command -v nix >/dev/null 2>&1; then
+            $SUDO nix flake update aurora --flake "$NIXOS_DIR" --extra-experimental-features "nix-command flakes"
+        fi
+    else
+        # Legacy channel-based configuration.nix: wrap it cleanly in a thin flake.
+        $SUDO test -e "$NIXOS_DIR/configuration.nix.pre-aurora" || $SUDO cp -p "$NIXOS_DIR/configuration.nix" "$NIXOS_DIR/configuration.nix.pre-aurora"
+        tmp_flake=$(mktemp)
+        cat <<EOF >"$tmp_flake"
+{
+  description = "Aurora NixOS (upgraded from existing Apple Silicon configuration)";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    aurora.url = "$NIXOS_FLAKE_URL";
+  };
+  outputs = { nixpkgs, aurora, ... }: {
+    nixosConfigurations."$NIXOS_HOST" = nixpkgs.lib.nixosSystem {
+      system = "aarch64-linux";
+      modules = [
+        aurora.nixosModules.hardware
+        ./configuration.nix
+      ];
+    };
+  };
+}
+EOF
+        $SUDO install -m 0644 "$tmp_flake" "$NIXOS_DIR/flake.nix"
+        rm -f "${tmp_flake:?}"
+    fi
+}
+
+upgrade_nixos_system() {
+    say "[4/4] Upgrading NixOS to Aurora NixOS"
+    $SUDO nixos-rebuild switch \
+        --flake "$NIXOS_DIR#$NIXOS_HOST" \
+        --extra-experimental-features "nix-command flakes" \
+        --option extra-substituters "$NIXOS_CACHE_URL" \
+        --option extra-trusted-public-keys "$NIXOS_CACHE_KEY"
 }
 
 # muvm mounted FEX's root filesystem at /run/fex-emu/rootfs inside its VM. A
@@ -256,10 +1496,10 @@ EOF
 }
 
 resolve_backup() {
-    if $SUDO test -s "$STAGE2.pre-aurora"; then
+    if [ -n "$STAGE2" ] && $SUDO test -s "$STAGE2.pre-aurora"; then
         BACKUP="$STAGE2.pre-aurora"
     elif [ -z "$BACKUP" ] || ! $SUDO test -s "$BACKUP"; then
-        for rel in aurora/boot.bin.pre-aurora m1n1/boot.bin.pre-aurora; do
+        for rel in aurora/boot-ctxr.bin.pre-aurora m1n1/boot-ctxr.bin.pre-aurora aurora/boot.bin.pre-aurora m1n1/boot.bin.pre-aurora; do
             if $SUDO test -s "$ESP/$rel"; then
                 BACKUP="$ESP/$rel"
                 break
@@ -268,46 +1508,184 @@ resolve_backup() {
     fi
 }
 
+verify_stage2_written() {
+    pre_a=$1
+    pre_m=$2
+    pre_ac=$3
+    pre_mc=$4
+    AURA=$(find_aura_bin) || die "Aurora Stage 2 binary not found"
+    aura_sz=$($SUDO stat -L -c %s "$AURA")
+    STAGE2_TRIAL=
+
+    # When Stage 1 supports aura-try, update-aura arms <stage2>.next instead of
+    # overwriting the live image in place. aura-try format: line 1 = armed|spent,
+    # line 2 = ESP-relative path to the trial image.
+    if $SUDO test -s "$ESP/aura-try"; then
+        trial_state=$($SUDO sed -n '1p' "$ESP/aura-try" | tr -d '\r\n')
+        trial_rel=$($SUDO sed -n '2p' "$ESP/aura-try" | tr -d '\r\n')
+        trial_rel=${trial_rel#/}
+        if [ "$trial_state" = armed ] && [ -n "$trial_rel" ] && $SUDO test -s "$ESP/$trial_rel"; then
+            $SUDO cmp -s -n "$aura_sz" "$AURA" "$ESP/$trial_rel" ||
+                die "$ESP/$trial_rel is not Aurora's Stage 2"
+            STAGE2_TRIAL="$ESP/$trial_rel"
+            STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "$AURA" "$pre_ac" "$pre_mc" || true)
+            STAGE2_JUST_UPDATED=1
+            resolve_backup
+            return 0
+        fi
+    fi
+
+    STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "$AURA" "$pre_ac" "$pre_mc") ||
+        die "Stage 2 image not found on $ESP"
+    resolve_backup
+    $SUDO cmp -s -n "$aura_sz" "$AURA" "$STAGE2" || die "$STAGE2 is not Aurora's Stage 2"
+    STAGE2_JUST_UPDATED=1
+}
+
 check_boot_chain() {
     say "Checking the boot chain"
     kernel=$(rpm -q kernel-aurora-core --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' | sort -V | tail -n 1)
-    # A host-only image would be fitted to the running Asahi kernel, not this one.
     $SUDO dracut -f --no-hostonly --kver "$kernel"
-    $SUDO test -s "/boot/vmlinuz-$kernel" || die "/boot/vmlinuz-$kernel is missing"
-    $SUDO test -s "/boot/initramfs-$kernel.img" || die "/boot/initramfs-$kernel.img is missing"
-    $SUDO test -d "/boot/dtb-$kernel" || die "/boot/dtb-$kernel is missing"
+    $SUDO test -s "$BOOT/vmlinuz-$kernel" || die "$BOOT/vmlinuz-$kernel is missing"
+    $SUDO test -s "$BOOT/initramfs-$kernel.img" || die "$BOOT/initramfs-$kernel.img is missing"
+    $SUDO test -d "$BOOT/dtb-$kernel" || die "$BOOT/dtb-$kernel is missing"
 
     case $($SUDO grubby --default-kernel) in
     *"/vmlinuz-$kernel") ;;
-    *) $SUDO grubby --set-default="/boot/vmlinuz-$kernel" ;;
+    *) $SUDO grubby --set-default="$BOOT/vmlinuz-$kernel" ;;
     esac
-    [ "$(readlink /boot/dtb)" = "dtb-$kernel" ] || $SUDO ln -sfn "dtb-$kernel" /boot/dtb
+    [ "$(readlink "$BOOT/dtb" 2>/dev/null || true)" = "dtb-$kernel" ] || $SUDO ln -sfn "dtb-$kernel" "$BOOT/dtb"
 
     pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
     pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+    pre_ac=$(stage2_hash "$ESP/aurora/boot-ctxr.bin")
+    pre_mc=$(stage2_hash "$ESP/m1n1/boot-ctxr.bin")
     run_stage2_updater
-    AURA=$(find_aura_bin) || die "Aurora Stage 2 binary not found"
-    STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "$AURA") || die "Stage 2 boot.bin not found on $ESP"
-    resolve_backup
-    # boot.bin starts with the Stage 2 binary, followed by device trees and U-Boot.
-    $SUDO cmp -s -n "$($SUDO stat -L -c %s "$AURA")" "$AURA" "$STAGE2" || die "$STAGE2 is not Aurora's Stage 2"
+    verify_stage2_written "$pre_a" "$pre_m" "$pre_ac" "$pre_mc"
+}
+
+check_alarm_boot_chain() {
+    say "Checking the boot chain"
+    kernel=$(pacman -Q linux-aurora | cut -d' ' -f2)
+    $SUDO mkinitcpio -p linux-aurora
+    $SUDO test -s "$BOOT/vmlinuz-linux-aurora" || die "$BOOT/vmlinuz-linux-aurora is missing"
+    $SUDO test -s "$BOOT/initramfs-linux-aurora.img" || die "$BOOT/initramfs-linux-aurora.img is missing"
+
+    $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram
+    $SUDO grub-mkconfig -o "$GRUB_CFG"
+    $SUDO grep -q 'vmlinuz-linux-aurora' "$GRUB_CFG" || die "$GRUB_CFG has no entry for linux-aurora"
+
+    pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
+    pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+    pre_ac=$(stage2_hash "$ESP/aurora/boot-ctxr.bin")
+    pre_mc=$(stage2_hash "$ESP/m1n1/boot-ctxr.bin")
+    run_stage2_updater
+    verify_stage2_written "$pre_a" "$pre_m" "$pre_ac" "$pre_mc"
+}
+
+check_debian_boot_chain() {
+    say "Checking the boot chain"
+    kernel=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*-aurora' 2>/dev/null |
+        awk -F'\t' '$1 == "install ok installed" { sub(/^linux-image-/, "", $2); print $2 }' | sort -V | tail -n 1)
+    [ -n "$kernel" ] || die "installed linux-image-*-aurora package not found"
+    if command -v dracut >/dev/null 2>&1; then
+        $SUDO dracut --force --no-hostonly "$BOOT/initrd.img-$kernel" "$kernel"
+    elif command -v update-initramfs >/dev/null 2>&1; then
+        $SUDO update-initramfs -u -k "$kernel"
+    else
+        die "neither dracut nor update-initramfs found"
+    fi
+    $SUDO test -s "$BOOT/vmlinuz-$kernel" || die "$BOOT/vmlinuz-$kernel is missing"
+    $SUDO test -s "$BOOT/initrd.img-$kernel" || die "$BOOT/initrd.img-$kernel is missing"
+
+    $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram
+    $SUDO update-grub
+    $SUDO grep -q "vmlinuz-$kernel" "$GRUB_CFG" || die "$GRUB_CFG has no entry for vmlinuz-$kernel"
+
+    pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
+    pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+    pre_ac=$(stage2_hash "$ESP/aurora/boot-ctxr.bin")
+    pre_mc=$(stage2_hash "$ESP/m1n1/boot-ctxr.bin")
+    run_stage2_updater
+    verify_stage2_written "$pre_a" "$pre_m" "$pre_ac" "$pre_mc"
 }
 
 finish() {
     stage2_rel=${STAGE2#"$ESP"/}
     backup_rel=${BACKUP#"$ESP"/}
-    cat <<EOF
+    case $DISTRO in
+    alarm)
+        cat <<EOF
+
+Done: linux-aurora $kernel with Aurora's Stage 2.
+
+Touch ID sets itself up on the next boot. Enroll with: fprintd-enroll
+EOF
+        if [ -n "$STAGE2_TRIAL" ]; then
+            printf '\nStage 2 trial armed at %s (committed automatically on next boot).\n' "${STAGE2_TRIAL#"$ESP"/}"
+        fi
+        cat <<EOF
+
+If the Mac doesn't boot Linux after this, boot macOS or recoveryOS, mount this
+install's EFI system partition and copy ${backup_rel:-m1n1/boot.bin.pre-aurora} over
+${stage2_rel:-m1n1/boot.bin} and EFI/BOOT/BOOTAA64.EFI.pre-aurora over EFI/BOOT/BOOTAA64.EFI.
+The previous kernel is saved in the GRUB menu for recovery.
+
+EOF
+        ;;
+    debian)
+        cat <<EOF
+
+Done: linux-image-$kernel with Aurora's Stage 2.
+
+Touch ID sets itself up on the next boot. Enroll with: fprintd-enroll
+EOF
+        if [ -n "$STAGE2_TRIAL" ]; then
+            printf '\nStage 2 trial armed at %s (committed automatically on next boot).\n' "${STAGE2_TRIAL#"$ESP"/}"
+        fi
+        cat <<EOF
+
+If the Mac doesn't boot Linux after this, boot macOS or recoveryOS, mount this
+install's EFI system partition and copy ${backup_rel:-m1n1/boot.bin.pre-aurora} over
+${stage2_rel:-m1n1/boot.bin} and EFI/BOOT/BOOTAA64.EFI.pre-aurora over EFI/BOOT/BOOTAA64.EFI.
+Your previous kernel remains in the GRUB menu for recovery.
+
+EOF
+        ;;
+    nixos)
+        cat <<EOF
+
+Done: switched NixOS ($NIXOS_DIR#$NIXOS_HOST) to Aurora NixOS.
+
+Previous NixOS generations and kernels remain in the GRUB menu for recovery
+(press Esc at boot, or run: sudo nixos-rebuild switch --rollback).
+If the Mac doesn't boot Linux after this, boot macOS or recoveryOS, mount this
+install's EFI system partition and copy ${backup_rel:-m1n1/boot.bin.pre-aurora} over
+${stage2_rel:-m1n1/boot.bin}.
+
+EOF
+        ;;
+    *)
+        cat <<EOF
 
 Done: kernel $kernel with Aurora's Stage 2.
 
 Touch ID sets itself up on the next boot. Enroll with: fprintd-enroll
+EOF
+        if [ -n "$STAGE2_TRIAL" ]; then
+            printf '\nStage 2 trial armed at %s (committed automatically on next boot).\n' "${STAGE2_TRIAL#"$ESP"/}"
+        fi
+        cat <<EOF
 
 If the Mac doesn't boot Linux after this, boot macOS or recoveryOS, mount this
 install's EFI system partition and copy ${backup_rel:-m1n1/boot.bin.pre-aurora} over
-${stage2_rel:-m1n1/boot.bin}. The Asahi kernel is still in the GRUB menu for repairs, but
+${stage2_rel:-m1n1/boot.bin}. The previous kernel is still in the GRUB menu for repairs, but
 its graphics don't work with Aurora's Mesa.
 
 EOF
+        ;;
+    esac
+    print_stub_handoff
 }
 
 reboot_now() {
@@ -325,31 +1703,74 @@ reboot_now() {
             ;;
         esac
     fi
-    # Aurora's Mesa needs Aurora's kernel, so new applications fail until then.
     $SUDO systemctl reboot || echo "Reboot as soon as you can with: systemctl reboot"
 }
 
 main() {
     YES=0
-    for arg in "$@"; do
-        case $arg in
+    DRY_RUN=0
+    while [ $# -gt 0 ]; do
+        case $1 in
         -y | --yes) YES=1 ;;
-        *) die "unknown option: $arg" ;;
+        -n | --dry-run) DRY_RUN=1 ;;
+        --flake)
+            shift
+            [ $# -gt 0 ] || die "--flake requires a DIR[#HOST] argument"
+            NIXOS_FLAKE_ARG=$1
+            ;;
+        --flake=*)
+            NIXOS_FLAKE_ARG=${1#--flake=}
+            [ -n "$NIXOS_FLAKE_ARG" ] || die "--flake requires a DIR[#HOST] argument"
+            ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *) die "unknown option: $1" ;;
         esac
+        shift
     done
 
     SUDO=
     [ "$(id -u)" = 0 ] || SUDO=sudo
 
     check_system
+    if [ "$DRY_RUN" = 1 ]; then
+        dry_run_summary
+        exit 0
+    fi
+
     confirm
     # sh reads this script from a pipe; keep child processes off it.
     exec </dev/null
     back_up_stage2
-    add_repository
-    switch_packages
-    drop_muvm_fex_rootfs
-    check_boot_chain
+    case $DISTRO in
+    alarm)
+        back_up_grub
+        back_up_alarm_kernel
+        add_alarm_repository
+        switch_alarm_packages
+        drop_muvm_fex_rootfs
+        check_alarm_boot_chain
+        ;;
+    debian)
+        back_up_grub
+        add_debian_repository
+        switch_debian_packages
+        drop_muvm_fex_rootfs
+        check_debian_boot_chain
+        ;;
+    nixos)
+        switch_nixos_sources
+        upgrade_nixos_system
+        ;;
+    *)
+        add_repository
+        switch_packages
+        drop_muvm_fex_rootfs
+        check_boot_chain
+        ;;
+    esac
     finish
     reboot_now
 }
