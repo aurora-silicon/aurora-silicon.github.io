@@ -685,6 +685,7 @@ class GravitySwitchPackages(unittest.TestCase):
         self.assertEqual(len(do_cmds), 1)
         do_cmd = do_cmds[0]
         self.assertIn('--setopt=protected_packages=', do_cmd)
+        self.assertIn('--setopt=clean_requirements_on_remove=False', do_cmd)
         self.assertIn('--allow-vendor-change', do_cmd)
         self.assertIn('--allowerasing', do_cmd)
         install_part, remove_part = do_cmd.split('--action=remove', 1)
@@ -757,6 +758,7 @@ class AlarmUpgradeFlow(unittest.TestCase):
             hook = grub_d / '41_aurora_previous_kernel'
             self.assertTrue(hook.is_file())
             self.assertEqual(hook.stat().st_mode & 0o111, 0o111)
+            self.assertIn('grub-mkrelpath', hook.read_text())
             self.assertIn('Previous Linux kernel ($PRIOR recovery)', hook.read_text())
 
     def test_switch_alarm_packages_installs_full_stack_and_presets_units(self):
@@ -1030,12 +1032,64 @@ class StubHandoffTests(unittest.TestCase):
                 self.assertNotIn('upgrade-stub', out)
 
     def test_case3_stub_27_2_and_b23_pair_is_silent(self):
+        for os_fw in ('27.2', '27.3 beta', '28.0 beta', '27.2.1 beta', '27.10'):
+            with self.subTest(os_fw=os_fw):
+                out = self.run_handoff({
+                    'aurora,os-fw-version': os_fw,
+                    'aura,stage1-version': 'v1.0.0b23',
+                    'aurora,aura-stage2-version': 'v1.0.0b23',
+                })
+                self.assertEqual(out.strip(), 'STATE=none|CMD=|CHAIN=aura')
+
+    def test_beta_sysfw_and_unparseable_fw_handling(self):
+        # 26.6.2 stub with 27.3 beta sysfw must NOT print "system firmware 27.2+ is required".
         out = self.run_handoff({
-            'aurora,os-fw-version': '27.2',
-            'aura,stage1-version': 'v1.0.0b23',
-            'aurora,aura-stage2-version': 'v1.0.0b23',
+            'aurora,os-fw-version': '26.6.2',
+            'aurora,system-fw-version': '27.3 beta',
         })
-        self.assertEqual(out.strip(), 'STATE=none|CMD=|CHAIN=aura')
+        self.assertIn('STATE=upgrade-stub|CMD=sudo aurora-stub upgrade-stub|', out)
+        self.assertNotIn('Update macOS first', out)
+
+        # 27.2 beta stub is pre-27.2 release -> upgrade-stub.
+        out = self.run_handoff({
+            'aurora,os-fw-version': '27.2 beta',
+            'aurora,system-fw-version': '27.2',
+        })
+        self.assertIn('STATE=upgrade-stub|CMD=sudo aurora-stub upgrade-stub|', out)
+
+        # Unparseable / empty firmware versions stay silent (unknown) with zero stderr.
+        for bad in ('unknown', '27.', '.2', '27..2', '27.beta'):
+            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as tmp:
+                dt = pathlib.Path(tmp) / 'chosen'
+                dt.mkdir()
+                (dt / 'aurora,os-fw-version').write_bytes(bad.encode() + b'\x00')
+                r = subprocess.run(
+                    ['/bin/sh', '-c', script_body() + f'\nDT_CHOSEN="{dt}"\nprint_stub_handoff\nprintf "STATE=%s\\n" "$STUB_OFFER"\n'],
+                    capture_output=True, text=True, check=True,
+                )
+                self.assertEqual(r.stderr, '')
+                self.assertEqual(r.stdout.strip(), 'STATE=unknown')
+
+    def test_post_upgrade_stage2_flag_avoids_stale_dt_stage2_offer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dt = pathlib.Path(tmp) / 'chosen'
+            dt.mkdir()
+            (dt / 'aurora,os-fw-version').write_bytes(b'27.2\x00')
+            (dt / 'aura,stage1-version').write_bytes(b'v1.0.0b23\x00')
+            (dt / 'aurora,aura-stage2-version').write_bytes(b'v1.0.0b22\x00')
+            out = subprocess.check_output(
+                ['/bin/sh', '-c', script_body() + f'\nDT_CHOSEN="{dt}"\nSTAGE2_JUST_UPDATED=1\nprint_stub_handoff\nprintf "STATE=%s\\n" "$STUB_OFFER"\n'],
+                text=True,
+            )
+            self.assertEqual(out.strip(), 'STATE=none')
+
+            # Older Stage 1 still gets the upgrade-aura offer even when Stage 2 was updated.
+            (dt / 'aura,stage1-version').write_bytes(b'v1.0.0b21\x00')
+            out = subprocess.check_output(
+                ['/bin/sh', '-c', script_body() + f'\nDT_CHOSEN="{dt}"\nSTAGE2_JUST_UPDATED=1\nprint_stub_handoff\nprintf "STATE=%s|CMD=%s\\n" "$STUB_OFFER" "$STUB_NEXT_CMD"\n'],
+                text=True,
+            )
+            self.assertIn('STATE=upgrade-aura|CMD=sudo aurora-stub upgrade-aura --version beta', out)
 
     def test_wording_uses_upgrade_never_convert(self):
         text = SCRIPT.read_text()

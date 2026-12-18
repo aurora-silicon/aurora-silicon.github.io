@@ -62,6 +62,7 @@ OFFER_TARGET_FW=27.2
 OFFER_TARGET_AURA=v1.0.0b23
 STAGE2=
 STAGE2_TRIAL=
+STAGE2_JUST_UPDATED=0
 BACKUP=
 STAGE2_UPDATER=
 BOOT_CHAIN=
@@ -333,21 +334,88 @@ read_dt_chosen() {
     return 1
 }
 
+# Compare macOS firmware versions (handles beta suffixes such as "27.3 beta").
+# Returns: 0 if $1 >= $2, 1 if $1 < $2, 2 if either value is unparseable.
+fw_cmp() {
+    raw_a=${1:-}
+    raw_b=${2:-}
+    while :; do
+        case $raw_a in " "* | "	"*) raw_a=${raw_a#?} ;; *) break ;; esac
+    done
+    while :; do
+        case $raw_a in *" " | *"	") raw_a=${raw_a%?} ;; *) break ;; esac
+    done
+    while :; do
+        case $raw_b in " "* | "	"*) raw_b=${raw_b#?} ;; *) break ;; esac
+    done
+    while :; do
+        case $raw_b in *" " | *"	") raw_b=${raw_b%?} ;; *) break ;; esac
+    done
+    [ -n "$raw_a" ] && [ -n "$raw_b" ] || return 2
+
+    a1=${raw_a%%.*}
+    a2_raw=0
+    a3_raw=0
+    case $raw_a in
+    *.*)
+        a_rest=${raw_a#*.}
+        a2_raw=${a_rest%%.*}
+        case $a_rest in
+        *.*) a3_raw=${a_rest#*.}; a3_raw=${a3_raw%%.*} ;;
+        esac
+        ;;
+    esac
+    a2=${a2_raw%%[!0-9]*}
+    a3=${a3_raw%%[!0-9]*}
+    a_beta=0
+    case $raw_a in
+    *[Bb][Ee][Tt][Aa]* | *[0-9][Bb][0-9]* | *[0-9][Bb]) a_beta=1 ;;
+    esac
+
+    b1=${raw_b%%.*}
+    b2_raw=0
+    b3_raw=0
+    case $raw_b in
+    *.*)
+        b_rest=${raw_b#*.}
+        b2_raw=${b_rest%%.*}
+        case $b_rest in
+        *.*) b3_raw=${b_rest#*.}; b3_raw=${b3_raw%%.*} ;;
+        esac
+        ;;
+    esac
+    b2=${b2_raw%%[!0-9]*}
+    b3=${b3_raw%%[!0-9]*}
+    b_beta=0
+    case $raw_b in
+    *[Bb][Ee][Tt][Aa]* | *[0-9][Bb][0-9]* | *[0-9][Bb]) b_beta=1 ;;
+    esac
+
+    [ -n "$a1" ] && [ -n "$a2" ] && [ -n "$a3" ] && [ -n "$b1" ] && [ -n "$b2" ] && [ -n "$b3" ] || return 2
+    case "$a1$a2$a3$b1$b2$b3" in
+    *[!0-9]*) return 2 ;;
+    esac
+
+    if [ "$a1" -gt "$b1" ]; then
+        return 0
+    elif [ "$a1" -lt "$b1" ]; then
+        return 1
+    elif [ "$a2" -gt "$b2" ]; then
+        return 0
+    elif [ "$a2" -lt "$b2" ]; then
+        return 1
+    elif [ "$a3" -gt "$b3" ]; then
+        return 0
+    elif [ "$a3" -lt "$b3" ]; then
+        return 1
+    elif [ "$a_beta" = 1 ] && [ "$b_beta" = 0 ]; then
+        return 1
+    fi
+    return 0
+}
+
 fw_ge() {
-    a1=${1%%.*}
-    case $1 in
-    *.*) a2=${1#*.}; a2=${a2%%.*} ;;
-    *) a2=0 ;;
-    esac
-    b1=${2%%.*}
-    case $2 in
-    *.*) b2=${2#*.}; b2=${b2%%.*} ;;
-    *) b2=0 ;;
-    esac
-    case "$a1$a2$b1$b2" in
-    "" | *[!0-9]*) return 1 ;;
-    esac
-    [ "$a1" -gt "$b1" ] || { [ "$a1" -eq "$b1" ] && [ "$a2" -ge "$b2" ]; }
+    fw_cmp "$1" "$2"
 }
 
 aura_ge_b23() {
@@ -405,7 +473,13 @@ detect_stub_handoff() {
 
     [ -n "$STUB_OS_FW" ] || return 0
 
-    if ! fw_ge "$STUB_OS_FW" "$OFFER_TARGET_FW"; then
+    os_cmp=0
+    fw_cmp "$STUB_OS_FW" "$OFFER_TARGET_FW" || os_cmp=$?
+    if [ "$os_cmp" -eq 2 ]; then
+        STUB_OFFER=unknown
+        STUB_NEXT_CMD=
+        return 0
+    elif [ "$os_cmp" -eq 1 ]; then
         STUB_OFFER=upgrade-stub
         STUB_NEXT_CMD="sudo aurora-stub upgrade-stub"
         return 0
@@ -421,7 +495,11 @@ detect_stub_handoff() {
     fi
 
     s2_ok=0
-    if [ -n "$aura_s2" ]; then
+    if [ "${STAGE2_JUST_UPDATED:-0}" = 1 ]; then
+        # Stage 2 on the ESP was just refreshed and verified in this run; the
+        # still-running boot's DT only reflects the pre-upgrade Stage 2.
+        s2_ok=1
+    elif [ -n "$aura_s2" ]; then
         aura_ge_b23 "$aura_s2" 1 && s2_ok=1
     elif [ -n "$m1n1_s2" ]; then
         aura_ge_b23 "$m1n1_s2" 0 && s2_ok=1
@@ -441,7 +519,12 @@ print_stub_handoff() {
     detect_stub_handoff
     case $STUB_OFFER in
     upgrade-stub)
-        if [ -n "$STUB_SYS_FW" ] && ! fw_ge "$STUB_SYS_FW" "$OFFER_TARGET_FW"; then
+        sys_cmp=2
+        if [ -n "$STUB_SYS_FW" ]; then
+            sys_cmp=0
+            fw_cmp "$STUB_SYS_FW" "$OFFER_TARGET_FW" || sys_cmp=$?
+        fi
+        if [ "$sys_cmp" -eq 1 ]; then
             cat <<EOF
 Boot stub upgrade available (macOS $STUB_OS_FW -> $OFFER_TARGET_FW + Aura $OFFER_TARGET_AURA Stage 1 & Stage 2).
 macOS system firmware $OFFER_TARGET_FW+ is required first (currently $STUB_SYS_FW).
@@ -921,12 +1004,18 @@ back_up_alarm_kernel() {
 #!/bin/sh
 set -e
 PRIOR="$prior_name"
+# Initramfs-only emergency recovery entry (pacman removes the old kernel's
+# /usr/lib/modules tree when linux-aurora replaces linux-asahi).
 [ -s "/boot/pre-aurora/vmlinuz-\$PRIOR" ] || exit 0
 boot_uuid=\$(grub-probe --target=fs_uuid /boot 2>/dev/null || true)
 root_uuid=\$(grub-probe --target=fs_uuid / 2>/dev/null || true)
-prefix=/pre-aurora
-if [ -n "\$boot_uuid" ] && [ "\$boot_uuid" = "\$root_uuid" ]; then
-    prefix=/boot/pre-aurora
+# grub-mkrelpath handles both a separate /boot partition and btrfs subvolumes.
+prefix=\$(grub-mkrelpath /boot/pre-aurora 2>/dev/null || true)
+if [ -z "\$prefix" ]; then
+    prefix=/pre-aurora
+    if [ -n "\$boot_uuid" ] && [ "\$boot_uuid" = "\$root_uuid" ]; then
+        prefix=/boot/pre-aurora
+    fi
 fi
 # Carry root=/rootflags=/cryptdevice=/rd.luks.* args from the running boot so
 # btrfs subvolumes and LUKS-encrypted roots boot cleanly in recovery.
@@ -1140,7 +1229,8 @@ switch_packages() {
         gravity_remove=$(installed_rpms $GRAVITY_REMOVE_CANDIDATES)
         if [ -n "$gravity_remove" ]; then
             # shellcheck disable=SC2086
-            $SUDO dnf -y --refresh --setopt=protected_packages= --allow-vendor-change \
+            $SUDO dnf -y --refresh --setopt=protected_packages= \
+                --setopt=clean_requirements_on_remove=False --allow-vendor-change \
                 do --allowerasing --action=install $PACKAGES $extra --action=remove $gravity_remove
         else
             # shellcheck disable=SC2086
@@ -1439,6 +1529,7 @@ verify_stage2_written() {
                 die "$ESP/$trial_rel is not Aurora's Stage 2"
             STAGE2_TRIAL="$ESP/$trial_rel"
             STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "$AURA" "$pre_ac" "$pre_mc" || true)
+            STAGE2_JUST_UPDATED=1
             resolve_backup
             return 0
         fi
@@ -1448,6 +1539,7 @@ verify_stage2_written() {
         die "Stage 2 image not found on $ESP"
     resolve_backup
     $SUDO cmp -s -n "$aura_sz" "$AURA" "$STAGE2" || die "$STAGE2 is not Aurora's Stage 2"
+    STAGE2_JUST_UPDATED=1
 }
 
 check_boot_chain() {
