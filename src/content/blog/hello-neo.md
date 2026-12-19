@@ -157,7 +157,7 @@ Native games using Vulkan/OpenGL run great.
 
 When it comes to Windows games, they'd usually run under Wine and FEX, and well, muvm for 4 KiB page size. That's a recipe for disaster on a device like Neo! Running a VM on 8 GB of RAM is crippling. And exactly as expected, Portal 2 ran like crap on it.
 
-I looked further into it. Rosetta on macOS supports 4 KiB page size for apps. Hmm. Hardware clearly supports it. Kernel must be 16 KiB page size because of hardware interfaces like GPU, but userspace has no such restrictions, and clearly, Rosetta does just fine?
+I looked further into it. Rosetta on macOS supports 4 KiB page size for apps, and Nick Chan[^nick] confirmed the hardware supports per-process page sizes. Kernel must be 16 KiB page size because of hardware interfaces like GPU, but userspace has no such restrictions, and clearly, Rosetta does just fine?
 
 The Linux kernel, however, supports a single page size that you pick at build time. But you have to be ambitious! So we set out on an adventure to add support for what I coined "mixed userspace ABI". A 16 KiB kernel should be able to run both 16 KiB and 4 KiB userspace processes, if the hardware permits. But this breaks a lot of assumptions in the kernel, and AI was exactly the kind of tool to relentlessly work on this feature, test it thoroughly, and review it. Not only that, we also made sure it supports AArch32 and 64 KiB kernels to allow 64, 16, 4 KiB userspace support. It's a well executed series of patches for Linux kernel memory management in general that we plan to upstream. For now, it's available as an experimental option in the kernel (`CONFIG_ARM64_USER4K_EXPERIMENTAL`) and you pick 4 KiB per process with our `userpages` launcher.
 
@@ -183,7 +183,7 @@ Yes, we added hardware ray tracing extensions as well as native mesh shading!
 
 ## x86 emulation is rough
 
-[FEX does an incredible job](https://fex-emu.com/Scourge-of-emulation/). On M1/M2/M3 we're able to enable TSO (Total Store Ordering) which lets FEX do more efficient x86 emulation since memory semantics of x86 are pretty much built into the CPU and just need to be enabled (Rosetta uses it). But since M4, Apple has locked that sysreg. So it's no longer available under raw boot on M4 and later, including A18 Pro.
+[FEX does an incredible job](https://fex-emu.com/Scourge-of-emulation/). On M1/M2/M3 we're able to enable TSO (Total Store Ordering) which lets FEX do more efficient x86 emulation since memory semantics of x86 are pretty much built into the CPU and just need to be enabled (Rosetta uses it). But since M4, Apple has locked that sysreg. So it's no longer available under raw boot on M4 and later, including A18 Pro. (And as Nick Chan pointed out, Apple Silicon aliases FEAT_LRCPC to the older atomic instructions, so it performs terribly and isn't a viable replacement for hardware TSO.)
 
 But worry not! We're developing [Aura](https://github.com/aurora-silicon/aura), a new boot loader based on m1n1 that can run in normal boot mode. KVM support for Linux guests is still there, and since the virtual FIQ timer register is unlocked, VMs work fine. The HACR bits can be reconfigured too, which fixes Windows VMs that are otherwise broken. Yep, it unlocks ACTLR_EL1 too, which turns on the CPU features Rosetta uses for fast x86 emulation (TSO, APFLG, AFP and PRSV, more on these below) :D
 
@@ -215,7 +215,7 @@ The padding does force a hard choice. We can't map too much of this space, becau
 
 ## Rosetta has more tricks than TSO
 
-TSO isn't the only thing Rosetta leans on. Apple's cores hide a few more x86 helpers behind implementation-defined (impdef) bits.
+TSO isn't the only thing Rosetta leans on. Apple's cores hide a few more x86 helpers behind implementation-defined (impdef) bits, which Nick pointed us to along with how the related sysregs behave.
 
 - **APFLG** makes ordinary `ADDS`/`SUBS`/`CMP` also compute x86's parity and adjust flags (PF and AF) into two spare bits of the NZCV register
 - **AFP** switches the FPU to x86 SSE behavior (NaNs, min/max, and DAZ/FTZ for denormals)
@@ -248,7 +248,7 @@ Hardware TSO does even more. On the same Mac, compared with FEX's software TSO:
 
 With both, FEX runs compression workloads at 85-92% of native arm64 speed, and Python, SQLite and Lua at 70-75%.
 
-M3 and later, including Neo's A18 Pro, have Arm's own FEAT_AFP, which covers the floating-point part, so on Neo the two Apple bits that matter are TSO and APFLG. Like the rest of Apple's bits above, both live in ACTLR_EL1, which is locked under raw boot on M4 and later (Neo included). Aura unlocks it.
+M3 and later, including Neo's A18 Pro, have Arm's own FEAT_AFP, which replaces both AFP and PRSV, so on Neo the two Apple bits that matter are TSO and APFLG. Like the rest of Apple's bits above, both live in ACTLR_EL1, which is locked under raw boot on M4 and later (Neo included). Aura unlocks it.
 
 All in all, we believe TSO and APFLG support and native 4 KiB userspace processes without `muvm` will be huge for gaming on Linux on Apple Silicon. We're also going to keep optimizing our drivers to ensure a smooth experience all across the board.
 
@@ -292,7 +292,7 @@ How do we start? Let's look at what we've got here. Asahi supports at least `s2i
 
 If you ask an agent to do this, it will try cutting corners like this. But the real deal is deep sleep that macOS does. We _have_ to learn how it does that and just implement it in Linux!
 
-My initial goal was to get macOS running under the hypervisor. We already had that using an SPTM emulator - but I wanted to redo it for the sake of a cleaner approach. In normal boot mode, GXF is unlocked and hardware SPRR is available. We can set up GXF and have real GL2 going in Aura. It took about 2 days to get this thing going, and here is the new approach in a nutshell:
+My initial goal was to get macOS running under the hypervisor. We already had that using an SPTM emulator - but I wanted to redo it for the sake of a cleaner approach. In normal boot mode, GXF is unlocked and hardware SPRR is available, and as Nick noted, Apple Silicon's nested virtualization supports the private ISA features needed to virtualize the entire macOS stack including real SPTM. We can set up GXF and have real GL2 going in Aura. It took about 2 days to get this thing going, and here is the new approach in a nutshell:
 
 - Instead of emulating SPTM, we run the real SPTM binary, virtualized at GL1 (as we run XNU at EL1 under hypervisor)
 - Using nested virtualization, we can make XNU think it's running in EL2 normally, and SPTM think it's in GL2 but both are physically in EL1 and GL1 respectively
@@ -307,8 +307,8 @@ I was stuck there for some time until I realized one thing: when committing slee
 
 - Tells all coprocessors to shut down / sleep, so they stop cleanly
 - Arms a 5 s watchdog in the AON (always-on) domain, which resets the machine if it doesn't reach a proper sleep state
-- Commits the sleep which is essentially a few PMU writes, arms wake sources (it's just like a filter, what can wake up the AP) + sets `S3_5_C15_C6_2` bits 0 and 63 to enable deep WFI, then all cores just do WFI
-- PMU cuts off the power rail to the SoC after the cluster is down in deep WFI
+- Commits the sleep which is essentially a few PMIC (what Apple calls the PMU) writes, arms wake sources (it's just like a filter, what can wake up the AP) + sets `S3_5_C15_C6_2` bits 0 and 63 to enable deep WFI, then all cores just do WFI
+- PMIC cuts off the power rail to the SoC after the cluster is down in deep WFI
 
 Essentially, most of the things which can be powered off, go off. What needs to stay awake are explicitly AON domains so we don't touch them. A lot of coprocessors like MTP (which can wake the AP), AOP, etc. are always on, and some USB domains with an `_AON` suffix stay on for purposes like wake from USB.
 
@@ -320,9 +320,9 @@ There's more going on behind the scenes. On wake, a reconfig engine restores SoC
 
 Now that we could trace what macOS does to commit sleep and to wake, we could implement deep sleep in Linux. That was pretty much it, but agents still miss a lot of the little things. I'm glad I hand held them, otherwise it would have taken way longer. There are many little gotchas. Linux doesn't talk to everything macOS does, and skips many messages it doesn't need. After wiring up all of those fixes in each driver to implement a suspend / wake sequence for all coprocessors, and all the MMIO to properly restore state, everything just works. The system goes to real deep sleep, and it wakes up perfectly.
 
-How did I automate most of this? `sudo pmset relative wake 10 && pmset sleepnow`! This lets you schedule a wakeup in X seconds (X = 10) and make the system sleep, on macOS. Under the hood, it writes to the PMU, so by tracing the PMU, I figured out how to replicate it on Linux as well. There are some other useful pmset options, like disabling Wi-Fi wake, to get clean, interruption-free measurements.
+How did I automate most of this? `sudo pmset relative wake 10 && pmset sleepnow`! This lets you schedule a wakeup in X seconds (X = 10) and make the system sleep, on macOS. Under the hood, it writes to the PMIC, so by tracing the PMIC, I figured out how to replicate it on Linux as well. There are some other useful pmset options, like disabling Wi-Fi wake, to get clean, interruption-free measurements.
 
-There were some painful things when doing bring-up on the Linux side. At first the ANS (NVMe controller) firmware would not talk, but that was because of missing GPIO state save/restore across suspend. Then it wouldn't train PCIe links due to, again, state not being restored. Debugging the vague silent errors or errors that make no sense in firmware was tricky. Another interesting bit here is that sleeping PMP or `gfx`/`gfx1` is a one-shot thing and they never come back until a full SoC power reset that PMU does on deep suspend. But I think this might be a way to improve GPU iteration times too, if GFX firmware crashes, could we just sleep and wake to fresh GFX? Not sure, maybe.
+There were some painful things when doing bring-up on the Linux side. At first the ANS (NVMe controller) firmware would not talk, but that was because of missing GPIO state save/restore across suspend. Then it wouldn't train PCIe links due to, again, state not being restored. Debugging the vague silent errors or errors that make no sense in firmware was tricky. Another interesting bit here is that sleeping PMP or `gfx`/`gfx1` is a one-shot thing and they never come back until a full SoC power reset that PMIC does on deep suspend. But I think this might be a way to improve GPU iteration times too, if GFX firmware crashes, could we just sleep and wake to fresh GFX? Not sure, maybe.
 
 Neo now averages 0.05 W in sleep, down from 1.4 W, about 1/28 of the previous draw. Yeah, that's a pretty damn big difference and a huge deciding factor whether you would ever put Linux on your MacBook or not.
 
@@ -375,4 +375,5 @@ More to come!
 [^jonathan]: Jonathan Goyvaerts, [jgoyvaerts](https://github.com/jgoyvaerts) on GitHub.
 [^michal]: Michal S., mchalunderscore.
 [^saku]: Saku, whose proof-of-concept scripts are the basis of our speaker tuning extraction.
+[^nick]: Nick Chan ([asdfugil](https://github.com/asdfugil) on GitHub), who shared Apple Silicon hardware facts (without looking at our code) around per-process page sizes, Rosetta CPU features, system registers, FEAT_LRCPC behavior, and virtualizing SPTM via nested virtualization.
 [^gpubench]: Benchmarks and results will be published in [aurora-silicon/gpubench](https://github.com/aurora-silicon/gpubench).
