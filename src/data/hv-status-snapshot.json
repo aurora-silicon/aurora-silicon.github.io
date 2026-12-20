@@ -3081,13 +3081,13 @@
     "secure-boot": {
      "state": "partial",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j313.md#secure-boot",
-     "date": "2026-12-17",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j313/20261217-secure-boot-baseline.md",
+     "date": "2026-12-19",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j313/20261219-272-secure-boot-enforce.md",
      "issue": "https://github.com/aurora-silicon/aurora-platform/issues/57",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j313/20261217-secure-boot-baseline.md",
-     "kernel": "7.3.0-10-aurora",
-     "aura": "1.0.0b21-g500e5111",
-     "note": "Sys fw 27.2, saved Debian Testing default: aurora,boot-security-v1 with 5 measurements (measurement@0..4), flavour=dev, policy=off, uefi-secure-boot=off, lockdown=[none], SecureBoot=0 SetupMode=1; enforcement pending.",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j313/20261219-272-secure-boot-enforce.md",
+     "kernel": "87d21ba7",
+     "aura": "1.0.0b23",
+     "note": "Sys fw 27.2; full enforcing chain proven on Debian 7.3.0-10-aurora (7.3.0-21, rtb-1 87d21ba7) via guarded aura-try (Aura v1.0.0b23 11f47bfd SECBOOT=enforce secure + owner TEST keys + signed UKI + aurora.vendorfw digest): SecureBoot=1, SetupMode=0, lockdown=[integrity], uefi_secure_boot=enforcing, 23/23 DMA IOMMU, signed addon verified, unsigned/stranger addons rejected, 7/7 runtime refusals + signed dummy.ko control PASS, all 4 negative trials refused & self-reverted (34.8-41.8 s), re-signed tampered DTB control PASS (51.6 s), stock restored bit-for-bit (failed=0). Kept partial pending M1 attestation-verifier (aaBlob) policy decision (aurora-platform#57).",
      "matches_pin": false
     },
     "device-security": {
@@ -4895,13 +4895,13 @@
     "secure-boot": {
      "state": "partial",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j274.md#secure-boot",
-     "date": "2026-12-17",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j274/20261217-secure-boot-baseline.md",
+     "date": "2026-12-19",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j274/20261219-272-secure-boot-enforce.md",
      "issue": "https://github.com/aurora-silicon/aurora-platform/issues/57",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j274/20261217-secure-boot-baseline.md",
-     "kernel": "7.3.0-10-aurora",
-     "aura": "1.0.0b21-g500e5111",
-     "note": "Sys fw 27.2, saved Debian Testing default: aurora,boot-security-v1 with 5 measurements (measurement@0..4), flavour=dev, policy=off, uefi-secure-boot=off, lockdown=[none], SecureBoot=0 SetupMode=1; enforcement pending.",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j274/20261219-272-secure-boot-enforce.md",
+     "kernel": "87d21ba7",
+     "aura": "1.0.0b23",
+     "note": "Sys fw 27.2; full enforcing chain proven on Debian 7.3.0-10-aurora (7.3.0-21, rtb-1 87d21ba7) via guarded aura-try (Aura v1.0.0b23 11f47bfd SECBOOT=enforce secure + owner TEST keys + signed UKI + aurora.vendorfw digest): SecureBoot=1, SetupMode=0, lockdown=[integrity], uefi_secure_boot=enforcing, 22/22 DMA IOMMU, signed addon verified, unsigned/stranger addons rejected, 7/7 runtime refusals + signed dummy.ko control PASS, all 4 negative trials refused & self-reverted (48.8-56.8 s), re-signed tampered DTB control PASS (58.9 s), stock restored bit-for-bit (failed=0). Kept partial pending M1 attestation-verifier (aaBlob) policy decision (aurora-platform#57).",
      "matches_pin": false
     },
     "device-security": {
@@ -6271,9 +6271,9 @@
    ],
    "counts": {
     "working": 43,
-    "partial": 4,
+    "partial": 3,
     "broken": 1,
-    "untested": 3,
+    "untested": 4,
     "na": 1,
     "applicable": 51,
     "working_on_pin": 0,
@@ -6804,7 +6804,7 @@
      "matches_pin": false
     },
     "boot-kbd-usb": {
-     "state": "partial",
+     "state": "untested",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j473.md#boot-kbd-usb",
      "date": "2026-12-18",
      "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261218-saved-boot.md#usb-keyboard",
@@ -6812,7 +6812,7 @@
      "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j473/20261218-saved-boot.md#usb-keyboard",
      "kernel": "07adaadd88ab",
      "aura": "dev-8785b07e4bf4",
-     "note": "27.2 stub, saved default. No usb_start bootstage marker. U-Boot 118 trial booted with USB hubs intact. Direct and docked GRUB keypresses still untested.",
+     "note": "27.2 stub, saved default. No usb_kbd mark. The separate U-Boot 118 hub check provides no paired keyboard registration or GRUB navigation result.",
      "matches_pin": false
     }
    }
@@ -17604,14 +17604,14 @@
     "desktop-smooth"
    ],
    "counts": {
-    "working": 54,
-    "partial": 2,
+    "working": 55,
+    "partial": 1,
     "broken": 2,
     "untested": 12,
     "na": 0,
     "applicable": 70,
     "working_on_pin": 0,
-    "stale_working": 54
+    "stale_working": 55
    },
    "features": {
     "boot": {
@@ -17869,15 +17869,14 @@
      "matches_pin": false
     },
     "secure-boot": {
-     "state": "partial",
+     "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j813.md#secure-boot",
-     "date": "2026-12-17",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j813/20261217-secure-boot-baseline.md",
-     "issue": "https://github.com/aurora-silicon/aurora-platform/issues/57",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j813/20261217-secure-boot-baseline.md",
-     "kernel": "7.3.0-10-aurora",
-     "aura": "1.0.0b21.3-ga50b4a4c",
-     "note": "Sys fw 27.2, saved Debian Testing default: aurora,boot-security-v1 with 5 measurements (measurement@0..4), flavour=dev, policy=off, uefi-secure-boot=off, lockdown=[none], SecureBoot=0 SetupMode=1; enforcement pending.",
+     "date": "2026-12-19",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j813/20261219-272-secure-boot-enforce.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j813/20261219-272-secure-boot-enforce.md",
+     "kernel": "87d21ba7",
+     "aura": "1.0.0b23",
+     "note": "Sys fw 27.2; full enforcing chain proven on Debian 7.3.0-10-aurora (7.3.0-21, rtb-1 87d21ba7) via guarded aura-try (Aura v1.0.0b23 11f47bfd SECBOOT=enforce secure + owner TEST keys + signed UKI + aurora.vendorfw digest): SecureBoot=1, SetupMode=0, lockdown=[integrity], uefi_secure_boot=enforcing, 30/30 DMA IOMMU, signed addon verified, unsigned/stranger addons rejected (bad-signature), 7/7 runtime refusals + signed dummy.ko control PASS. All 4 negative trials (unsigned/stranger/tampered UKI, tampered Stage 2 payload) refused & self-reverted cleanly (30.4-51.6 s); re-signed tampered DTB control booted cleanly (46.2 s). Stock boot-ctxr.bin & GRUB restored bit-for-bit (failed=0).",
      "matches_pin": false
     },
     "device-security": {
@@ -18327,9 +18326,9 @@
    ],
    "counts": {
     "working": 8,
-    "partial": 0,
+    "partial": 1,
     "broken": 0,
-    "untested": 62,
+    "untested": 61,
     "na": 0,
     "applicable": 70,
     "working_on_pin": 0,
@@ -18356,6 +18355,18 @@
      "kernel": "5c54ae5ad223",
      "aura": "1.0.0b20",
      "note": "eDP-1 2880x1864@60; brightnessctl 55/250/500 readback and DPMS off/on via niri worked; SMC total power follows brightness (0.676 W off to 9.63 W at 500/500).",
+     "matches_pin": false
+    },
+    "camera": {
+     "state": "partial",
+     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j815.md#camera",
+     "date": "2026-12-20",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j815/20261220-camera-pr7008-pr7056.md",
+     "issue": "https://github.com/aurora-silicon/linux/issues/7057",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j815/20261220-camera-pr7008-pr7056.md",
+     "kernel": "38465f177e24",
+     "aura": "1.0.0b23",
+     "note": "Works on J815 starting with linux PR #7008 (meta_exposure + fps60: 60.14 fps, live gain/exposure) and PR #7056 (clean IMX958 16:9/4:3 crops + 1280x960 preset9). Marked partial until merged and H17 AlgoCtrl crash under slow-consumer buffer starvation (#7057) is addressed; aurora-camera-denoise masked (no H17 ANE model yet).",
      "matches_pin": false
     },
     "wifi": {
@@ -18510,14 +18521,14 @@
     "desktop-smooth"
    ],
    "counts": {
-    "working": 39,
-    "partial": 11,
+    "working": 40,
+    "partial": 13,
     "broken": 0,
-    "untested": 26,
+    "untested": 23,
     "na": 0,
     "applicable": 76,
     "working_on_pin": 0,
-    "stale_working": 39
+    "stale_working": 40
    },
    "features": {
     "boot": {
@@ -18600,13 +18611,13 @@
     "ext-display": {
      "state": "partial",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j704.md#ext-display",
-     "date": "2026-12-06",
-     "evidence": "https://github.com/wyr1028/j704-m5-linux-report/blob/945c80b/evidence/display-20261206/README.txt",
+     "date": "2026-12-20",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j704/20261220-o1vega-87d21ba7.md",
      "issue": "https://github.com/aurora-silicon/linux/issues/4774",
-     "url": "https://github.com/wyr1028/j704-m5-linux-report/blob/945c80b/evidence/display-20261206/README.txt",
-     "kernel": "1675a62307d2a1033e06be35d8b2a97b06600701",
-     "aura": "1.0.0b19",
-     "note": "USB-C to DisplayPort drives an HKC IG27Q at 2560x1440 120/144 Hz, but window dragging is visibly choppy. At 120 Hz the drag capture's submission interval was median 16.352 ms, P95 33.675 ms; callback timing is not an independent physical scanout measurement. KWin uses the M5 GPU. Native HDMI and multiple external displays remain untested.",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j704/20261220-o1vega-87d21ba7.md",
+     "kernel": "87d21ba70286a32ecef3ab0d64bebcfa9a997ac1",
+     "aura": "1.0.0b23",
+     "note": "Stub 27.2. Native HDMI 1920x1080 at 144 Hz, hardware cursor and smooth Hyprland dragging. Prior USB-C DP/KWin stutter remains open.",
      "matches_pin": false
     },
     "hdmi-out": {
@@ -18685,6 +18696,17 @@
      "kernel": "b06c27f1b913f0993baccfb5a29d00a80d2e64f1",
      "aura": "1.0.0b23",
      "note": "speakerguardd-v2 1.0.0alpha.2-36 + aurora-audio 4.1.aurora2-32 (sgv2.voicing.j704) 440 Hz playback passed with Speaker protection granted/withdrawn",
+     "matches_pin": false
+    },
+    "headphones": {
+     "state": "working",
+     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j704.md#headphones",
+     "date": "2026-12-20",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j704/20261220-o1vega-87d21ba7.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j704/20261220-o1vega-87d21ba7.md",
+     "kernel": "87d21ba70286a32ecef3ab0d64bebcfa9a997ac1",
+     "aura": "1.0.0b23",
+     "note": "Stub 27.2. PipeWire auto-switch and 3.5 mm playback passed.",
      "matches_pin": false
     },
     "mics": {
@@ -18806,6 +18828,28 @@
      "kernel": "b06c27f1b913f0993baccfb5a29d00a80d2e64f1",
      "aura": "1.0.0b23",
      "note": "AC online, 19 cycles, ~99.7% capacity, charge_control_end_threshold=80 enforced",
+     "matches_pin": false
+    },
+    "magsafe": {
+     "state": "partial",
+     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j704.md#magsafe",
+     "date": "2026-12-20",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j704/20261220-o1vega-87d21ba7.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j704/20261220-o1vega-87d21ba7.md",
+     "kernel": "87d21ba70286a32ecef3ab0d64bebcfa9a997ac1",
+     "aura": "1.0.0b23",
+     "note": "Stub 27.2. Charging and amber LED passed. Green LED untested.",
+     "matches_pin": false
+    },
+    "usb-pd": {
+     "state": "partial",
+     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j704.md#usb-pd",
+     "date": "2026-12-20",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j704/20261220-o1vega-87d21ba7.md",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j704/20261220-o1vega-87d21ba7.md",
+     "kernel": "87d21ba70286a32ecef3ab0d64bebcfa9a997ac1",
+     "aura": "1.0.0b23",
+     "note": "Stub 27.2. Direct charging on all 3 ports. HP TB3 dock passthrough failed. Fast charge and power to devices untested.",
      "matches_pin": false
     },
     "power-profiles": {
@@ -19167,14 +19211,14 @@
     "desktop-smooth"
    ],
    "counts": {
-    "working": 49,
-    "partial": 9,
+    "working": 52,
+    "partial": 8,
     "broken": 3,
-    "untested": 18,
+    "untested": 16,
     "na": 0,
     "applicable": 79,
     "working_on_pin": 0,
-    "stale_working": 49
+    "stale_working": 52
    },
    "features": {
     "boot": {
@@ -19318,6 +19362,18 @@
      "note": "OS FW 27.2 / Aura 1.0.0b21: AppleJ714Mic HQAI default / LP hidden; aurora-diag mic-standard 14/14 PASS (output sinks kept Volume 0.00 MUTED).",
      "matches_pin": false
     },
+    "mic-lid-disconnect": {
+     "state": "partial",
+     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j714s.md#mic-lid-disconnect",
+     "date": "2026-12-19",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-mic-lid-disconnect.txt",
+     "issue": "https://github.com/aurora-silicon/speakerguardd/issues/433",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-mic-lid-disconnect.txt",
+     "kernel": "e5ad5200035c3c17ee2f90e7a7be6af5b41b91c0",
+     "aura": "1.0.0b21.3",
+     "note": "OS FW 27.2 / stub 27.2: lid close turns Internal Mic Jack off and capture goes silent; on reopen the jack comes back on, but a stream started before close stays silent (2/2). A new stream works.",
+     "matches_pin": false
+    },
     "camera": {
      "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j714s.md#camera",
@@ -19330,14 +19386,14 @@
      "matches_pin": false
     },
     "capture-privacy-overlay": {
-     "state": "partial",
+     "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j714s.md#capture-privacy-overlay",
-     "date": "2026-12-15",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261216-8537edfa-wave2.log",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261216-8537edfa-wave2.log",
-     "kernel": "8537edfad77b4630dee9668293cc67d10619ee74",
-     "aura": "1.0.0b21",
-     "note": "OS FW 27.2 / Aura 1.0.0b21: kernel capture_privacy active (mode 1 strict, style auto, panel off: revoke, camera: auto); Hyprland desktop on ALARM (GNOME visual overlay not exercised).",
+     "date": "2026-12-19",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-capture-privacy-overlay.txt",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-capture-privacy-overlay.txt",
+     "kernel": "e5ad5200035c3c17ee2f90e7a7be6af5b41b91c0",
+     "aura": "1.0.0b21.3",
+     "note": "OS FW 27.2, GNOME Wayland, capture_privacy mode 0 (desktop indicator): the GNOME top-bar mic indicator showed for pw-record and Meet; the camera indicator showed while Snapshot streamed through PipeWire and cleared when it closed. Chrome by default reads /dev/video0 directly, so GNOME shows no camera indicator for it. The kernel overlay (capture_privacy mode=1) was not re-run on GNOME.",
      "matches_pin": false
     },
     "center-stage": {
@@ -19420,14 +19476,14 @@
      "matches_pin": false
     },
     "touchid-internal": {
-     "state": "partial",
+     "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j714s.md#touchid-internal",
-     "date": "2026-12-15",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261216-8537edfa-validation.log",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261216-8537edfa-validation.log",
-     "kernel": "8537edfad77b4630dee9668293cc67d10619ee74",
-     "aura": "1.0.0b21",
-     "note": "OS FW 27.2 / Aura 1.0.0b21: /dev/sep-bio present, spi:mesa-fingerprint bound, aurora-diag reports 1 user enrolled and pam_fprintd configured; interactive finger touch not exercised remotely.",
+     "date": "2026-12-19",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-touchid.txt",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-touchid.txt",
+     "kernel": "e5ad5200035c3c17ee2f90e7a7be6af5b41b91c0",
+     "aura": "1.0.0b21.3",
+     "note": "OS FW 27.2: enrolled a finger with fprintd, verify matched and a different finger was rejected; sudo and the GNOME lock screen unlocked by finger; after a reboot the enrolment was restored and matched again (aurora-sep 22/22 PASS). Polkit and suspend not tested.",
      "matches_pin": false
     },
     "sep": {
@@ -19454,15 +19510,14 @@
      "matches_pin": false
     },
     "device-security": {
-     "state": "partial",
+     "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j714s.md#device-security",
-     "date": "2026-12-17",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261217-device-security.md",
-     "issue": "https://github.com/aurora-silicon/linux/issues/4021",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261217-device-security.md",
-     "kernel": "7.3.0-m5-pr67 #171",
-     "aura": "1.0.0b21",
-     "note": "27.2 stub on saved Arch Linux ARM. Isolated fwupdtool reported 15 distinct attributes including six Apple checks. GNOME Settings 50.4-1 installed. Daemon and panel reporting unverified.",
+     "date": "2026-12-19",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-device-security.txt",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-device-security.txt",
+     "kernel": "e5ad5200035c3c17ee2f90e7a7be6af5b41b91c0",
+     "aura": "1.0.0b21.3",
+     "note": "OS FW 27.2, stock fwupd 2.1.10-2.4 (D-Bus activated) + gnome-control-center-aurora 51.1: the live GNOME Settings Device Security panel listed the same 17 checks as fwupdmgr, including the Apple SEP and Stage 1 manifest checks. Linux Swap reads Not Encrypted although the swap file is inside LUKS.",
      "matches_pin": false
     },
     "smc": {
@@ -19848,6 +19903,18 @@
      "kernel": "8537edfad77b4630dee9668293cc67d10619ee74",
      "aura": "1.0.0b21",
      "note": "OS FW 27.2 / Aura 1.0.0b21: Geekbench 6.7.1 Preview Linux/AArch64 GPU Vulkan PASS on Apple M5 Pro (G17S B1, Borealis Mesa 27.0.0-devel, 8/8 workloads, 0 faults; OpenCL/rusticl not installed on ALARM); log https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261216-8537edfa-wave2.log.",
+     "matches_pin": false
+    },
+    "desktop-smooth": {
+     "state": "partial",
+     "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j714s.md#desktop-smooth",
+     "date": "2026-12-19",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-desktop-smooth.md",
+     "issue": "https://github.com/aurora-silicon/linux/pull/5668",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j714s/20261219-e5ad5200-desktop-smooth.md",
+     "kernel": "e5ad5200035c3c17ee2f90e7a7be6af5b41b91c0",
+     "aura": "1.0.0b21.3",
+     "note": "OS FW 27.2, GNOME 51.1 Wayland: internal 120 Hz VRR 119.65 Hz (2 >1.5p), 118.2 Hz with pointer motion; external Dell 4K60 over DP 59.79 Hz still, but 50.9-54.9 Hz (9-18 % frames doubled) while the mouse moves. HW cursor disabled (software cursor). glmark2 12483 FPS. KDE not tested.",
      "matches_pin": false
     }
    }
@@ -21710,14 +21777,14 @@
     "desktop-smooth"
    ],
    "counts": {
-    "working": 45,
-    "partial": 2,
+    "working": 46,
+    "partial": 1,
     "broken": 2,
     "untested": 10,
     "na": 1,
     "applicable": 59,
     "working_on_pin": 0,
-    "stale_working": 45
+    "stale_working": 46
    },
    "features": {
     "boot": {
@@ -21905,15 +21972,15 @@
      "matches_pin": false
     },
     "secure-boot": {
-     "state": "partial",
+     "state": "working",
      "page": "https://github.com/aurora-silicon/hardware-validation/blob/main/Boards/j873g.md#secure-boot",
-     "date": "2026-12-17",
-     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j873g/20261217-secure-boot-baseline.md",
+     "date": "2026-12-19",
+     "evidence": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j873g/20261219-272-secure-boot-enforce.md",
      "issue": "https://github.com/aurora-silicon/aurora-platform/issues/57",
-     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j873g/20261217-secure-boot-baseline.md",
-     "kernel": "7.3.0-10-aurora",
-     "aura": "1.0.0b21-g500e5111",
-     "note": "Sys fw 27.2, saved Debian Testing default: aurora,boot-security-v1 with 5 measurements (measurement@0..4), flavour=dev, policy=off, uefi-secure-boot=off, lockdown=[none], SecureBoot=0 SetupMode=1; enforcement pending.",
+     "url": "https://github.com/aurora-silicon/hardware-validation/blob/main/evidence/j873g/20261219-272-secure-boot-enforce.md",
+     "kernel": "4fdf64f14feb",
+     "aura": "1.0.0b23-4-g772fbfdd",
+     "note": "Sys fw 27.2; full enforcing chain proven on T8152 via guarded aura-try on the shipped SEP handoff path (Aura 1.0.0b23-4-g772fbfdd merged aura#944 SECBOOT=enforce secure + Linux linux#6911 4fdf64f14feb + owner TEST keys + signed UKI + aurora.vendorfw digest): SecureBoot=1, SetupMode=0, lockdown=[integrity], uefi_secure_boot=enforcing, 31/31 DMA IOMMU, signed addon verified, unsigned/stranger addons rejected (bad-signature), 7/7 runtime refusals + signed dummy.ko control PASS, apple_sep bound (handoff_active=1, csr_slot_flags=0x00000006, mbl=728 B, /dev/sep-attest). All 4 negative trials refused & self-reverted (50.5-56.5 s); re-signed tampered DTB control PASS (52.6 s); stock boot-ctxr.bin & GRUB restored bit-for-bit (failed=0). Shipping enablement tracked in aurora-platform#57.",
      "matches_pin": false
     },
     "device-security": {
