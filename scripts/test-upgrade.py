@@ -865,7 +865,7 @@ class DebianUpgradeFlow(unittest.TestCase):
                 has_gpg=True,
                 dpkg_pkgs=[
                     'linux-image-6.12-asahi', 'linux-headers-6.12-asahi',
-                    'bananas-archive-keyring', 'speakersafetyd', 'plymouth',
+                    'bananas-archive-keyring', 'speakersafetyd', 'plymouth', 'firefox-esr',
                 ],
             )
             bin_dir = tmp / 'bin'
@@ -885,7 +885,7 @@ class DebianUpgradeFlow(unittest.TestCase):
             self.assertIn('Dpkg::Options::=--force-overwrite', install_words)
             for pkg in ('aurora-archive-keyring', 'linux-image-aurora', 'linux-headers-aurora',
                         'aura', 'uboot-aurora', 'update-aura', 'aurora-stub-tools',
-                        'speakerguardd-v2', 'plymouth-theme-aurora'):
+                        'speakerguardd-v2', 'plymouth-theme-aurora', 'firefox'):
                 self.assertIn(pkg, install_words)
             self.assertTrue(any('remove -y bananas-archive-keyring speakersafetyd' in c for c in apt_cmds), apt_cmds)
             self.assertIn('full-upgrade -y', apt_cmds[3:])

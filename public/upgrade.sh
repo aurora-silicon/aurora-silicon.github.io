@@ -1368,6 +1368,9 @@ switch_debian_packages() {
     extra=
     has_dpkg_any plymouth && extra=plymouth-theme-aurora
     has_dpkg_pattern 'linux-headers-*' && extra="${extra:+$extra }linux-headers-aurora"
+    # Asahi/Bananas Debian ships firefox-esr; Aurora's Firefox (hardware video
+    # decode) is the firefox package. Add it beside the ESR, which stays.
+    has_dpkg_any firefox-esr && ! has_dpkg_any firefox && extra="${extra:+$extra }firefox"
 
     $SUDO apt-get update
     # Aurora's builds take over files that Asahi/Bananas or stock packages of
