@@ -1334,5 +1334,102 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
         self.assertNotIn('limine', calls)
 
 
+class FedoraSourceUpgrade(unittest.TestCase):
+    def check(self, os_release, rpms):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp,
+                os_release=os_release,
+                compatible=b'apple,j314s\x00apple,t6000\x00apple,arm-platform\x00',
+                chosen={'asahi,os-fw-version': '13.5', 'asahi,m1n1-stage1-version': 'v1.4.21'},
+                rpms=rpms,
+            )
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+                env=env, capture_output=True, text=True,
+            )
+            return r, (tmp / 'dnf.log').read_text()
+
+    def test_fedora_asahi_43_gets_the_release_upgrade_steps(self):
+        # The Asahi installer (alx.sh) still installs Fedora Asahi Remix 43.
+        r, dnf = self.check(
+            'ID=fedora\nVERSION_ID=43\nPRETTY_NAME="Fedora Linux 43 (Forty Three)"\n',
+            ['fedora-asahi-remix-release', 'asahi-repos', 'kernel-16k'],
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('upgrade to Fedora 44 first', r.stderr)
+        self.assertIn('dnf system-upgrade download --releasever=44', r.stderr)
+        self.assertIn('then run this script again', r.stderr)
+        self.assertEqual(dnf, '')
+
+    def test_fedora_asahi_remix_detected_by_package_with_plain_fedora_id(self):
+        # Fedora Asahi Remix 44 images ship ID=fedora; the release package identifies them.
+        r, dnf = self.check(
+            'ID=fedora\nVERSION_ID=44\nPRETTY_NAME="Fedora Linux Asahi Remix 44 (Forty Four)"\n',
+            ['fedora-asahi-remix-release', 'asahi-repos', 'kernel-16k'],
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: asahi-fedora', r.stdout)
+        self.assertIn('fedora-aurora/44/testing/aarch64', r.stdout)
+        self.assertEqual(dnf, '')
+
+
+    @staticmethod
+    def switch_rpmqa(installed, source_kind):
+        """switch_packages with an rpm double that also answers `rpm -qa --qf ... GLOB`."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            (tmp / 'installed').write_text(''.join(name + '\n' for name in installed))
+            (tmp / 'dnf.log').touch()
+            write_exec(tmp / 'rpm', '''
+if [ "$1" = -qa ]; then
+    pat=$4
+    while read -r n; do case $n in $pat) echo "$n" ;; esac; done < "$TEST_ROOT/installed"
+    exit 0
+fi
+[ "$1" = -q ] && grep -qx "$2" "$TEST_ROOT/installed"
+''')
+            write_exec(tmp / 'dnf', 'printf "%s\\n" "$*" >> "$TEST_ROOT/dnf.log"\n')
+            write_exec(tmp / 'systemctl', 'exit 0\n')
+            env = dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}', TEST_ROOT=str(tmp))
+            prefix = f'\nSUDO=\nSOURCE={source_kind!r}\nswitch_packages >/dev/null\n'
+            subprocess.run(['sh', '-c', script_body() + prefix], env=env, check=True)
+            return (tmp / 'dnf.log').read_text().splitlines()
+
+    def test_asahi_release_is_replaced_in_the_install_transaction_for_every_flavour(self):
+        # The identity packages own /usr/lib/os-release; installing aurora-release
+        # next to them failed in rpm with a file conflict (real F44 Minimal image).
+        flavours = {
+            'minimal': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                        'fedora-asahi-remix-release-identity-basic'],
+            'kde': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                    'fedora-asahi-remix-release-kde', 'fedora-asahi-remix-release-identity-kde'],
+            'gnome': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                      'fedora-asahi-remix-release-workstation', 'fedora-asahi-remix-release-identity-workstation'],
+            'server': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                       'fedora-asahi-remix-release-server', 'fedora-asahi-remix-release-identity-server'],
+        }
+        for flavour, release in flavours.items():
+            with self.subTest(flavour=flavour):
+                log = self.switch_rpmqa(['asahi-repos', 'kernel-16k', 'fedora-repos', *release], 'asahi-fedora')
+                swap = [line for line in log if ' do ' in f' {line} ']
+                self.assertEqual(len(swap), 1, log)
+                self.assertIn('--allowerasing --action=install', swap[0])
+                self.assertIn(' aurora-release ', f' {swap[0]} ')
+                removed = swap[0].split('--action=remove ', 1)[1].split()
+                self.assertEqual(sorted(removed), sorted(release))
+                self.assertNotIn('fedora-repos', removed)
+                self.assertNotIn('kernel-16k', removed)
+                self.assertFalse(any(line.startswith('-y --refresh install') for line in log), log)
+                self.assertIn('-y remove asahi-repos', log)
+                self.assertEqual(log[-1], '-y upgrade')
+
+    def test_aurora_fedora_rerun_keeps_the_plain_install(self):
+        log = switch(['aurora-release', 'aurora-repos', 'kernel-aurora'], 'aurora-fedora')
+        self.assertTrue(any(line.startswith('-y --refresh install --allowerasing') for line in log), log)
+        self.assertFalse(any(' do ' in f' {line} ' for line in log), log)
+
+
 if __name__ == '__main__':
     unittest.main()
