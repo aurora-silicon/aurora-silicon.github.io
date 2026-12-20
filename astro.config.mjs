@@ -74,6 +74,7 @@ export default defineConfig({
         { label: 'Start here', items: [
           { label: 'Introduction', slug: 'docs' },
           { label: 'Download', slug: 'docs/download' },
+          { label: 'Troubleshooting', slug: 'docs/troubleshooting' },
           { label: 'Project overview', slug: 'docs/project' },
           { label: 'Attribution', slug: 'docs/attribution' },
         ] },
