@@ -1326,6 +1326,9 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
                 f'AURORA_LIMINE_UPDATE="{upd}"\nSOURCE={source}\n'
                 'stage2_hash() { :; }\nrun_stage2_updater() { :; }\nverify_stage2_written() { :; }\n'
                 'check_alarm_boot_chain >/dev/null\n')
+        takeover = tmp / 'omarchy-boot'
+        write_exec(takeover, 'printf "omarchy-boot %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+        body = f'OMARCHY_BOOT="{takeover}"\n' + body
         r = run_alarm_shell(tmp, body, pacman_script=pacman, extra_bins={'grub-mkconfig': mkconfig})
         return r, (tmp / 'calls.log').read_text()
 
@@ -1379,10 +1382,15 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn('grub-install', calls)
         self.assertIn('grub-mkconfig -o', calls)
-        for source in ('asahi-alarm', 'gravity-alarm', 'asahi-omarchy'):
+        self.assertNotIn('omarchy-boot', calls)
+        # No limine-mkinitcpio-hook installed: never a loader takeover, on any source.
+        for source in ('asahi-alarm', 'gravity-alarm', 'asahi-omarchy', 'aurora-omarchy'):
             r, calls = self.boot_chain(source=source, esp_files=grub)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertIn('grub-install --target=arm64-efi', calls)
+            if not source.startswith('aurora-'):
+                self.assertIn('grub-install --target=arm64-efi', calls)
+            self.assertNotIn('omarchy-boot', calls)
+            self.assertIn('mkinitcpio -p linux-aurora', calls)
         r, calls = self.boot_chain(
             source='aurora-alarm', esp_files={'Aurora/limine/state': 'pending\n', 'EFI/BOOT/BOOTAA64.EFI': 'GRUB', 'limine.conf': 'x'})
         self.assertEqual(r.returncode, 0, r.stderr)
