@@ -1463,6 +1463,13 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
         self.assertIn('force-overwrite',
                       self.run_switch('aurora-debian', ['linux-image-aurora', 'firmware-apple-avd']))
 
+    def test_unset_home_does_not_abort_the_upgrade(self):
+        # Seen in the qemu run: upgrade.sh from a systemd unit died "HOME: parameter not set".
+        r = subprocess.run(['/bin/sh', '-c', script_body() + '\nunset HOME\ndrop_muvm_fex_rootfs && echo OK\n'],
+                           env={'PATH': '/usr/bin:/bin'}, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('OK', r.stdout)
+
     def test_missing_index_warns_and_continues(self):
         r, log = self.run_prefer([('pipewire', '1.6.13-1')], '')
         self.assertEqual(r.returncode, 0, r.stderr)

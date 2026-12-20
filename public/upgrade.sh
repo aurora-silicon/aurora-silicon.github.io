@@ -1672,6 +1672,8 @@ upgrade_nixos_system() {
 # muvm mounted FEX's root filesystem at /run/fex-emu/rootfs inside its VM. A
 # user config that names that path would override Aurora's global RootFS.
 drop_muvm_fex_rootfs() {
+    # set -u: HOME is unset when run from a systemd unit or a stripped sudo.
+    [ -n "${HOME:-}" ] || return 0
     for config in "$HOME/.fex-emu/Config.json" "${XDG_CONFIG_HOME:-$HOME/.config}/fex-emu/Config.json"; do
         grep -qs '"/run/fex-emu/' "$config" || continue
         if ! command -v python3 >/dev/null 2>&1; then
