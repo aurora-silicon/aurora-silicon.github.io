@@ -1189,11 +1189,13 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
 
     def test_debian_stable_refused(self):
         r, _, _ = self.detect(
-            'ID=debian\nVERSION_ID="13"\nPRETTY_NAME="Debian GNU/Linux 13 (trixie)"\n',
+            'ID=debian\nVERSION_ID="13"\nVERSION_CODENAME=trixie\nPRETTY_NAME="Debian GNU/Linux 13 (trixie)"\n',
             ['asahi-scripts', 'linux-image-6.12-asahi'],
         )
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('built for Debian testing', r.stderr)
+        self.assertIn("sudo sed -i -E 's/\\btrixie\\b/testing/g' /etc/apt/sources.list", r.stderr)
+        self.assertIn('sudo apt update && sudo apt full-upgrade', r.stderr)
 
     def run_add_repo(self, vendor_setup):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1348,7 +1350,7 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
             write_exec(bin_dir / 'dpkg', 'printf "dpkg %s\\n" "$*" >> "$TEST_ROOT/apt.log"\n')
             write_exec(bin_dir / 'apt-mark', 'exit 0\n')
             subprocess.run(
-                ['/bin/sh', '-c', script_body() + '\n' + setup + '\nswitch_debian_packages >/dev/null\n'],
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\nSOURCE=asahi-debian\nswitch_debian_packages >/dev/null\n'],
                 env=env, check=True,
             )
             cmds = (tmp / 'apt.log').read_text().splitlines()
@@ -1431,6 +1433,35 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
         r = self.run_grub_check(cfg)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('BOOTS-AURORA', r.stdout)
+
+    def run_switch(self, source, dpkg_pkgs):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp, os_release='ID=debian\n', has_dnf=False, has_rpm=False, has_apt=True, has_gpg=True,
+                dpkg_pkgs=dpkg_pkgs,
+            )
+            write_exec(tmp / 'bin' / 'apt-mark', 'exit 0\n')
+            subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + f'\nSOURCE={source}\nswitch_debian_packages >/dev/null\n'],
+                env=env, check=True,
+            )
+            return (tmp / 'apt.log').read_text()
+
+    def test_force_overwrite_only_while_the_vendor_switch_is_unfinished(self):
+        # A re-run or update on an Aurora system never overwrites other packages' files.
+        log = self.run_switch('aurora-debian', ['linux-image-7.3.0-10-aurora', 'linux-image-aurora', 'aurora-archive-keyring'])
+        self.assertIn('install -y --allow-downgrades', log)
+        self.assertNotIn('force-overwrite', log)
+        log = self.run_switch('aurora-ubuntu', ['linux-image-7.3.0-10-aurora', 'aurora-archive-keyring'])
+        self.assertNotIn('force-overwrite', log)
+        # First run from Asahi/Bananas.
+        self.assertIn('-o Dpkg::Options::=--force-overwrite install -y --allow-downgrades',
+                      self.run_switch('asahi-debian', ['linux-image-7.3.8+deb14-asahi']))
+        # A first run that stopped half way is detected as aurora-debian, but
+        # Asahi's packages are still installed: the switch is not finished.
+        self.assertIn('force-overwrite',
+                      self.run_switch('aurora-debian', ['linux-image-aurora', 'firmware-apple-avd']))
 
     def test_missing_index_warns_and_continues(self):
         r, log = self.run_prefer([('pipewire', '1.6.13-1')], '')

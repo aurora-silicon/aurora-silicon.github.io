@@ -757,7 +757,12 @@ check_debian() {
         DEBIAN_VENDOR=Ubuntu
     elif [ "${ID:-}" = debian ] && [ -n "${VERSION_ID:-}" ]; then
         # Debian stable sets VERSION_ID; testing/unstable do not.
-        die "Aurora's Debian packages are built for Debian testing; this is Debian ${VERSION_ID} (stable). Switch your APT sources to testing and run apt full-upgrade first, or back up your files and install Aurora with the Aurora installer (https://aurorasilicon.org)"
+        # Aurora's Debian archive is built against testing; mixing it into stable
+        # would pull testing's libc and half the system with no tested path.
+        die "Aurora's Debian packages are built for Debian testing; this is Debian ${VERSION_ID} (${VERSION_CODENAME:-stable}). Move to testing first, then run this again:
+  sudo sed -i -E 's/\\b${VERSION_CODENAME:-trixie}\\b/testing/g' /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources
+  sudo apt update && sudo apt full-upgrade
+(or back up your files and install Aurora with the Aurora installer: https://aurorasilicon.org)"
     fi
 
     if [ "$SOURCE" = asahi-debian ]; then
@@ -1376,16 +1381,22 @@ switch_debian_packages() {
     # Aurora's builds take over files that Asahi/Bananas or stock packages of
     # another name still own (seen: avd-fw vs firmware-apple-avd, Mesa 27's
     # libgl1-mesa-dri vs stock mesa-libgallium drirc.d files), and dpkg refuses
-    # those without Replaces, leaving a half-installed system. Let this one
-    # vendor switch overwrite them; the stock owners are replaced in the same run.
-    # A run that was interrupted before is finished first.
+    # those without Replaces, leaving a half-installed system. Only while the
+    # switch from an Asahi/Gravity origin is unfinished may it overwrite them;
+    # the stock owners are replaced in the same run. A re-run or update on an
+    # Aurora system never does.
+    switch_opts=
+    if debian_switch_unfinished; then
+        switch_opts="-o Dpkg::Options::=--force-overwrite"
+    fi
     if ! $SUDO apt-get check >/dev/null 2>&1 || [ -n "$($SUDO dpkg --audit 2>/dev/null || true)" ]; then
         say "Finishing an interrupted package operation"
         $SUDO env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
-        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Options::=--force-overwrite install -f -y
+        # shellcheck disable=SC2086
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get $switch_opts install -f -y
     fi
     # shellcheck disable=SC2086
-    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Options::=--force-overwrite \
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get $switch_opts \
         install -y --allow-downgrades $DEBIAN_PACKAGES $extra
 
     # shellcheck disable=SC2086
@@ -1424,6 +1435,17 @@ EOF
     $SUDO install -d -m 0755 "$GRUB_DEFAULT_D"
     $SUDO install -m 0644 "$tmp_grub" "$GRUB_DEFAULT_D/49-aurora-kernel-first.cfg"
     rm -f "${tmp_grub:?}"
+}
+
+# True while the move from an Asahi/Bananas, Ubuntu Asahi or Gravity origin is
+# not finished: the origin was detected as such, or its packages are still
+# installed (an earlier run that stopped half way is detected as aurora-*).
+debian_switch_unfinished() {
+    case ${SOURCE:-} in
+    asahi-* | gravity-*) return 0 ;;
+    esac
+    # shellcheck disable=SC2086
+    [ -n "$(installed_dpkg $DEBIAN_LEGACY_REMOVE_CANDIDATES firmware-apple-avd asahi-platform ubuntu-asahi)" ]
 }
 
 # GRUB before 2.12 ignores GRUB_TOP_LEVEL; never finish with another kernel as
