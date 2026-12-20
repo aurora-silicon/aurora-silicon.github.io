@@ -52,6 +52,7 @@ UPDATE_M1N1_DEFAULT=/etc/default/update-m1n1
 UPDATE_AURA_DEFAULT=/etc/default/update-aura
 AURORA_IMAGE_LAYOUT=/etc/aurora/image-layout
 AURORA_LIMINE_UPDATE=/usr/lib/aurora/aurora-limine-update
+UPGRADE_ORIGIN=/var/lib/aurora/upgrade-origin
 APT_SOURCES_LIST=/etc/apt/sources.list
 APT_SOURCES_D=/etc/apt/sources.list.d
 APT_PREF_D=/etc/apt/preferences.d
@@ -316,10 +317,37 @@ pick_stage2() {
     printf '%s\n' "$best"
 }
 
+foreign_stage2_still_live() {
+    [ "$DISTRO" = alarm ] || return 1
+    origin=$($SUDO cat "$UPGRADE_ORIGIN" 2>/dev/null || true)
+    case $origin in
+    asahi-* | gravity-*) ;;
+    *) return 1 ;;
+    esac
+    [ -n "$STAGE2" ] && [ -n "$BACKUP" ] && $SUDO cmp -s "$STAGE2" "$BACKUP"
+}
+
+record_upgrade_origin() {
+    # The install this script first found, so a rerun after an interrupted
+    # run (which already sees [aurora] and linux-aurora) still knows the
+    # Stage 2 on the ESP came from Asahi or Gravity.
+    $SUDO test -s "$UPGRADE_ORIGIN" && return 0
+    $SUDO mkdir -p "${UPGRADE_ORIGIN%/*}"
+    printf '%s\n' "$SOURCE" | $SUDO tee "$UPGRADE_ORIGIN" >/dev/null
+}
+
 run_stage2_updater() {
     if command -v update-aura >/dev/null 2>&1; then
         STAGE2_UPDATER=update-aura
-        $SUDO update-aura
+        if foreign_stage2_still_live; then
+            # The live Stage 2 is still the Asahi or Gravity one this script
+            # found: its U-Boot has no Aurora source key, so update-aura holds
+            # the swap as a possible downgrade. This is the one-time move to
+            # Aurora's Stage 2 (the old one is saved as *.pre-aurora).
+            $SUDO update-aura --allow-downgrade
+        else
+            $SUDO update-aura
+        fi
     else
         STAGE2_UPDATER=update-m1n1
         $SUDO update-m1n1
@@ -1788,9 +1816,11 @@ EOF
 If the Mac doesn't boot Linux after this, boot macOS or recoveryOS, mount this
 install's EFI system partition and copy ${backup_rel:-m1n1/boot.bin.pre-aurora} over
 ${stage2_rel:-m1n1/boot.bin} and EFI/BOOT/BOOTAA64.EFI.pre-aurora over EFI/BOOT/BOOTAA64.EFI.
-The previous kernel is saved in the GRUB menu for recovery.
-
 EOF
+        if $SUDO test -s "$GRUB_D/41_aurora_previous_kernel" && $SUDO find "$BOOT/pre-aurora" -name 'vmlinuz-*' 2>/dev/null | grep -q .; then
+            echo "The previous kernel is saved in the GRUB menu for recovery."
+        fi
+        echo
         ;;
     debian)
         cat <<EOF
@@ -1905,6 +1935,7 @@ main() {
     back_up_stage2
     case $DISTRO in
     alarm)
+        record_upgrade_origin
         back_up_grub
         back_up_alarm_kernel
         add_alarm_repository

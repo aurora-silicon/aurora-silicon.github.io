@@ -1222,6 +1222,32 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
         self.assertEqual(calls[0], 'pacman -R --noconfirm asahi-meta')
         self.assertTrue(calls[1].startswith('pacman -Syu --noconfirm --needed --ask=4 '))
 
+    def test_foreign_stage2_is_replaced_once_with_allow_downgrade(self):
+        # Real asahi-base: update-aura holds Asahi's Stage 2 ("the U-Boot in
+        # m1n1/boot.bin (2026.07) is of unknown source ... --allow-downgrade").
+        for origin, same, expect in (
+            ('asahi-alarm', True, 'update-aura --allow-downgrade'),
+            ('gravity-alarm', True, 'update-aura --allow-downgrade'),
+            ('asahi-alarm', False, 'update-aura'),
+            ('aurora-alarm', True, 'update-aura'),
+            (None, True, 'update-aura'),
+        ):
+            with self.subTest(origin=origin, same=same):
+                tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+                (tmp / 'boot.bin').write_text('ASAHI')
+                (tmp / 'boot.bin.pre-aurora').write_text('ASAHI' if same else 'OLDER')
+                origin_file = tmp / 'state' / 'upgrade-origin'
+                body = f'UPGRADE_ORIGIN="{origin_file}"\nDISTRO=alarm\n'
+                if origin:
+                    body += f'SOURCE={origin}\nrecord_upgrade_origin\nSOURCE=aurora-alarm\nrecord_upgrade_origin\n'
+                body += f'STAGE2="{tmp}/boot.bin"\nBACKUP="{tmp}/boot.bin.pre-aurora"\nrun_stage2_updater\n'
+                r = run_alarm_shell(tmp, body, extra_bins={'update-aura': 'printf "update-aura %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'},
+                                    tools=('cmp', 'mkdir', 'tee'))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((tmp / 'calls.log').read_text().strip(), expect)
+                if origin:
+                    self.assertEqual(origin_file.read_text(), origin + '\n')
+
     def boot_chain(self, *, source, esp_files, limine_update=False):
         tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
         esp = tmp / 'esp'
