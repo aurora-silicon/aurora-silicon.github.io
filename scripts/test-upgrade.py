@@ -881,12 +881,13 @@ class DebianUpgradeFlow(unittest.TestCase):
             self.assertIn('disable --now speakersafetyd.service', (tmp / 'systemctl.log').read_text())
             apt_cmds = (tmp / 'apt.log').read_text().splitlines()
             self.assertEqual(apt_cmds[0], 'update')
-            install_words = apt_cmds[1].split()
+            install_words = next(c for c in apt_cmds if ' install -y --allow-downgrades ' in f' {c} ').split()
+            self.assertIn('Dpkg::Options::=--force-overwrite', install_words)
             for pkg in ('aurora-archive-keyring', 'linux-image-aurora', 'linux-headers-aurora',
                         'aura', 'uboot-aurora', 'update-aura', 'aurora-stub-tools',
                         'speakerguardd-v2', 'plymouth-theme-aurora'):
                 self.assertIn(pkg, install_words)
-            self.assertIn('remove -y bananas-archive-keyring speakersafetyd', apt_cmds[2])
+            self.assertTrue(any('remove -y bananas-archive-keyring speakersafetyd' in c for c in apt_cmds), apt_cmds)
             self.assertIn('full-upgrade -y', apt_cmds[3:])
 
 
@@ -1149,6 +1150,13 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
         self.assertIn('https://aurorasilicon.org/ubuntu-aurora/testing/dists/aurora/InRelease', curl_log)
         self.assertEqual(apt_log, '')
 
+    def test_ubuntu_asahi_detected_by_package_without_ppa_source(self):
+        r, _, _ = self.detect(
+            'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="26.04"\n', ['ubuntu-asahi', 'linux-image-7.3.0-1001-asahi-arm'],
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: asahi-ubuntu', r.stdout)
+
     def test_aurora_ubuntu_rerun_is_an_upgrade_not_a_refusal(self):
         r, curl_log, _ = self.detect(
             'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="26.04"\nPRETTY_NAME="Aurora, based on Ubuntu 26.04"\n',
@@ -1308,6 +1316,47 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
         self.assertIn('gnome-shell', r.stderr)
         self.assertNotIn('pipewire', r.stderr.split('stock build')[1].split('\n')[0])
         self.assertTrue(any('pipewire=1.6.12-1+aurora2' in line and 'gnome' not in line for line in log), log)
+
+    def test_wget_fallback_when_curl_is_missing(self):
+        # Asahi (Bananas) Debian GNOME ships wget but not curl.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            bin_dir = tmp / 'bin'
+            bin_dir.mkdir()
+            write_exec(bin_dir / 'wget', 'printf "%s\\n" "$*" >> "$TEST_ROOT/wget.log"\nexit 0\n')
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\ncurl -fsSL -o /dev/null https://example.invalid/InRelease && echo OK\n'
+                 'curl -I https://example.invalid/ || echo REFUSED\n'],
+                env={'PATH': str(bin_dir), 'TEST_ROOT': str(tmp)}, capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('OK', r.stdout)
+            self.assertIn('REFUSED', r.stdout)
+            self.assertEqual((tmp / 'wget.log').read_text(), '-q -O /dev/null https://example.invalid/InRelease\n')
+
+    def test_interrupted_run_is_finished_before_the_switch(self):
+        # A previous run that died in dpkg (file conflict) leaves unconfigured
+        # packages; the rerun must finish it instead of failing apt's checks.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp, os_release='ID=debian\n', has_dnf=False, has_rpm=False, has_apt=True, has_gpg=True,
+                dpkg_pkgs=['linux-image-6.12-asahi'],
+            )
+            bin_dir = tmp / 'bin'
+            write_exec(bin_dir / 'apt-get', 'printf "%s\\n" "$*" >> "$TEST_ROOT/apt.log"\n[ "$1" = check ] && exit 100\nexit 0\n')
+            write_exec(bin_dir / 'dpkg', 'printf "dpkg %s\\n" "$*" >> "$TEST_ROOT/apt.log"\n')
+            write_exec(bin_dir / 'apt-mark', 'exit 0\n')
+            subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\nswitch_debian_packages >/dev/null\n'],
+                env=env, check=True,
+            )
+            cmds = (tmp / 'apt.log').read_text().splitlines()
+            i_cfg = cmds.index('dpkg --configure -a')
+            i_fix = cmds.index('-o Dpkg::Options::=--force-overwrite install -f -y')
+            i_inst = next(i for i, c in enumerate(cmds) if ' install -y --allow-downgrades ' in f' {c} ')
+            self.assertLess(i_cfg, i_fix)
+            self.assertLess(i_fix, i_inst)
 
     def test_missing_index_warns_and_continues(self):
         r, log = self.run_prefer([('pipewire', '1.6.13-1')], '')

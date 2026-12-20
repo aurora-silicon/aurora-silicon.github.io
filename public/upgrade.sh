@@ -10,6 +10,9 @@
 #
 #   curl -fsSL https://aurorasilicon.org/upgrade.sh | sh
 #
+# Without curl (Asahi Debian ships only wget):
+#   wget -qO- https://aurorasilicon.org/upgrade.sh | sh
+#
 # Preview what the upgrade would do without making changes:
 #   curl -fsSL https://aurorasilicon.org/upgrade.sh | sh -s -- --dry-run
 #
@@ -162,6 +165,16 @@ DEBIAN_LEGACY_REMOVE_CANDIDATES="
 "
 
 say() { printf '\n==> %s\n' "$*"; }
+
+# Asahi (Bananas) Debian ships wget but not curl. Its users run
+#   wget -qO- https://aurorasilicon.org/upgrade.sh | sh
+# and this script falls back to wget for the one curl form it uses.
+if ! command -v curl >/dev/null 2>&1 && command -v wget >/dev/null 2>&1; then
+    curl() {
+        [ "$#" = 4 ] && [ "$1" = -fsSL ] && [ "$2" = -o ] || return 2
+        wget -q -O "$3" "$4"
+    }
+fi
 die() {
     printf 'error: %s\n' "$*" >&2
     exit 1
@@ -749,7 +762,8 @@ check_debian() {
     if [ "$SOURCE" = asahi-debian ]; then
         if has_dpkg_any aurora-archive-keyring linux-image-aurora; then
             SOURCE=aurora-$flavor
-        elif has_dpkg_any asahi-scripts asahi-audio asahi-fwextract alsa-ucm-conf-asahi m1n1 bananas-archive-keyring linux-image-asahi ||
+        elif has_dpkg_any asahi-scripts asahi-audio asahi-fwextract alsa-ucm-conf-asahi m1n1 bananas-archive-keyring linux-image-asahi \
+            ubuntu-asahi asahi-configs linux-image-asahi-arm ||
             has_dpkg_pattern 'linux-image-*-asahi*' ||
             has_debian_legacy_sources; then
             SOURCE=asahi-$flavor
@@ -1355,8 +1369,20 @@ switch_debian_packages() {
     has_dpkg_pattern 'linux-headers-*' && extra="${extra:+$extra }linux-headers-aurora"
 
     $SUDO apt-get update
+    # Aurora's builds take over files that Asahi/Bananas or stock packages of
+    # another name still own (seen: avd-fw vs firmware-apple-avd, Mesa 27's
+    # libgl1-mesa-dri vs stock mesa-libgallium drirc.d files), and dpkg refuses
+    # those without Replaces, leaving a half-installed system. Let this one
+    # vendor switch overwrite them; the stock owners are replaced in the same run.
+    # A run that was interrupted before is finished first.
+    if ! $SUDO apt-get check >/dev/null 2>&1 || [ -n "$($SUDO dpkg --audit 2>/dev/null || true)" ]; then
+        say "Finishing an interrupted package operation"
+        $SUDO env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Options::=--force-overwrite install -f -y
+    fi
     # shellcheck disable=SC2086
-    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades $DEBIAN_PACKAGES $extra
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Options::=--force-overwrite \
+        install -y --allow-downgrades $DEBIAN_PACKAGES $extra
 
     # shellcheck disable=SC2086
     legacy_rem=$(installed_dpkg $DEBIAN_LEGACY_REMOVE_CANDIDATES)
