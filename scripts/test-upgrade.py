@@ -1096,5 +1096,227 @@ class StubHandoffTests(unittest.TestCase):
         self.assertIsNone(re.search(r'\bconvert(?:s|ed|ing)?\b|\bconversion\b', text, re.IGNORECASE))
 
 
+class StubStepTests(unittest.TestCase):
+    """G1: upgrade.sh runs the stub / Stage 1 step itself (now or at the next boot)."""
+
+    OLD_ASAHI = {
+        'asahi,os-fw-version': '13.5',
+        'asahi,system-fw-version': '27.2',
+        'asahi,m1n1-stage1-version': 'v1.4.14',
+        'asahi,m1n1-stage2-version': 'v1.4.14',
+    }
+    OLD_AURORA = {
+        'aurora,os-fw-version': '26.6.2',
+        'aurora,system-fw-version': '27.2',
+        'aura,stage1-version': 'v1.0.0b21',
+        'aurora,aura-stage2-version': 'v1.0.0b21',
+        'apfs-preboot-uuid': '11111111-2222-3333-4444-555555555555',
+    }
+
+    def fixture(self, tmp, chosen, *, sep=False, apfs=False, tty=True, stub_rc=0, systemctl=True):
+        dt = tmp / 'chosen'
+        dt.mkdir()
+        for k, v in chosen.items():
+            (dt / k).write_bytes(v.encode() + b'\x00')
+        bin_dir = tmp / 'bin'
+        bin_dir.mkdir()
+        for tool in ('cat', 'chmod', 'date', 'grep', 'install', 'ln', 'mkdir', 'rm', 'sed', 'tee', 'test', 'tr', 'bash', 'sleep'):
+            found = subprocess.run(['which', tool], capture_output=True, text=True).stdout.strip()
+            if found:
+                (bin_dir / tool).symlink_to(found)
+        (tmp / 'calls.log').touch()
+        write_exec(bin_dir / 'aurora-stub',
+                   'printf "aurora-stub %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'
+                   'read -r line || line=EOF\n'
+                   'printf "stdin=%s\\n" "$line" >> "$TEST_ROOT/calls.log"\n'
+                   f'exit {stub_rc}\n')
+        write_exec(bin_dir / 'modprobe', 'printf "modprobe %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+        write_exec(bin_dir / 'modinfo', 'exit 1\n')
+        if systemctl:
+            write_exec(bin_dir / 'systemctl',
+                       'printf "systemctl %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'
+                       'if [ "$1" = enable ]; then mkdir -p "$TEST_ROOT/units/multi-user.target.wants" && '
+                       'ln -sfn "$TEST_ROOT/units/$2" "$TEST_ROOT/units/multi-user.target.wants/$2"; fi\n')
+        units = tmp / 'units'
+        units.mkdir()
+        sep_dev = tmp / 'sep-pnon'
+        if sep:
+            sep_dev.touch()
+        fs = tmp / 'filesystems'
+        fs.write_text('nodev\tproc\n' + ('\tapfs\n' if apfs else '\text4\n'))
+        tty_path = tmp / 'tty'
+        if tty:
+            tty_path.write_text('yes\n')
+        setup = (
+            f'SUDO=\nDT_CHOSEN="{dt}"\nSEP_DEV="{sep_dev}"\nPROC_FILESYSTEMS="{fs}"\n'
+            f'STUB_TTY="{tty_path}"\nSTUB_STATE_DIR="{tmp}/state"\nSTUB_UNIT_DIR="{units}"\n'
+            'YES=1\nDISTRO=fedora\n'
+        )
+        env = {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp), 'HOME': str(tmp)}
+        return setup, env
+
+    def run_sh(self, tmp, setup, env, tail):
+        return subprocess.run(['/bin/sh', '-c', script_body() + setup + tail],
+                              env=env, capture_output=True, text=True)
+
+    def test_asahi_kernel_defers_to_next_boot_with_6gb_grow_and_beta_stage1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = self.fixture(tmp, self.OLD_ASAHI)
+            r = self.run_sh(tmp, setup, env,
+                            'detect_stub_handoff\nplan_stub_step\nprintf "STEP=%s|RUN=%s|WHY=%s\\n" "$STUB_STEP" "$STUB_RUN" "$STUB_STEP_WHY"\n')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('STEP=next-boot|RUN=upgrade-stub --version beta --grow-stub --grow-target-mb 5722|', r.stdout)
+            self.assertIn('no Aurora APFS module or /dev/sep-pnon', r.stdout)
+            # 5722 MiB is the 6 GB (decimal) stub aurora-stub and the installer create.
+            self.assertEqual(5722 << 20, 5_999_951_872)
+
+    def test_ready_kernel_runs_upgrade_stub_now_on_the_terminal_and_skips_reboot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = self.fixture(tmp, self.OLD_AURORA, sep=True, apfs=True)
+            r = self.run_sh(tmp, setup, env,
+                            'STAGE2_JUST_UPDATED=1\nif run_stub_step; then echo STAGED; else echo REBOOT; fi\n')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('STAGED', r.stdout)
+            self.assertIn('hold the power button', r.stdout)
+            calls = (tmp / 'calls.log').read_text().splitlines()
+            self.assertIn('aurora-stub upgrade-stub --version beta --grow-stub --grow-target-mb 5722', calls)
+            self.assertIn('stdin=yes', calls)  # aurora-stub reads its prompts from the terminal
+            self.assertFalse((tmp / 'units' / 'aurora-upgrade-stub.service').exists())
+
+    def test_stage2_trial_pending_defers_stage1_to_next_boot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            chosen = dict(self.OLD_AURORA, **{'aurora,os-fw-version': '27.2'})
+            setup, env = self.fixture(tmp, chosen, sep=True, apfs=True)
+            r = self.run_sh(tmp, setup, env,
+                            'STAGE2_JUST_UPDATED=1\nSTAGE2_TRIAL=/esp/aurora/boot.bin.next\n'
+                            'if run_stub_step; then echo STAGED; else echo REBOOT; fi\n')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('REBOOT', r.stdout)
+            self.assertIn('Stage 2 trial must commit', r.stdout)
+            calls = (tmp / 'calls.log').read_text()
+            self.assertNotIn('aurora-stub ', calls)
+            self.assertIn('systemctl enable aurora-upgrade-stub.service', calls)
+            unit = (tmp / 'units' / 'aurora-upgrade-stub.service').read_text()
+            for line in ('TTYPath=/dev/tty1', 'StandardInput=tty', 'Before=display-manager.service getty@tty1.service',
+                         'After=local-fs.target systemd-user-sessions.service network-online.target aurora-stage2-commit.service',
+                         f'ExecStart=/bin/bash {tmp}/state/stub-step.sh', 'WantedBy=multi-user.target'):
+                self.assertIn(line, unit)
+            script = (tmp / 'state' / 'stub-step.sh').read_text()
+            self.assertIn('aurora-stub upgrade-aura --version beta\n', script)
+            self.assertTrue((tmp / 'units' / 'multi-user.target.wants' / 'aurora-upgrade-stub.service').is_symlink())
+
+    def test_boot_step_script_is_one_shot_and_honours_skip_and_run(self):
+        for answer, expect_call in (('n\n', False), ('\n', True), ('y\n', True)):
+            with self.subTest(answer=answer), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                setup, env = self.fixture(tmp, self.OLD_ASAHI, stub_rc=0)
+                r = self.run_sh(tmp, setup, env, 'detect_stub_handoff\nplan_stub_step\narm_stub_step\n')
+                self.assertEqual(r.returncode, 0, r.stderr)
+                wants = tmp / 'units' / 'multi-user.target.wants' / 'aurora-upgrade-stub.service'
+                self.assertTrue(wants.is_symlink())
+                boot = subprocess.run(['bash', str(tmp / 'state' / 'stub-step.sh')], input=answer + '\n',
+                                      env=env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(boot.returncode, 0, boot.stderr)
+                self.assertFalse((tmp / 'units' / 'aurora-upgrade-stub.service').exists())
+                self.assertFalse(wants.is_symlink() or wants.exists())
+                calls = (tmp / 'calls.log').read_text()
+                self.assertEqual('aurora-stub upgrade-stub --version beta --grow-stub --grow-target-mb 5722' in calls,
+                                 expect_call)
+                result = (tmp / 'state' / 'stub-step.result').read_text()
+                self.assertIn('rc=0' if expect_call else 'skipped', result)
+                self.assertIn('macOS 13.5 -> 27.2 (grown to 6 GB if smaller) + Aura v1.0.0b23', boot.stdout)
+
+    def test_boot_step_failure_continues_boot_with_retry_hint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = self.fixture(tmp, self.OLD_ASAHI, stub_rc=3)
+            self.run_sh(tmp, setup, env, 'detect_stub_handoff\nplan_stub_step\narm_stub_step\n')
+            boot = subprocess.run(['bash', str(tmp / 'state' / 'stub-step.sh')], input='y\n\n',
+                                  env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(boot.returncode, 0)
+            self.assertIn('stopped (exit 3)', boot.stdout)
+            self.assertIn('Retry: sudo aurora-stub upgrade-stub --version beta --grow-stub --grow-target-mb 5722', boot.stdout)
+            self.assertIn('rc=3', (tmp / 'state' / 'stub-step.result').read_text())
+
+    def test_failed_now_step_arms_one_retry_at_next_boot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = self.fixture(tmp, self.OLD_AURORA, sep=True, apfs=True, stub_rc=7)
+            r = self.run_sh(tmp, setup, env, 'if run_stub_step; then echo STAGED; else echo REBOOT; fi\n')
+            self.assertIn('REBOOT', r.stdout)
+            self.assertIn('runs once more at the next boot', r.stdout)
+            self.assertTrue((tmp / 'units' / 'aurora-upgrade-stub.service').exists())
+
+    def test_blocked_sysfw_optout_nixos_and_current_never_run_or_arm(self):
+        cases = (
+            (dict(self.OLD_ASAHI, **{'asahi,system-fw-version': '26.6.2'}), '', 'blocked', 'Update macOS first'),
+            (self.OLD_ASAHI, 'STUB_ALLOW=0\n', 'manual', 'Not run by this script (--no-stub-step)'),
+            (self.OLD_ASAHI, 'DISTRO=nixos\n', 'manual', 'cannot arm a boot-time step'),
+            ({'aurora,os-fw-version': '27.2', 'aura,stage1-version': 'v1.0.0b23',
+              'aurora,aura-stage2-version': 'v1.0.0b23'}, '', 'none', 'nothing to do'),
+        )
+        for chosen, extra, step, text in cases:
+            with self.subTest(step=step, extra=extra), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                setup, env = self.fixture(tmp, chosen)
+                r = self.run_sh(tmp, setup + extra, env,
+                                'if run_stub_step; then echo STAGED; else echo REBOOT; fi\nprintf "STEP=%s\\n" "$STUB_STEP"\n')
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f'STEP={step}', r.stdout)
+                self.assertIn(text, r.stdout)
+                self.assertIn('REBOOT', r.stdout)
+                self.assertNotIn('aurora-stub ', (tmp / 'calls.log').read_text())
+                self.assertFalse((tmp / 'units' / 'aurora-upgrade-stub.service').exists())
+
+    def test_stage2_only_gap_is_closed_by_the_package_phase(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            chosen = {'aurora,os-fw-version': '27.2', 'aura,stage1-version': 'v1.0.0b23',
+                      'aurora,aura-stage2-version': 'v1.0.0b21', 'apfs-preboot-uuid': 'x'}
+            setup, env = self.fixture(tmp, chosen, sep=True, apfs=True)
+            before = self.run_sh(tmp, setup, env, 'detect_stub_handoff\nplan_stub_step\nprintf "STEP=%s\\n" "$STUB_STEP"\n')
+            self.assertIn('STEP=now', before.stdout)
+            after = self.run_sh(tmp, setup, env, 'STAGE2_JUST_UPDATED=1\nrun_stub_step || :\nprintf "STEP=%s\\n" "$STUB_STEP"\n')
+            self.assertIn('STEP=none', after.stdout)
+            self.assertNotIn('aurora-stub ', (tmp / 'calls.log').read_text())
+
+    def test_main_orders_packages_then_stub_step_then_reboot(self):
+        overrides = (
+            '\nlog() { printf "%s\\n" "$1" >> "$TEST_ROOT/order.log"; }\n'
+            'check_system() { DISTRO=fedora; STUB_STEP=${T_STEP}; log check_system; }\n'
+            'confirm() { log confirm; }\nback_up_stage2() { log back_up_stage2; }\n'
+            'add_repository() { log add_repository; }\nswitch_packages() { log switch_packages; }\n'
+            'drop_muvm_fex_rootfs() { :; }\ncheck_boot_chain() { log check_boot_chain; }\n'
+            'finish() { log finish; }\nrun_stub_step() { log run_stub_step; [ "$T_STAGED" = 1 ]; }\n'
+            'reboot_now() { log reboot_now; }\n'
+        )
+        for step, staged, expected in (
+            ('now', '1', ['check_system', 'confirm', 'modprobe apfs', 'back_up_stage2', 'add_repository',
+                          'switch_packages', 'check_boot_chain', 'finish', 'run_stub_step']),
+            ('next-boot', '0', ['check_system', 'confirm', 'back_up_stage2', 'add_repository', 'switch_packages',
+                                'check_boot_chain', 'finish', 'run_stub_step', 'reboot_now']),
+        ):
+            with self.subTest(step=step), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                bin_dir = tmp / 'bin'
+                bin_dir.mkdir()
+                write_exec(bin_dir / 'modprobe', 'printf "modprobe %s\\n" "$*" >> "$TEST_ROOT/order.log"\n')
+                write_exec(bin_dir / 'id', 'echo 0\n')
+                env = {'PATH': f'{bin_dir}:/usr/bin:/bin', 'TEST_ROOT': str(tmp), 'T_STEP': step, 'T_STAGED': staged}
+                r = subprocess.run(['/bin/sh', '-c', script_body() + overrides + 'main --yes\n'],
+                                   env=env, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((tmp / 'order.log').read_text().split('\n')[:-1], expected)
+
+    def test_no_stub_step_option_and_dry_run_line(self):
+        text = SCRIPT.read_text()
+        self.assertIn('--no-stub-step) STUB_ALLOW=0 ;;', text)
+        self.assertIn('Stub step: %s: aurora-stub %s%s', text)
+        self.assertNotIn('nothing is staged or run silently', text)
+
+
 if __name__ == '__main__':
     unittest.main()

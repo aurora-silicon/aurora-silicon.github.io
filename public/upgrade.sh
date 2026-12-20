@@ -17,11 +17,16 @@
 #
 # Flow:
 #   1. Detect distribution, origin (Asahi/Gravity/Aurora), and boot chain.
-#   2. Check and print any required boot-stub or Aura Stage 1/2 one-shot
-#      upgrade command (never run silently or automatically).
+#   2. Check the boot stub and Aura Stage 1/2 against Beta 1 (macOS 27.2 stub,
+#      Aura v1.0.0b23) and plan the stub step shown in the confirmation.
 #   3. Switch package sources to Aurora and remove Asahi/Gravity repositories.
 #   4. Perform the full upgrade (kernel, aura, U-Boot, update-aura,
 #      aurora-stub-tools, userland) while keeping the prior kernel for recovery.
+#   5. Run the stub step (aurora-stub upgrade-stub or upgrade-aura): in this
+#      session when the running kernel already has Aurora's APFS module and
+#      /dev/sep-pnon and no Stage 2 trial is pending, otherwise once at the next
+#      boot on the console before the login screen. It asks for the Mac owner's
+#      password and then needs one Recovery visit.
 
 set -eu
 
@@ -76,6 +81,20 @@ STUB_OS_FW=
 STUB_SYS_FW=
 STUB_S1=
 STUB_S2=
+# Stub step: none | now | next-boot | manual | blocked (see plan_stub_step).
+STUB_STEP=none
+STUB_STEP_WHY=
+STUB_RUN=
+STUB_ALLOW=1
+# Stub container size for upgrades and fresh installs (Ryan 2026-12-20):
+# 6 GB = 5722 MiB, the same constant as aurora-stub and aurora-installer.
+STUB_GROW_TARGET_MB=5722
+STUB_STATE_DIR=/var/lib/aurora-upgrade
+STUB_UNIT_DIR=/etc/systemd/system
+STUB_UNIT=aurora-upgrade-stub.service
+SEP_DEV=/dev/sep-pnon
+PROC_FILESYSTEMS=/proc/filesystems
+STUB_TTY=/dev/tty
 MIN_ROOT_MB=4096
 MIN_BOOT_MB=300
 
@@ -171,6 +190,8 @@ Options:
   -n, --dry-run          Detect the system and print the 4-step plan without changes
   -y, --yes              Answer yes to confirmation prompts (including reboot)
       --flake DIR[#HOST] NixOS flake directory (and optional host) instead of /etc/nixos
+      --no-stub-step     Upgrade packages only; leave the boot stub / Aura Stage 1
+                         step for later (sudo aurora-stub upgrade-stub|upgrade-aura)
   -h, --help             Show this help message and exit
 EOF
 }
@@ -448,7 +469,7 @@ aura_ge_b23() {
 
 # Inspect /proc/device-tree/chosen (canonical aurora,* and legacy asahi,* keys)
 # for boot chain identity (m1n1 vs Aura) and Ryan's three stub/Aura cases.
-# Never runs aurora-stub automatically.
+# Detection only; plan_stub_step and run_stub_step decide how the step runs.
 detect_stub_handoff() {
     STUB_OFFER=unknown
     STUB_NEXT_CMD=
@@ -515,46 +536,286 @@ detect_stub_handoff() {
     STUB_NEXT_CMD=
 }
 
-print_stub_handoff() {
-    detect_stub_handoff
+# The firmware floor: a 27.2 stub needs macOS system firmware 27.2 or newer.
+stub_sysfw_blocked() {
+    [ "$STUB_OFFER" = upgrade-stub ] && [ -n "$STUB_SYS_FW" ] || return 1
+    sys_cmp=0
+    fw_cmp "$STUB_SYS_FW" "$OFFER_TARGET_FW" || sys_cmp=$?
+    [ "$sys_cmp" -eq 1 ]
+}
+
+# The aurora-stub arguments for the offered step. upgrade-stub grows a smaller
+# stub to the 6 GB target in place (never shrinks a bigger one) and stages the
+# Beta 1 Stage 1 from the beta channel; upgrade-aura replaces Stage 1 only.
+stub_run_args() {
     case $STUB_OFFER in
-    upgrade-stub)
-        sys_cmp=2
-        if [ -n "$STUB_SYS_FW" ]; then
-            sys_cmp=0
-            fw_cmp "$STUB_SYS_FW" "$OFFER_TARGET_FW" || sys_cmp=$?
-        fi
-        if [ "$sys_cmp" -eq 1 ]; then
-            cat <<EOF
-Boot stub upgrade available (macOS $STUB_OS_FW -> $OFFER_TARGET_FW + Aura $OFFER_TARGET_AURA Stage 1 & Stage 2).
-macOS system firmware $OFFER_TARGET_FW+ is required first (currently $STUB_SYS_FW).
-Update macOS first, then after rebooting into Aurora run:
-  $STUB_NEXT_CMD
-This handles Stage 1 and the 27.2 stub in one Recovery visit; nothing is staged or run silently.
+    upgrade-stub) STUB_RUN="upgrade-stub --version beta --grow-stub --grow-target-mb $STUB_GROW_TARGET_MB" ;;
+    upgrade-aura) STUB_RUN="upgrade-aura --version beta" ;;
+    *) STUB_RUN= ;;
+    esac
+}
 
-EOF
-        else
-            cat <<EOF
-Boot stub upgrade available (macOS $STUB_OS_FW -> $OFFER_TARGET_FW + Aura $OFFER_TARGET_AURA Stage 1 & Stage 2).
-After rebooting into Aurora, run this one-shot command when ready:
-  $STUB_NEXT_CMD
-This handles Stage 1 and the 27.2 stub in one Recovery visit; nothing is staged or run silently.
+# aurora-stub reads the owner's records through Aurora's APFS kernel module
+# (APFS_IOC_OWNER_RECORDS on a read-only Preboot mount), commits the boot
+# policies through /dev/sep-pnon and finds the booted stub by the Aura Stage 2
+# apfs-preboot-uuid property. Asahi kernels and m1n1 have none of these, so
+# on those installs the step runs after the reboot into Aurora's kernel.
+stub_kernel_ready() {
+    [ -e "$SEP_DEV" ] || return 1
+    [ -r "$DT_CHOSEN/apfs-preboot-uuid" ] || return 1
+    grep -qw apfs "$PROC_FILESYSTEMS" 2>/dev/null && return 0
+    command -v modinfo >/dev/null 2>&1 && modinfo apfs >/dev/null 2>&1
+}
 
-EOF
-        fi
-        ;;
-    upgrade-aura)
-        cat <<EOF
-Aura bootloader upgrade available (boot stub is macOS $STUB_OS_FW; Stage 1 is $STUB_S1, Stage 2 is $STUB_S2; target is $OFFER_TARGET_AURA).
-After rebooting into Aurora, run this one-shot command when ready:
-  $STUB_NEXT_CMD
-This handles Stage 1 in one Recovery visit; nothing is staged or run silently.
+# aurora-stub confirms and reads the owner password on a terminal.
+stub_has_tty() {
+    { : <"$STUB_TTY"; } 2>/dev/null
+}
 
-EOF
-        ;;
-    none | unknown)
+# The systemd boot continuation needs a writable /etc/systemd/system.
+stub_can_arm() {
+    [ "$DISTRO" != nixos ] && command -v systemctl >/dev/null 2>&1
+}
+
+# Decide how the stub step runs (STUB_STEP):
+#   none       stub, Stage 1 and Stage 2 are already Beta 1 (or no stub data)
+#   blocked    macOS system firmware is below 27.2; update macOS first
+#   now        run in this session after the packages (kernel already ready)
+#   next-boot  run once on the console at the next boot, before the login screen
+#   manual     print the command (opted out, NixOS, or no systemd)
+plan_stub_step() {
+    stub_run_args
+    STUB_STEP_WHY=
+    case $STUB_OFFER in
+    upgrade-stub | upgrade-aura) ;;
+    *)
+        STUB_STEP=none
+        return 0
         ;;
     esac
+    if stub_sysfw_blocked; then
+        STUB_STEP=blocked
+        STUB_STEP_WHY="macOS system firmware $STUB_SYS_FW is older than $OFFER_TARGET_FW"
+    elif [ "$STUB_ALLOW" != 1 ]; then
+        STUB_STEP=manual
+        STUB_STEP_WHY="--no-stub-step"
+    elif stub_kernel_ready && [ -z "$STAGE2_TRIAL" ] && stub_has_tty; then
+        STUB_STEP=now
+    elif stub_can_arm; then
+        STUB_STEP=next-boot
+        if ! stub_kernel_ready; then
+            STUB_STEP_WHY="the running kernel has no Aurora APFS module or /dev/sep-pnon yet"
+        elif [ -n "$STAGE2_TRIAL" ]; then
+            STUB_STEP_WHY="the new Stage 2 trial must commit on the next boot first"
+        else
+            STUB_STEP_WHY="no terminal for the owner password"
+        fi
+    else
+        STUB_STEP=manual
+        STUB_STEP_WHY="this system cannot arm a boot-time step"
+    fi
+}
+
+stub_target_text() {
+    case $STUB_OFFER in
+    upgrade-stub)
+        printf 'boot stub macOS %s -> %s (grown to 6 GB if smaller) + Aura %s Stage 1 & Stage 2' \
+            "$STUB_OS_FW" "$OFFER_TARGET_FW" "$OFFER_TARGET_AURA"
+        ;;
+    upgrade-aura)
+        printf 'Aura Stage 1 %s -> %s (boot stub macOS %s stays)' "$STUB_S1" "$OFFER_TARGET_AURA" "$STUB_OS_FW"
+        ;;
+    esac
+}
+
+stub_step_text() {
+    case $STUB_OFFER in
+    upgrade-stub)
+        printf '%s\n%s' "It asks for the Mac owner's (macOS administrator's) password, stages the" \
+            "upgrade and offers to power off for one Recovery visit."
+        ;;
+    *)
+        printf '%s\n%s' "It stages Stage 1 and offers to power off for one Recovery visit, where" \
+            "Finish Installation asks for the Mac owner's password."
+        ;;
+    esac
+}
+
+print_recovery_visit() {
+    cat <<EOF
+The Recovery visit: when the Mac has powered off, hold the power button until
+Startup Options appears, select this Linux install's startup disk and click
+Continue. In the Recovery window, run Finish Installation and enter the Mac
+owner's password. The Mac then restarts into Aurora Linux.
+EOF
+}
+
+print_stub_handoff() {
+    detect_stub_handoff
+    plan_stub_step
+    case $STUB_STEP in
+    blocked)
+        cat <<EOF
+Boot stub upgrade available ($(stub_target_text)).
+macOS system firmware $OFFER_TARGET_FW+ is required first (currently $STUB_SYS_FW).
+Update macOS first, then after rebooting into Aurora run:
+  sudo aurora-stub $STUB_RUN
+
+EOF
+        ;;
+    now)
+        cat <<EOF
+Boot stub step: $(stub_target_text).
+After the packages, this script runs:
+  sudo aurora-stub $STUB_RUN
+$(stub_step_text)
+
+EOF
+        ;;
+    next-boot)
+        cat <<EOF
+Boot stub step: $(stub_target_text).
+It runs once at the next boot, on the screen before the login window, because
+$STUB_STEP_WHY:
+  sudo aurora-stub $STUB_RUN
+$(stub_step_text)
+
+EOF
+        ;;
+    manual)
+        cat <<EOF
+Boot stub step available: $(stub_target_text).
+Not run by this script ($STUB_STEP_WHY). After rebooting into Aurora, run:
+  sudo aurora-stub $STUB_RUN
+It needs the Mac owner's password and one Recovery visit.
+
+EOF
+        ;;
+    esac
+}
+
+# The boot continuation: a one-shot console unit before the display manager.
+# The script removes its own unit first, so it never runs twice, even after a
+# power cut. Skipping it or a refusal leaves Linux booting normally.
+arm_stub_step() {
+    $SUDO install -d -m 0700 "$STUB_STATE_DIR"
+    $SUDO tee "$STUB_STATE_DIR/stub-step.sh" >/dev/null <<EOF
+#!/bin/bash
+# Aurora Linux upgrade, boot stub step. Armed by upgrade.sh on $(date -u +%Y-%m-%dT%H:%MZ 2>/dev/null || echo unknown).
+# One shot: the unit is removed before anything else runs.
+rm -f '$STUB_UNIT_DIR/$STUB_UNIT' '$STUB_UNIT_DIR/multi-user.target.wants/$STUB_UNIT'
+command -v plymouth >/dev/null 2>&1 && plymouth quit 2>/dev/null
+result() { printf '%s %s\\n' "\$(date -u +%Y-%m-%dT%H:%M:%SZ)" "\$1" >>'$STUB_STATE_DIR/stub-step.result'; }
+cat <<'TEXT'
+
+Aurora Linux upgrade: last step
+  $(stub_target_text)
+
+$(stub_step_text)
+Then hold the power button until Startup Options appears, select this Linux
+install's startup disk, click Continue, run Finish Installation in Recovery
+and enter the owner's password. The Mac restarts into Aurora Linux.
+TEXT
+printf '\\nUpgrade the boot stub now? [Y/n] (Linux starts normally in 10 minutes) '
+if ! read -r -t 600 answer; then answer=n; fi
+case \$answer in
+n | N | no | NO)
+    result skipped
+    printf '\\nSkipped. Your system is upgraded. Run it later with:\\n  sudo aurora-stub $STUB_RUN\\n'
+    sleep 5
+    exit 0
+    ;;
+esac
+modprobe apfs 2>/dev/null
+aurora-stub $STUB_RUN
+rc=\$?
+result "rc=\$rc"
+if [ "\$rc" = 0 ]; then
+    printf '\\nStaged. If the Mac did not power off, power it off now (sudo poweroff) and make the Recovery visit.\\n'
+else
+    printf '\\nThe boot stub step stopped (exit %s). Linux starts normally and your packages are upgraded.\\n' "\$rc"
+    printf 'Check: sudo aurora-stub upgrade-stub --status\\nRetry: sudo aurora-stub $STUB_RUN\\n'
+fi
+printf 'Press Enter to continue. '
+read -r -t 120 _ || :
+exit 0
+EOF
+    $SUDO chmod 0700 "$STUB_STATE_DIR/stub-step.sh"
+    $SUDO tee "$STUB_UNIT_DIR/$STUB_UNIT" >/dev/null <<EOF
+[Unit]
+Description=Aurora Linux upgrade: boot stub and Aura Stage 1 step
+ConditionPathExists=$STUB_STATE_DIR/stub-step.sh
+After=local-fs.target systemd-user-sessions.service network-online.target aurora-stage2-commit.service
+Wants=network-online.target
+Before=display-manager.service getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $STUB_STATE_DIR/stub-step.sh
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    $SUDO systemctl enable "$STUB_UNIT" >/dev/null 2>&1 ||
+        $SUDO ln -sfn "$STUB_UNIT_DIR/$STUB_UNIT" "$STUB_UNIT_DIR/multi-user.target.wants/$STUB_UNIT"
+    $SUDO test -e "$STUB_UNIT_DIR/multi-user.target.wants/$STUB_UNIT" || return 1
+}
+
+# Returns 0 when the Mac is staged and must power off for the Recovery visit
+# (no ordinary reboot), 1 when the ordinary reboot should follow.
+run_stub_step() {
+    # Recheck now that Stage 2 is on the ESP: a Stage 2-only gap is closed and
+    # an armed Stage 2 trial must commit before Stage 1 can change.
+    detect_stub_handoff
+    plan_stub_step
+    say "Boot stub and Aura Stage 1 step"
+    case $STUB_STEP in
+    none)
+        echo "Boot stub and Aura Stage 1 are current; nothing to do."
+        return 1
+        ;;
+    blocked | manual)
+        print_stub_handoff
+        return 1
+        ;;
+    next-boot)
+        if arm_stub_step; then
+            print_stub_handoff
+            return 1
+        fi
+        echo "Could not arm the boot-time step."
+        STUB_STEP=manual
+        STUB_STEP_WHY="arming the boot-time step failed"
+        print_stub_handoff
+        return 1
+        ;;
+    esac
+    print_stub_handoff
+    $SUDO modprobe apfs 2>/dev/null || :
+    # shellcheck disable=SC2086
+    if $SUDO aurora-stub $STUB_RUN <"$STUB_TTY"; then
+        echo
+        print_recovery_visit
+        return 0
+    fi
+    echo
+    echo "The boot stub step stopped; your packages are upgraded."
+    # The new kernel and Stage 2 may provide what this session lacked. Try
+    # once more at the next boot; aurora-stub refuses anything unsafe to repeat.
+    if stub_can_arm && arm_stub_step; then
+        echo "It runs once more at the next boot, before the login screen."
+    else
+        echo "After rebooting into Aurora, run: sudo aurora-stub $STUB_RUN"
+    fi
+    return 1
 }
 
 has_rpm_any() {
@@ -822,6 +1083,7 @@ check_system() {
         die "cannot reach the Aurora package repository ($REPO_CHECK)"
 
     detect_stub_handoff
+    plan_stub_step
 }
 
 confirm() {
@@ -913,6 +1175,9 @@ dry_run_summary() {
     printf '      Boot chain: %s (stub=%s, Stage 1=%s, Stage 2=%s)\n' \
         "$BOOT_CHAIN" "${STUB_OS_FW:-unknown}" "${STUB_S1:-unknown}" "${STUB_S2:-unknown}"
     printf '[2/4] Boot stub / Aura offer: %s\n' "${STUB_NEXT_CMD:-none needed (current or unavailable)}"
+    if [ -n "$STUB_RUN" ]; then
+        printf '      Stub step: %s: aurora-stub %s%s\n' "$STUB_STEP" "$STUB_RUN" "${STUB_STEP_WHY:+ ($STUB_STEP_WHY)}"
+    fi
     case $DISTRO in
     alarm)
         printf '[3/4] Target repository: %s\n' "$ALARM_REPO"
@@ -1685,7 +1950,6 @@ its graphics don't work with Aurora's Mesa.
 EOF
         ;;
     esac
-    print_stub_handoff
 }
 
 reboot_now() {
@@ -1713,6 +1977,7 @@ main() {
         case $1 in
         -y | --yes) YES=1 ;;
         -n | --dry-run) DRY_RUN=1 ;;
+        --no-stub-step) STUB_ALLOW=0 ;;
         --flake)
             shift
             [ $# -gt 0 ] || die "--flake requires a DIR[#HOST] argument"
@@ -1743,6 +2008,11 @@ main() {
     confirm
     # sh reads this script from a pipe; keep child processes off it.
     exec </dev/null
+    # Load the running kernel's APFS module before the package upgrade can
+    # replace that kernel's module tree.
+    if [ "$STUB_STEP" = now ]; then
+        $SUDO modprobe apfs 2>/dev/null || :
+    fi
     back_up_stage2
     case $DISTRO in
     alarm)
@@ -1772,6 +2042,11 @@ main() {
         ;;
     esac
     finish
+    # A staged stub upgrade powers off for the Recovery visit instead of an
+    # ordinary reboot.
+    if run_stub_step; then
+        exit 0
+    fi
     reboot_now
 }
 
