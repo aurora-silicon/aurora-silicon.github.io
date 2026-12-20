@@ -1225,41 +1225,53 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
     def test_foreign_stage2_is_replaced_once_with_allow_downgrade(self):
         # Real asahi-base: update-aura holds Asahi's Stage 2 ("the U-Boot in
         # m1n1/boot.bin (2026.07) is of unknown source ... --allow-downgrade").
-        # Shared Stage 2 path: Fedora, Debian and ALARM alike.
-        for origin, same, expect in (
-            ('asahi-alarm', True, 'update-aura --allow-downgrade'),
-            ('gravity-alarm', True, 'update-aura --allow-downgrade'),
-            ('asahi-fedora', True, 'update-aura --allow-downgrade'),
-            ('gravity-fedora', True, 'update-aura --allow-downgrade'),
-            ('asahi-debian', True, 'update-aura --allow-downgrade'),
-            ('gravity-debian', True, 'update-aura --allow-downgrade'),
-            ('asahi-omarchy', True, 'update-aura --allow-downgrade'),
-            ('asahi-alarm', False, 'update-aura'),
-            ('asahi-fedora', False, 'update-aura'),
-            ('asahi-debian', False, 'update-aura'),
-            ('aurora-alarm', True, 'update-aura'),
-            ('aurora-fedora', True, 'update-aura'),
-            ('aurora-debian', True, 'update-aura'),
-            ('aurora-omarchy', True, 'update-aura'),
-            (None, True, 'update-aura'),
+        # Shared Stage 2 path (Fedora, Debian and ALARM alike), decided from
+        # the bytes: live == *.pre-aurora and that copy has no ##aura_ver##.
+        asahi = b'm1n1 ##m1n1_ver##v1.4.21 u-boot 2026.07'
+        aura = b'aura ##aura_ver##v1.0.0b18 u-boot 2026.07'
+        for distro, origin, live, backup, expect in (
+            ('alarm', 'asahi-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('alarm', 'gravity-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('fedora', 'asahi-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('fedora', 'gravity-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('debian', 'asahi-debian', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('debian', 'gravity-debian', asahi, asahi, 'update-aura --allow-downgrade'),
+            # rerun after an interrupted run: [aurora] + linux-aurora already
+            # there, so the source reads aurora-*, but the Stage 2 is Asahi's
+            ('alarm', 'aurora-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('fedora', 'aurora-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            # already moved: live is Aurora's
+            ('alarm', 'asahi-alarm', aura, asahi, 'update-aura'),
+            ('debian', 'asahi-debian', aura, asahi, 'update-aura'),
+            # an Aurora install's own Stage 2 is never forced
+            ('alarm', 'aurora-alarm', aura, aura, 'update-aura'),
+            ('fedora', 'aurora-fedora', aura, aura, 'update-aura'),
+            ('debian', 'aurora-debian', aura, aura, 'update-aura'),
         ):
-            with self.subTest(origin=origin, same=same):
+            with self.subTest(origin=origin, live=live[:4], backup=backup[:4]):
                 tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-                (tmp / 'boot.bin').write_text('ASAHI')
-                (tmp / 'boot.bin.pre-aurora').write_text('ASAHI' if same else 'OLDER')
+                (tmp / 'boot.bin').write_bytes(live)
+                (tmp / 'boot.bin.pre-aurora').write_bytes(backup)
                 origin_file = tmp / 'state' / 'upgrade-origin'
-                distro = (origin or 'alarm').split('-')[-1].replace('omarchy', 'alarm')
-                body = f'UPGRADE_ORIGIN="{origin_file}"\nDISTRO={distro}\n'
-                if origin:
-                    body += f'SOURCE={origin}\nrecord_upgrade_origin\nSOURCE=aurora-alarm\nrecord_upgrade_origin\n'
-                body += f'STAGE2="{tmp}/boot.bin"\nBACKUP="{tmp}/boot.bin.pre-aurora"\nrun_stage2_updater\n'
+                body = (f'UPGRADE_ORIGIN="{origin_file}"\nDISTRO={distro}\nSOURCE={origin}\nrecord_upgrade_origin\n'
+                        f'SOURCE=aurora-{distro}\nrecord_upgrade_origin\n'
+                        f'STAGE2="{tmp}/boot.bin"\nBACKUP="{tmp}/boot.bin.pre-aurora"\nrun_stage2_updater\n')
                 r = run_alarm_shell(tmp, body, extra_bins={'update-aura': 'printf "update-aura %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'},
                                     tools=('cmp', 'mkdir', 'tee'))
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertEqual((tmp / 'calls.log').read_text().strip(), expect)
-                if origin:
-                    self.assertEqual(origin_file.read_text(), origin + '\n')
+                self.assertEqual(origin_file.read_text(), origin + '\n', 'the first origin is never overwritten')
 
+    def test_aurora_section_using_include_keeps_its_mirrorlist(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n\n[core]\nInclude = m\n\n[aurora]\nSigLevel = Required DatabaseRequired\nInclude = /etc/pacman.d/aurora-mirrorlist\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-alarm\nadd_alarm_repository >/dev/null\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = pconf.read_text()
+        self.assertIn('[aurora]\nSigLevel = Required DatabaseRequired\nInclude = /etc/pacman.d/aurora-mirrorlist\n', text)
+        self.assertNotIn('testing/aarch64', text)
+        self.assertLess(text.index('[aurora]'), text.index('[core]'))
     def test_omarchy_shadowing_packages_never_fight_aurora_ones(self):
         # Real Aurora Omarchy 2026-11-18: omarchy/aurora-scripts and
         # aurora/update-aura both replace asahi-scripts -> "unresolvable
@@ -1276,6 +1288,20 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
                 syu = [c for c in (tmp / 'calls.log').read_text().splitlines() if c.startswith('pacman -Syu')][0]
                 self.assertEqual('--ignore aurora-scripts,speakerguardd' in syu, expect, syu)
+
+    def test_legacy_speaker_daemons_are_removed_after_the_swap(self):
+        # Real Aurora Omarchy 2026-11-18: [omarchy] upgraded speakersafetyd to
+        # 3.0.0, which aurora-audio does not replace; SGV2 is the only stack.
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (tmp / 'installed').write_text('speakersafetyd\nspeakerguardd-v2\n')
+        pacman = ('if [ "$1" = -Q ]; then grep -qx "$2" "$TEST_ROOT/installed"; exit $?; fi\n'
+                  'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+        r = run_alarm_shell(tmp, 'remove_legacy_speaker_daemons >/dev/null\nremove_legacy_speaker_daemons >/dev/null\n', pacman_script=pacman)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (tmp / 'calls.log').read_text()
+        self.assertIn('systemctl disable --now speakersafetyd.service', calls)
+        self.assertIn('pacman -Rns --noconfirm speakersafetyd\n', calls)
+        self.assertNotIn('speakerguardd-v2', calls)
 
     def boot_chain(self, *, source, esp_files, limine_update=False):
         tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))

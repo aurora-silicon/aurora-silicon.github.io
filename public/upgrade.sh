@@ -132,6 +132,9 @@ ALARM_PACKAGES="
 # and speakerguardd 0.1 (aurora-audio replaces it; speakerguardd-v2 only).
 OMARCHY_SHADOWED=aurora-scripts,speakerguardd
 
+# Speaker daemons replaced by speakerguardd-v2, removed if still installed after the swap.
+LEGACY_SPEAKER_DAEMONS="speakersafetyd speakersafetyd-aurora-profiles speakerguardd"
+
 # Asahi ALARM metapackages removed before the swap (they depend on replaced packages).
 ASAHI_ALARM_META="asahi-meta asahi-desktop-meta"
 
@@ -323,14 +326,17 @@ pick_stage2() {
 }
 
 foreign_stage2_still_live() {
-    # Shared by Fedora, Debian and ALARM: only an Asahi or Gravity origin, and
-    # only while the live Stage 2 is byte-identical to its *.pre-aurora copy.
-    origin=$($SUDO cat "$UPGRADE_ORIGIN" 2>/dev/null || true)
-    case $origin in
-    asahi-* | gravity-*) ;;
-    *) return 1 ;;
-    esac
-    [ -n "$STAGE2" ] && [ -n "$BACKUP" ] && $SUDO cmp -s "$STAGE2" "$BACKUP"
+    # Shared by Fedora, Debian and ALARM. Decided from the bytes, so a rerun
+    # after an interrupted run (which already looks like an Aurora install)
+    # still moves the Stage 2: the live image is byte-identical to the
+    # *.pre-aurora copy this script saved, and that copy is not an Aura build
+    # (no ##aura_ver## marker; Aurora images, old and new, carry it). Asahi's
+    # and Gravity's m1n1 never do, so an Aurora install's Stage 2 is never
+    # forced.
+    [ -n "$STAGE2" ] && [ -n "$BACKUP" ] || return 1
+    $SUDO test -s "$BACKUP" || return 1
+    $SUDO cmp -s "$STAGE2" "$BACKUP" || return 1
+    ! $SUDO grep -aq '##aura_ver##' "$BACKUP"
 }
 
 record_upgrade_origin() {
@@ -1180,7 +1186,8 @@ add_alarm_repository() {
     # stock package back over Aurora's fork. Strip [gravity] /
     # [gravity-experimental], take out any existing [aurora] / [omarchy-aurora]
     # section wherever it is (keeping its body if it points at
-    # aurorasilicon.org) and put them back in front of the first repository.
+    # aurorasilicon.org or uses an Include) and put them back in front of
+    # the first repository.
     omarchy=0
     case ${SOURCE:-} in *omarchy*) omarchy=1 ;; esac
     grep -q '^\[omarchy-aurora\]' "$PACMAN_CONF" && omarchy=1
@@ -1211,6 +1218,8 @@ add_alarm_repository() {
             npend = 0
             held_body = held_body $0 "\n"
             if ($0 ~ /^[[:space:]]*Server[[:space:]]*=[[:space:]]*https:\/\/aurorasilicon\.org\//) held_ok = 1
+            # A mirrorlist the owner chose (channel or mirror) stays.
+            if ($0 ~ /^[[:space:]]*Include[[:space:]]*=/) held_ok = 1
             next
         }
         skip { next }
@@ -1413,6 +1422,7 @@ switch_alarm_packages() {
         $SUDO pacman -Syu --noconfirm --needed --ask=4 $ignore $ALARM_PACKAGES $extra
     }
     reinstall_aurora_forks
+    remove_legacy_speaker_daemons
 
     # shellcheck disable=SC2086
     units=$(pacman -Qlq $ALARM_PACKAGES |
@@ -1422,6 +1432,23 @@ switch_alarm_packages() {
     if $SUDO test -f /usr/lib/systemd/system/aurora-fex-mesa.service; then
         $SUDO systemctl enable aurora-fex-mesa.service
     fi
+}
+
+remove_legacy_speaker_daemons() {
+    # Aurora's speakers are speakerguardd-v2 only. aurora-audio replaces
+    # only some speakersafetyd builds, and Omarchy's repository upgrades
+    # speakersafetyd to 3.x in the same transaction (real Aurora Omarchy
+    # 2026-11-18 image: speakersafetyd 3.0.0 ended up installed next to
+    # speakerguardd-v2), so remove whatever is left.
+    # shellcheck disable=SC2086
+    legacy=$(installed_pacman $LEGACY_SPEAKER_DAEMONS)
+    [ -n "$legacy" ] || return 0
+    say "Removing the old speaker daemons: $legacy"
+    for svc in speakersafetyd.service speakerguardd.service; do
+        $SUDO systemctl disable --now "$svc" >/dev/null 2>&1 || true
+    done
+    # shellcheck disable=SC2086
+    $SUDO pacman -Rns --noconfirm $legacy || $SUDO pacman -Rdd --noconfirm $legacy
 }
 
 reinstall_aurora_forks() {
@@ -1831,6 +1858,7 @@ EOF
 If the Mac doesn't boot Linux after this, boot macOS or recoveryOS, mount this
 install's EFI system partition and copy ${backup_rel:-m1n1/boot.bin.pre-aurora} over
 ${stage2_rel:-m1n1/boot.bin} and EFI/BOOT/BOOTAA64.EFI.pre-aurora over EFI/BOOT/BOOTAA64.EFI.
+Running this script again after that moves to Aurora's Stage 2 again.
 EOF
         if $SUDO test -s "$GRUB_D/41_aurora_previous_kernel" && $SUDO find "$BOOT/pre-aurora" -name 'vmlinuz-*' 2>/dev/null | grep -q .; then
             echo "The previous kernel is saved in the GRUB menu for recovery."
