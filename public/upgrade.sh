@@ -1399,6 +1399,41 @@ switch_debian_packages() {
     prefer_aurora_debian_packages
 }
 
+# Debian's GRUB boots the highest kernel version first. An Asahi/Bananas or
+# Ubuntu Asahi kernel kept for recovery (7.3.8+deb14-asahi) sorts above Aurora's
+# (7.3.0-10-aurora), so the Mac would boot the old kernel under Aurora's
+# userland. Put Aurora's newest kernel on top on every update-grub; the others
+# stay in the Advanced submenu.
+install_grub_aurora_first() {
+    tmp_grub=$(mktemp)
+    cat <<'EOF' >"$tmp_grub"
+# Boot Aurora's newest kernel by default, even when another installed kernel
+# (an Asahi kernel kept for recovery) has a higher version; the others stay
+# under "Advanced options". update-aura takes its device trees from the same
+# kernel. Shipped by update-aura; upgrade.sh writes the same text.
+if [ -z "${GRUB_TOP_LEVEL-}" ]; then
+  for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora 2>/dev/null | sort -V); do
+    GRUB_TOP_LEVEL=$aurora_kernel
+  done
+  unset aurora_kernel
+fi
+EOF
+    $SUDO install -d -m 0755 "$GRUB_DEFAULT_D"
+    $SUDO install -m 0644 "$tmp_grub" "$GRUB_DEFAULT_D/49-aurora-kernel-first.cfg"
+    rm -f "${tmp_grub:?}"
+}
+
+# GRUB before 2.12 ignores GRUB_TOP_LEVEL; never finish with another kernel as
+# GRUB's default under Aurora's userland. Name the exact setting instead.
+check_grub_boots_kernel() {
+    first=$($SUDO sed -n 's/^[[:space:]]*linux[[:space:]]\{1,\}[^[:space:]]*vmlinuz-\([^[:space:]]*\).*/\1/p' "$GRUB_CFG" | head -n 1)
+    [ "$first" != "$1" ] || return 0
+    sub=$($SUDO sed -n "s/^submenu .*\$menuentry_id_option '\([^']*\)'.*/\1/p" "$GRUB_CFG" | head -n 1)
+    ent=$($SUDO grep -F "with Linux $1'" "$GRUB_CFG" | grep -v 'recovery mode' |
+        sed -n "s/.*\$menuentry_id_option '\([^']*\)'.*/\1/p" | head -n 1)
+    die "GRUB still boots kernel ${first:-unknown} by default, not Aurora's $1: this GRUB ignores GRUB_TOP_LEVEL ($GRUB_DEFAULT_D/49-aurora-kernel-first.cfg needs GRUB 2.12 or later). Aurora's packages are installed. Set GRUB_DEFAULT=\"${sub:+$sub>}${ent:-<the Advanced entry for Linux $1>}\" in /etc/default/grub, run: sudo update-grub, then run this script again"
+}
+
 # Print "package<TAB>version" for every package in Aurora's APT archive.
 aurora_apt_versions() {
     # shellcheck disable=SC2016
@@ -1723,30 +1758,6 @@ check_alarm_boot_chain() {
     verify_stage2_written "$pre_a" "$pre_m" "$pre_ac" "$pre_mc"
 }
 
-# Debian's GRUB boots the highest kernel version first. An Asahi/Bananas or
-# Ubuntu Asahi kernel kept for recovery (7.3.8+deb14-asahi) sorts above Aurora's
-# (7.3.0-10-aurora), so the Mac would boot the old kernel under Aurora's
-# userland. Put Aurora's newest kernel on top on every update-grub; the others
-# stay in the Advanced submenu.
-install_grub_aurora_first() {
-    tmp_grub=$(mktemp)
-    cat <<'EOF' >"$tmp_grub"
-# Boot Aurora's newest kernel by default, even when another installed kernel
-# (an Asahi kernel kept for recovery) has a higher version; the others stay
-# under "Advanced options". update-aura takes its device trees from the same
-# kernel. Shipped by update-aura; upgrade.sh writes the same text.
-if [ -z "${GRUB_TOP_LEVEL-}" ]; then
-  for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora 2>/dev/null | sort -V); do
-    GRUB_TOP_LEVEL=$aurora_kernel
-  done
-  unset aurora_kernel
-fi
-EOF
-    $SUDO install -d -m 0755 "$GRUB_DEFAULT_D"
-    $SUDO install -m 0644 "$tmp_grub" "$GRUB_DEFAULT_D/49-aurora-kernel-first.cfg"
-    rm -f "${tmp_grub:?}"
-}
-
 check_debian_boot_chain() {
     say "Checking the boot chain"
     kernel=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*-aurora' 2>/dev/null |
@@ -1766,9 +1777,7 @@ check_debian_boot_chain() {
     $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram
     $SUDO update-grub
     $SUDO grep -q "vmlinuz-$kernel" "$GRUB_CFG" || die "$GRUB_CFG has no entry for vmlinuz-$kernel"
-    first=$($SUDO sed -n 's/^[[:space:]]*linux[[:space:]]\{1,\}[^[:space:]]*vmlinuz-\([^[:space:]]*\).*/\1/p' "$GRUB_CFG" | head -n 1)
-    [ "$first" = "$kernel" ] ||
-        die "GRUB's default entry boots kernel ${first:-unknown}, not Aurora's $kernel; see $GRUB_DEFAULT_D/49-aurora-kernel-first.cfg"
+    check_grub_boots_kernel "$kernel"
 
     pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
     pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")

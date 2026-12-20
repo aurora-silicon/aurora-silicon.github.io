@@ -1388,6 +1388,50 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
             r = subprocess.run(['/bin/sh', '-c', probe], env={'PATH': str(bin_dir)}, capture_output=True, text=True)
             self.assertEqual(r.stdout, '')
 
+    GRUB_CFG_OLD_GRUB = (
+        "### BEGIN /etc/grub.d/10_linux ###\n"
+        "menuentry 'Debian GNU/Linux' --class debian $menuentry_id_option 'gnulinux-simple-c7e6' {\n"
+        "\tlinux\t/vmlinuz-7.3.8+deb14-asahi root=UUID=c7e6 ro quiet\n"
+        "\tinitrd\t/initrd.img-7.3.8+deb14-asahi\n}\n"
+        "submenu 'Advanced options for Debian GNU/Linux' $menuentry_id_option 'gnulinux-advanced-c7e6' {\n"
+        "\tmenuentry 'Debian GNU/Linux, with Linux 7.3.8+deb14-asahi' --class debian $menuentry_id_option 'gnulinux-7.3.8+deb14-asahi-advanced-c7e6' {\n"
+        "\t\tlinux\t/vmlinuz-7.3.8+deb14-asahi root=UUID=c7e6 ro quiet\n\t}\n"
+        "\tmenuentry 'Debian GNU/Linux, with Linux 7.3.0-10-aurora' --class debian $menuentry_id_option 'gnulinux-7.3.0-10-aurora-advanced-c7e6' {\n"
+        "\t\tlinux\t/vmlinuz-7.3.0-10-aurora root=UUID=c7e6 ro quiet\n\t}\n"
+        "\tmenuentry 'Debian GNU/Linux, with Linux 7.3.0-10-aurora (recovery mode)' --class debian $menuentry_id_option 'gnulinux-7.3.0-10-aurora-recovery-c7e6' {\n"
+        "\t\tlinux\t/vmlinuz-7.3.0-10-aurora root=UUID=c7e6 ro single\n\t}\n}\n"
+    )
+
+    def run_grub_check(self, cfg_text):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            bin_dir = tmp / 'bin'
+            bin_dir.mkdir()
+            for tool in ('grep', 'sed', 'head', 'printf'):
+                (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
+            cfg = tmp / 'grub.cfg'
+            cfg.write_text(cfg_text)
+            return subprocess.run(
+                ['/bin/sh', '-c', script_body() + f'\nSUDO=\nGRUB_CFG="{cfg}"\ncheck_grub_boots_kernel 7.3.0-10-aurora && echo BOOTS-AURORA\n'],
+                env={'PATH': str(bin_dir)}, capture_output=True, text=True,
+            )
+
+    def test_old_grub_without_top_level_is_refused_with_the_exact_setting(self):
+        # GRUB < 2.12 (bookworm-era Asahi Debian) ignores GRUB_TOP_LEVEL.
+        r = self.run_grub_check(self.GRUB_CFG_OLD_GRUB)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('boots kernel 7.3.8+deb14-asahi by default', r.stderr)
+        self.assertIn('needs GRUB 2.12 or later', r.stderr)
+        self.assertIn('GRUB_DEFAULT="gnulinux-advanced-c7e6>gnulinux-7.3.0-10-aurora-advanced-c7e6"', r.stderr)
+
+    def test_grub_with_aurora_first_passes(self):
+        cfg = self.GRUB_CFG_OLD_GRUB.replace(
+            "\tlinux\t/vmlinuz-7.3.8+deb14-asahi root=UUID=c7e6 ro quiet\n\tinitrd",
+            "\tlinux\t/vmlinuz-7.3.0-10-aurora root=UUID=c7e6 ro quiet\n\tinitrd", 1)
+        r = self.run_grub_check(cfg)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('BOOTS-AURORA', r.stdout)
+
     def test_missing_index_warns_and_continues(self):
         r, log = self.run_prefer([('pipewire', '1.6.13-1')], '')
         self.assertEqual(r.returncode, 0, r.stderr)
