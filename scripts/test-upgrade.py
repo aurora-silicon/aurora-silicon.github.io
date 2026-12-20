@@ -988,7 +988,7 @@ class NixosAppleSiliconUpgrade(unittest.TestCase):
 
             # The rewritten flake is detected as Aurora NixOS and re-runs as an update.
             r = nixos_run(tmp, nixdir, 'check_nixos >/dev/null; echo "SOURCE=$SOURCE"; switch_nixos_sources', env,
-                          source='', extra='command() { [ "$2" = nixos-rebuild ] && return 0; builtin command "$@"; }\n')
+                          source='')
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn('SOURCE=aurora-nixos', r.stdout)
             self.assertEqual((nixdir / 'flake.nix').read_text(), out)
@@ -1131,6 +1131,32 @@ class NixosWithoutPython(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn('nixos-aurora/channel-testing', (nixdir / 'flake.nix').read_text())
             self.assertIn('shell nixpkgs#python3 -c python3 -', (tmp / 'nix.log').read_text())
+
+
+class NixosRewriteNeverTruncates(unittest.TestCase):
+    def test_python_that_prints_nothing_leaves_flake_and_configuration_unchanged(self):
+        """A python3 that exits 0 without output (a broken helper) must never empty the user's files."""
+        cases = (
+            ('aurora-nixos', 'flake.nix', '{ inputs.aurora.url = "github:aurora-silicon/nixos-aurora/main"; }\n',
+             'could not update the aurora input'),
+            ('asahi-nixos', 'flake.nix', NIXOS_COMMUNITY_FLAKE, 'could not safely rewrite custom'),
+            ('asahi-nixos', 'configuration.nix', '{ ... }: { imports = [ ./apple-silicon-support ]; }\n',
+             'could not find the apple-silicon-support import'),
+        )
+        for source, name, text, message in cases:
+            with self.subTest(source=source, name=name), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                nixdir = tmp / 'nixos'
+                nixdir.mkdir()
+                (nixdir / name).write_text(text)
+                env = nixos_env(tmp)
+                (pathlib.Path(env['PATH']) / 'python3').unlink()
+                write_exec(pathlib.Path(env['PATH']) / 'python3', 'cat >/dev/null\nexit 0\n')
+                r = nixos_run(tmp, nixdir, 'switch_nixos_sources', env, source=source)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(message, r.stderr)
+                self.assertEqual((nixdir / name).read_text(), text)
+                self.assertFalse((nixdir / 'flake.nix').exists() and name == 'configuration.nix')
 
 
 class NixosEspAndStage2(unittest.TestCase):

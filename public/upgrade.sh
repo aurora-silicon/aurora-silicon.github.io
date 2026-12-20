@@ -1494,14 +1494,16 @@ switch_nixos_sources() {
     tmp_out=$(mktemp)
     if [ -r "$NIXOS_DIR/flake.nix" ]; then
         if [ "$SOURCE" = aurora-nixos ]; then
-            nixos_rewrite aurora "$NIXOS_DIR/flake.nix" "$tmp_out" >/dev/null ||
-                die "could not update the aurora input in $NIXOS_DIR/flake.nix"
+            nixos_rewrite aurora "$NIXOS_DIR/flake.nix" "$tmp_out" >/dev/null && [ -s "$tmp_out" ] || {
+                rm -f "${tmp_out:?}"
+                die "could not update the aurora input in $NIXOS_DIR/flake.nix; it was left unchanged"
+            }
             $SUDO cmp -s "$tmp_out" "$NIXOS_DIR/flake.nix" || $SUDO cp "$tmp_out" "$NIXOS_DIR/flake.nix"
             rm -f "${tmp_out:?}"
             nixos_nix flake update aurora --flake "$NIXOS_DIR"
             return 0
         fi
-        if ! nixos_rewrite flake "$NIXOS_DIR/flake.nix" "$tmp_out" >/dev/null; then
+        if ! nixos_rewrite flake "$NIXOS_DIR/flake.nix" "$tmp_out" >/dev/null || ! [ -s "$tmp_out" ]; then
             rm -f "${tmp_out:?}"
             die "could not safely rewrite custom $NIXOS_DIR/flake.nix; add inputs.aurora.url = \"$NIXOS_FLAKE_URL\", make your nixpkgs input follow \"aurora/nixpkgs\", replace your nixos-apple-silicon module with aurora.inputs.apple-silicon.nixosModules.default, aurora.nixosModules.default and aurora.nixosModules.installed plus the overlays aurora.inputs.apple-silicon.overlays.default and aurora.overlays.default (nixos-aurora docs/modules.md, Existing system), then run: sudo nixos-rebuild switch --flake $NIXOS_DIR#$NIXOS_HOST"
         fi
@@ -1513,7 +1515,7 @@ switch_nixos_sources() {
 
     # Channel-based configuration.nix: drop its Apple Silicon module import and
     # wrap it in a flake that uses Aurora's pinned module, overlays and nixpkgs.
-    impure=$(nixos_rewrite config "$NIXOS_DIR/configuration.nix" "$tmp_out") || {
+    impure=$(nixos_rewrite config "$NIXOS_DIR/configuration.nix" "$tmp_out") && [ -s "$tmp_out" ] || {
         rm -f "${tmp_out:?}"
         die "could not find the apple-silicon-support import in $NIXOS_DIR/configuration.nix; remove your Apple Silicon module import, then create $NIXOS_DIR/flake.nix as in nixos-aurora docs/modules.md (Existing system) and run: sudo nixos-rebuild switch --flake $NIXOS_DIR#$NIXOS_HOST"
     }
