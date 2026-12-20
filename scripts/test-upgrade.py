@@ -1320,6 +1320,8 @@ class StubStepTests(unittest.TestCase):
 
     def test_main_orders_packages_then_stub_step_then_reboot(self):
         overrides = (
+            # Keep every state file the script may write under the test root.
+            '\nUPGRADE_ORIGIN="$TEST_ROOT/upgrade-origin"\nSTUB_STATE_DIR="$TEST_ROOT/state"\n'
             '\nlog() { printf "%s\\n" "$1" >> "$TEST_ROOT/order.log"; }\n'
             'check_system() { DISTRO=fedora; STUB_STEP=${T_STEP}; log check_system; }\n'
             'confirm() { log confirm; }\nback_up_stage2() { log back_up_stage2; }\n'
