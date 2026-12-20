@@ -1319,7 +1319,7 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
         if limine_update:
             write_exec(upd, 'printf "aurora-limine-update\\n" >> "$TEST_ROOT/calls.log"\n'
                        f'printf "/Aurora/limine/linux-aurora/linux.efi\\n" > "{esp}/limine.conf"\n')
-        pacman = 'if [ "$1" = -Q ]; then echo "linux-aurora 7.3.0-1"; exit 0; fi\n'
+        pacman = 'if [ "$1" = -Q ]; then [ "$2" = linux-aurora ] || exit 1; echo "linux-aurora 7.3.0-1"; exit 0; fi\n'
         mkconfig = f'printf "grub-mkconfig %s\\n" "$*" >> "$TEST_ROOT/calls.log"\necho "linux /vmlinuz-linux-aurora" > "{boot}/grub/grub.cfg"\n'
         body = (f'ESP="{esp}"\nBOOT="{boot}"\nGRUB_EFI="{esp}/EFI/BOOT/BOOTAA64.EFI"\nGRUB_CFG="{boot}/grub/grub.cfg"\n'
                 f'AURORA_LIMINE_UPDATE="{upd}"\nSOURCE={source}\n'
@@ -1327,6 +1327,35 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
                 'check_alarm_boot_chain >/dev/null\n')
         r = run_alarm_shell(tmp, body, pacman_script=pacman, extra_bins={'grub-mkconfig': mkconfig})
         return r, (tmp / 'calls.log').read_text()
+
+    def test_omarchy_on_grub_with_limine_hook_is_taken_over_to_limine(self):
+        # Real Aurora Omarchy 2026-11-18 (GRUB): omarchy-aurora 4.6 pulls in
+        # limine-mkinitcpio-hook, which drops the linux-aurora preset and the
+        # /boot kernel; GRUB would boot nothing. upgrade.sh runs Omarchy's own
+        # takeover, then refreshes and checks Limine.
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        esp, boot = tmp / 'esp', tmp / 'boot'
+        (esp / 'EFI' / 'BOOT').mkdir(parents=True)
+        (esp / 'EFI' / 'BOOT' / 'BOOTAA64.EFI').write_text('GRUB')
+        (boot / 'grub').mkdir(parents=True)
+        (boot / 'grub' / 'grub.cfg').write_text('old\n')
+        takeover = tmp / 'omarchy-boot'
+        write_exec(takeover, 'printf "omarchy-boot %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'
+                   f'printf "Limine bootloader" > "{esp}/EFI/BOOT/BOOTAA64.EFI"\n'
+                   f'printf "path: boot():/EFI/Linux/omarchy_linux-aurora.efi\\n" > "{esp}/limine.conf"\n')
+        pacman = 'if [ "$1" = -Q ]; then case "$2" in linux-aurora) echo "linux-aurora 7.3.0-82";; limine-mkinitcpio-hook) ;; *) exit 1;; esac; exit 0; fi\n'
+        body = (f'ESP="{esp}"\nBOOT="{boot}"\nGRUB_EFI="{esp}/EFI/BOOT/BOOTAA64.EFI"\nGRUB_CFG="{boot}/grub/grub.cfg"\n'
+                f'OMARCHY_BOOT="{takeover}"\nAURORA_LIMINE_UPDATE="{tmp}/none"\nSOURCE=aurora-omarchy\n'
+                'stage2_hash() { :; }\nrun_stage2_updater() { :; }\nverify_stage2_written() { :; }\n'
+                'check_alarm_boot_chain >/dev/null\n')
+        r = run_alarm_shell(tmp, body, pacman_script=pacman,
+                            extra_bins={'limine-mkinitcpio': 'printf "limine-mkinitcpio\\n" >> "$TEST_ROOT/calls.log"\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (tmp / 'calls.log').read_text().splitlines()
+        self.assertEqual(calls[0], 'omarchy-boot takeover')
+        self.assertIn('limine-mkinitcpio', calls)
+        self.assertNotIn('mkinitcpio -p linux-aurora', '\n'.join(calls))
+        self.assertFalse(any(c.startswith('grub-install') for c in calls))
 
     def test_limine_loader_is_never_replaced_by_grub(self):
         r, calls = self.boot_chain(

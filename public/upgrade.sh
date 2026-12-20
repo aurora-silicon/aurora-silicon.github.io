@@ -53,6 +53,7 @@ UPDATE_AURA_DEFAULT=/etc/default/update-aura
 AURORA_IMAGE_LAYOUT=/etc/aurora/image-layout
 AURORA_LIMINE_UPDATE=/usr/lib/aurora/aurora-limine-update
 UPGRADE_ORIGIN=/var/lib/aurora/upgrade-origin
+OMARCHY_BOOT=/usr/lib/omarchy-aurora/boot
 APT_SOURCES_LIST=/etc/apt/sources.list
 APT_SOURCES_D=/etc/apt/sources.list.d
 APT_PREF_D=/etc/apt/preferences.d
@@ -1739,9 +1740,25 @@ check_boot_chain() {
 check_alarm_boot_chain() {
     say "Checking the boot chain"
     kernel=$(pacman -Q linux-aurora | cut -d' ' -f2)
-    $SUDO mkinitcpio -p linux-aurora
-    $SUDO test -s "$BOOT/vmlinuz-linux-aurora" || die "$BOOT/vmlinuz-linux-aurora is missing"
-    $SUDO test -s "$BOOT/initramfs-linux-aurora.img" || die "$BOOT/initramfs-linux-aurora.img is missing"
+    if pacman -Q limine-mkinitcpio-hook >/dev/null 2>&1; then
+        # Omarchy: limine-mkinitcpio-hook (an omarchy-aurora dependency)
+        # replaces mkinitcpio's install hook and preset and builds UKIs on the
+        # ESP; /boot gets no kernel. GRUB would then boot nothing (real Aurora
+        # Omarchy 2026-11-18 install, still on GRUB), so switch this install to
+        # Omarchy's Limine the way its owner would. The takeover keeps the
+        # previous loader under /var/lib/omarchy-aurora/pre-limine.
+        if [ "$(alarm_boot_loader)" = grub ]; then
+            [ -x "$OMARCHY_BOOT" ] ||
+                die "limine-mkinitcpio-hook is installed but GRUB is the boot loader and $OMARCHY_BOOT is missing; install omarchy-aurora and run: sudo $OMARCHY_BOOT takeover"
+            say "Moving this Omarchy install from GRUB to Omarchy's Limine (its kernels are now UKIs on the ESP)"
+            $SUDO "$OMARCHY_BOOT" takeover
+        fi
+        $SUDO limine-mkinitcpio
+    else
+        $SUDO mkinitcpio -p linux-aurora
+        $SUDO test -s "$BOOT/vmlinuz-linux-aurora" || die "$BOOT/vmlinuz-linux-aurora is missing"
+        $SUDO test -s "$BOOT/initramfs-linux-aurora.img" || die "$BOOT/initramfs-linux-aurora.img is missing"
+    fi
 
     case $(alarm_boot_loader) in
     limine)
