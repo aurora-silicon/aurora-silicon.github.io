@@ -5,6 +5,7 @@
 #   - Fedora Asahi Remix / Gravity-on-Fedora -> Aurora Fedora (44/45)
 #   - Asahi Arch Linux ARM / Gravity-on-Arch -> Aurora ALARM
 #   - Asahi/community Debian / Gravity-on-Debian -> Aurora Debian
+#   - Ubuntu Asahi / Aurora Ubuntu (26.04) -> Aurora Ubuntu
 #   - NixOS on Apple Silicon (nixos-apple-silicon) -> Aurora NixOS
 #
 #   curl -fsSL https://aurorasilicon.org/upgrade.sh | sh
@@ -33,6 +34,16 @@ DEBIAN_FEED=https://aurorasilicon.org/debian-aurora
 DEBIAN_REPO=$DEBIAN_FEED/testing
 DEBIAN_SUITE=aurora
 DEBIAN_KEY=EC1D8379B48ADD58D5C8A74E52BF31CC0019FCFE
+DEBIAN_KEY_FILE=aurora-debian-archive.asc
+# APT origin of the base distribution (Debian or Ubuntu) and Aurora's archive.
+DEBIAN_VENDOR=Debian
+DEBIAN_ORIGIN="Aurora Silicon"
+# Ubuntu installs use Aurora's Ubuntu archive (same signing key, Ubuntu-built packages).
+UBUNTU_FEED=https://aurorasilicon.org/ubuntu-aurora
+UBUNTU_KEY_FILE=aurora-ubuntu-archive.asc
+UBUNTU_RELEASE=26.04
+APT_LISTS=/var/lib/apt/lists
+APT_HELPER=/usr/lib/apt/apt-helper
 NIXOS_FLAKE_URL=github:aurora-silicon/nixos-aurora/channel-testing
 NIXOS_CACHE_URL=https://pkgs.aurorasilicon.org/nixos-aurora/cache
 NIXOS_CACHE_KEY=aurora-nixos-1:ZxmPNEWsrzgXai+W+dlTE8cachb1xaatfXKK8X8go14=
@@ -165,6 +176,7 @@ Linux packages for the same distribution:
   - Fedora Asahi Remix / Gravity-on-Fedora -> Aurora Fedora (44/45)
   - Asahi Arch Linux ARM / Gravity-on-Arch -> Aurora ALARM
   - Asahi/community Debian / Gravity-on-Debian -> Aurora Debian
+  - Ubuntu Asahi / Aurora Ubuntu (26.04) -> Aurora Ubuntu
   - NixOS on Apple Silicon (nixos-apple-silicon) -> Aurora NixOS
 
 Options:
@@ -706,27 +718,45 @@ check_alarm() {
     REPO_CHECK=$ALARM_REPO/aurora.db
 }
 
+is_ubuntu_like() {
+    [ "${ID:-}" = ubuntu ] || case " ${ID_LIKE:-} " in *" ubuntu "*) true ;; *) false ;; esac
+}
+
 check_debian() {
     DISTRO=debian
     SOURCE=${1:-asahi-debian}
     command -v dpkg-query >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1 ||
         die "dpkg-query and apt-get are required to upgrade Debian installs"
     command -v gpg >/dev/null 2>&1 ||
-        die "gpg is required to verify Aurora's Debian archive signing key ($DEBIAN_KEY); install gpg and run this again"
+        die "gpg is required to verify Aurora's archive signing key ($DEBIAN_KEY); install gpg and run this again"
+
+    # Ubuntu (and Ubuntu-based) installs move to Aurora's Ubuntu archive, never
+    # to the Debian one: Debian testing packages do not fit Ubuntu's libraries.
+    flavor=debian
+    if [ "$SOURCE" != gravity-debian ] && is_ubuntu_like; then
+        flavor=ubuntu
+        [ "${VERSION_ID:-}" = "$UBUNTU_RELEASE" ] ||
+            die "Aurora's Ubuntu packages are built for Ubuntu $UBUNTU_RELEASE (found: ${VERSION_ID:-unknown}); upgrade with: sudo do-release-upgrade, then run this again"
+        DEBIAN_FEED=$UBUNTU_FEED
+        DEBIAN_REPO=$UBUNTU_FEED/testing
+        DEBIAN_KEY_FILE=$UBUNTU_KEY_FILE
+        DEBIAN_VENDOR=Ubuntu
+    elif [ "${ID:-}" = debian ] && [ -n "${VERSION_ID:-}" ]; then
+        # Debian stable sets VERSION_ID; testing/unstable do not.
+        die "Aurora's Debian packages are built for Debian testing; this is Debian ${VERSION_ID} (stable). Switch your APT sources to testing and run apt full-upgrade first, or back up your files and install Aurora with the Aurora installer (https://aurorasilicon.org)"
+    fi
 
     if [ "$SOURCE" = asahi-debian ]; then
-        has_asahi_deb=0
-        if has_dpkg_any asahi-scripts asahi-audio asahi-fwextract alsa-ucm-conf-asahi m1n1 bananas-archive-keyring linux-image-asahi ||
+        if has_dpkg_any aurora-archive-keyring linux-image-aurora; then
+            SOURCE=aurora-$flavor
+        elif has_dpkg_any asahi-scripts asahi-audio asahi-fwextract alsa-ucm-conf-asahi m1n1 bananas-archive-keyring linux-image-asahi ||
             has_dpkg_pattern 'linux-image-*-asahi*' ||
             has_debian_legacy_sources; then
-            has_asahi_deb=1
-        fi
-        if [ "$has_asahi_deb" != 1 ]; then
-            if has_dpkg_any aurora-archive-keyring linux-image-aurora; then
-                SOURCE=aurora-debian
-            else
-                die "this Debian install does not appear to be an Asahi/Bananas or Aurora Apple Silicon install (no asahi-scripts, bananas source, or Asahi kernel found)"
-            fi
+            SOURCE=asahi-$flavor
+        elif [ "$flavor" = ubuntu ]; then
+            die "this Ubuntu install does not appear to be an Ubuntu Asahi or Aurora Apple Silicon install (no Asahi kernel, asahi-scripts, ubuntu-asahi source, or Aurora packages found)"
+        else
+            die "this Debian install does not appear to be an Asahi/Bananas or Aurora Apple Silicon install (no asahi-scripts, bananas source, or Asahi kernel found)"
         fi
     fi
 
@@ -849,11 +879,12 @@ EOF
     debian)
         cat <<EOF
 
-[3/4 & 4/4] Next, this script will verify and install Aurora's Debian archive
+[3/4 & 4/4] Next, this script will verify and install Aurora's $DEBIAN_VENDOR archive
 signing key, add Aurora's APT source and pin, disable legacy Asahi/Bananas or
 Gravity APT sources, install Aurora's kernel, aura, U-Boot, update-aura,
 aurora-stub-tools, Mesa and speakerguardd-v2 audio stack while keeping your
-previous kernel for recovery, and run apt-get full-upgrade. Your files stay.
+previous kernel for recovery, run apt-get full-upgrade, and move any stock
+package Aurora also builds onto Aurora's build. Your files stay.
 EOF
         ;;
     nixos)
@@ -923,6 +954,7 @@ dry_run_summary() {
     debian)
         printf '[3/4] Target repository: %s (suite=%s, key=%s)\n' "$DEBIAN_REPO" "$DEBIAN_SUITE" "$DEBIAN_KEY"
         printf '      Legacy sources: disable matching Asahi/Bananas/Gravity APT sources (*.pre-aurora.disabled)\n'
+        printf '      Pin: o=%s priority 995; stock %s packages Aurora also builds are moved onto Aurora'"'"'s build\n' "$DEBIAN_ORIGIN" "$DEBIAN_VENDOR"
         printf '[4/4] Packages to install: %s\n' "$(echo "$DEBIAN_PACKAGES" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')"
         printf '      Boot recovery: mark existing linux-image-* manual, back up Stage 2 (*.pre-aurora), GRUB EFI\n'
         printf '      Boot chain: dracut/update-initramfs, grub-install, update-grub, update-aura\n'
@@ -1134,21 +1166,21 @@ add_alarm_repository() {
 }
 
 add_debian_repository() {
-    say "[3/4] Switching Debian APT sources to Aurora"
+    say "[3/4] Switching $DEBIAN_VENDOR APT sources to Aurora"
     key_asc=$(mktemp)
     key_gpg=$(mktemp)
-    curl -fsSL -o "$key_asc" "$DEBIAN_FEED/aurora-debian-archive.asc" || {
+    curl -fsSL -o "$key_asc" "$DEBIAN_FEED/$DEBIAN_KEY_FILE" || {
         rm -f "${key_asc:?}" "${key_gpg:?}"
-        die "cannot download Aurora's Debian archive signing key"
+        die "cannot download Aurora's $DEBIAN_VENDOR archive signing key"
     }
     fpr=$(gpg --show-keys --with-colons "$key_asc" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')
     if [ "$fpr" != "$DEBIAN_KEY" ]; then
         rm -f "${key_asc:?}" "${key_gpg:?}"
-        die "the downloaded Debian archive key fingerprint ($fpr) does not match Aurora's ($DEBIAN_KEY)"
+        die "the downloaded $DEBIAN_VENDOR archive key fingerprint ($fpr) does not match Aurora's ($DEBIAN_KEY)"
     fi
     gpg --batch --yes --dearmor -o "$key_gpg" "$key_asc" || {
         rm -f "${key_asc:?}" "${key_gpg:?}"
-        die "failed to dearmor Aurora's Debian archive key"
+        die "failed to dearmor Aurora's $DEBIAN_VENDOR archive key"
     }
     rm -f "${key_asc:?}"
     $SUDO install -d -m 0755 "$APT_KEYRINGS" "$APT_SOURCES_D" "$APT_PREF_D"
@@ -1184,20 +1216,24 @@ EOF
     $SUDO install -m 0644 "$tmp_aurora" "$APT_SOURCES_D/aurora.sources"
     rm -f "${tmp_aurora:?}"
 
+    # Same text as aurora-archive-keyring's /etc/apt/preferences.d/aurora.pref
+    # (debian-aurora / ubuntu-aurora), so installing that package later takes
+    # over the file without a dpkg conffile prompt.
     tmp_pref=$(mktemp)
-    cat <<'EOF' >"$tmp_pref"
-Explanation: Aurora's builds of hardware and desktop packages replace Debian's
-Explanation: packages of the same name, even when Debian has a newer version or
+    v=$DEBIAN_VENDOR
+    cat <<EOF >"$tmp_pref"
+Explanation: Aurora's builds of hardware and desktop packages replace $v's
+Explanation: packages of the same name, even when $v has a newer version or
 Explanation: a target release (priority 990) is set; Aurora rebases its builds
-Explanation: onto Debian's updates.
+Explanation: onto $v's updates.
 Package: *
-Pin: release o=Aurora Silicon
+Pin: release o=$DEBIAN_ORIGIN
 Pin-Priority: 995
 
-Explanation: Debian's own Asahi speaker stack never replaces Aurora's: its
+Explanation: $v's own Asahi speaker stack never replaces Aurora's: its
 Explanation: profiles and daemon do not carry Aurora's protection.
 Package: asahi-audio alsa-ucm-conf-asahi speakersafetyd
-Pin: release o=Debian
+Pin: release o=$v
 Pin-Priority: -1
 EOF
     $SUDO install -m 0644 "$tmp_pref" "$APT_PREF_D/aurora.pref"
@@ -1297,7 +1333,7 @@ switch_alarm_packages() {
 }
 
 switch_debian_packages() {
-    say "[4/4] Installing Aurora's Debian packages"
+    say "[4/4] Installing Aurora's $DEBIAN_VENDOR packages"
 
     # Keep prior kernels installed for GRUB recovery.
     prior_debs=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*' 2>/dev/null |
@@ -1332,6 +1368,83 @@ switch_debian_packages() {
 
     say "Updating the rest of the system"
     $SUDO env DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y
+
+    prefer_aurora_debian_packages
+}
+
+# Print "package<TAB>version" for every package in Aurora's APT archive.
+aurora_apt_versions() {
+    # shellcheck disable=SC2016
+    targets=$(apt-get indextargets --format '$(FILENAME)' 'Created-By: Packages' "Origin: $DEBIAN_ORIGIN" 2>/dev/null || true)
+    if [ -z "$targets" ]; then
+        prefix=$(printf '%s' "${DEBIAN_REPO#*://}" | tr / _)
+        targets=$(ls "$APT_LISTS/${prefix}_dists_${DEBIAN_SUITE}_"*_Packages* 2>/dev/null || true)
+    fi
+    for f in $targets; do
+        [ -r "$f" ] || continue
+        if [ -x "$APT_HELPER" ]; then
+            "$APT_HELPER" cat-file "$f"
+        else
+            cat "$f"
+        fi
+    done | awk '/^Package:/ { p = $2 } /^Version:/ { if (p != "") print p "\t" $2; p = "" }'
+}
+
+# The pin (995) keeps Aurora's builds once they are installed, but APT never
+# downgrades on its own: a stock package that is newer than Aurora's build of
+# it (common when coming from Asahi/Bananas Debian or Ubuntu) would stay. Move
+# every installed package that Aurora's archive carries onto Aurora's version.
+prefer_aurora_debian_packages() {
+    avail=$(mktemp)
+    aurora_apt_versions >"$avail"
+    if [ ! -s "$avail" ]; then
+        rm -f "${avail:?}"
+        echo "warning: Aurora's package index was not found under $APT_LISTS; skipping the check that Aurora's builds replaced stock packages" >&2
+        return 0
+    fi
+    # Installed packages whose version is not one Aurora's archive carries,
+    # with Aurora's versions of them.
+    mismatched=$(dpkg-query -W -f '${Status}\t${Package}\t${Version}\n' 2>/dev/null |
+        awk -F'\t' -v avail="$avail" '
+            BEGIN {
+                while ((getline line < avail) > 0) {
+                    split(line, a, "\t")
+                    if (index(v[a[1]], " " a[2] " ") == 0) v[a[1]] = v[a[1]] " " a[2] " "
+                }
+            }
+            $1 == "install ok installed" && ($2 in v) && index(v[$2], " " $3 " ") == 0 { print $2 v[$2] }')
+    rm -f "${avail:?}"
+    switch=
+    while read -r pkg vers; do
+        [ -n "$pkg" ] || continue
+        best=
+        for ver in $vers; do
+            if [ -z "$best" ] || dpkg --compare-versions "$ver" gt "$best"; then
+                best=$ver
+            fi
+        done
+        switch="${switch:+$switch }$pkg=$best"
+    done <<EOF
+$mismatched
+EOF
+    [ -n "$switch" ] || return 0
+
+    say "Replacing stock packages with Aurora's builds"
+    # shellcheck disable=SC2086
+    printf '    %s\n' $switch
+    # shellcheck disable=SC2086
+    if $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades --no-remove $switch; then
+        return 0
+    fi
+    kept=
+    for pv in $switch; do
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades --no-remove "$pv" >/dev/null 2>&1 ||
+            kept="${kept:+$kept }${pv%%=*}"
+    done
+    if [ -n "$kept" ]; then
+        echo "warning: these packages stay on the stock build because switching them would remove other packages: $kept" >&2
+        echo "warning: see which with: apt-get install -s --allow-downgrades <package>/$DEBIAN_SUITE" >&2
+    fi
 }
 
 switch_nixos_sources() {

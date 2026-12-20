@@ -887,7 +887,7 @@ class DebianUpgradeFlow(unittest.TestCase):
                         'speakerguardd-v2', 'plymouth-theme-aurora'):
                 self.assertIn(pkg, install_words)
             self.assertIn('remove -y bananas-archive-keyring speakersafetyd', apt_cmds[2])
-            self.assertEqual(apt_cmds[-1], 'full-upgrade -y')
+            self.assertIn('full-upgrade -y', apt_cmds[3:])
 
 
 class NixosUpgradeFlow(unittest.TestCase):
@@ -1094,6 +1094,225 @@ class StubHandoffTests(unittest.TestCase):
     def test_wording_uses_upgrade_never_convert(self):
         text = SCRIPT.read_text()
         self.assertIsNone(re.search(r'\bconvert(?:s|ed|ing)?\b|\bconversion\b', text, re.IGNORECASE))
+
+DEBIAN_PREF = (
+    "Explanation: Aurora's builds of hardware and desktop packages replace Debian's\n"
+    "Explanation: packages of the same name, even when Debian has a newer version or\n"
+    "Explanation: a target release (priority 990) is set; Aurora rebases its builds\n"
+    "Explanation: onto Debian's updates.\n"
+    "Package: *\n"
+    "Pin: release o=Aurora Silicon\n"
+    "Pin-Priority: 995\n"
+    "\n"
+    "Explanation: Debian's own Asahi speaker stack never replaces Aurora's: its\n"
+    "Explanation: profiles and daemon do not carry Aurora's protection.\n"
+    "Package: asahi-audio alsa-ucm-conf-asahi speakersafetyd\n"
+    "Pin: release o=Debian\n"
+    "Pin-Priority: -1\n"
+)
+
+
+class DebianUbuntuSwarmFixes(unittest.TestCase):
+    """Ubuntu routing (ubuntu-aurora feed), Debian stable refusal, pref text, and stock -> Aurora moves."""
+
+    def detect(self, os_release, dpkg_pkgs, extra_files=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp,
+                os_release=os_release,
+                chosen={'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2'},
+                has_dnf=False,
+                has_rpm=False,
+                has_apt=True,
+                has_gpg=True,
+                dpkg_pkgs=dpkg_pkgs,
+                extra_files=extra_files,
+            )
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+                env=env, capture_output=True, text=True,
+            )
+            return r, (tmp / 'curl.log').read_text(), (tmp / 'apt.log').read_text()
+
+    def test_ubuntu_asahi_routes_to_ubuntu_feed(self):
+        r, curl_log, apt_log = self.detect(
+            'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="26.04"\nPRETTY_NAME="Ubuntu 26.04 LTS"\n',
+            ['ubuntu-minimal', 'linux-image-6.18.0-1001-asahi'],
+            {'apt/sources.list.d/ubuntu-asahi-ubuntu-asahi.sources':
+             'Types: deb\nURIs: https://ppa.launchpadcontent.net/ubuntu-asahi/ubuntu-asahi/ubuntu/\n'},
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: asahi-ubuntu', r.stdout)
+        self.assertIn('https://aurorasilicon.org/ubuntu-aurora/testing', r.stdout)
+        self.assertNotIn('debian-aurora', r.stdout)
+        self.assertIn('https://aurorasilicon.org/ubuntu-aurora/testing/dists/aurora/InRelease', curl_log)
+        self.assertEqual(apt_log, '')
+
+    def test_aurora_ubuntu_rerun_is_an_upgrade_not_a_refusal(self):
+        r, curl_log, _ = self.detect(
+            'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="26.04"\nPRETTY_NAME="Aurora, based on Ubuntu 26.04"\n',
+            ['aurora-archive-keyring', 'linux-image-aurora', 'asahi-scripts'],
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: aurora-ubuntu', r.stdout)
+        self.assertIn('ubuntu-aurora/testing/dists/aurora/InRelease', curl_log)
+
+    def test_aurora_debian_image_detected_as_aurora(self):
+        # Aurora Debian images ship Aurora's own asahi-scripts build; they are Aurora installs.
+        r, curl_log, _ = self.detect(
+            'PRETTY_NAME="Aurora, based on Debian testing"\nID=debian\n',
+            ['aurora-archive-keyring', 'linux-image-aurora', 'asahi-scripts'],
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: aurora-debian', r.stdout)
+        self.assertIn('debian-aurora/testing/dists/aurora/InRelease', curl_log)
+
+    def test_ubuntu_other_release_and_plain_ubuntu_refused(self):
+        r, _, _ = self.detect(
+            'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="25.10"\n', ['linux-image-6.17.0-1001-asahi'],
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('built for Ubuntu 26.04 (found: 25.10)', r.stderr)
+        self.assertIn('do-release-upgrade', r.stderr)
+        r, _, _ = self.detect('ID=ubuntu\nID_LIKE=debian\nVERSION_ID="26.04"\n', ['ubuntu-minimal'])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('does not appear to be an Ubuntu Asahi or Aurora', r.stderr)
+
+    def test_debian_stable_refused(self):
+        r, _, _ = self.detect(
+            'ID=debian\nVERSION_ID="13"\nPRETTY_NAME="Debian GNU/Linux 13 (trixie)"\n',
+            ['asahi-scripts', 'linux-image-6.12-asahi'],
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('built for Debian testing', r.stderr)
+
+    def run_add_repo(self, vendor_setup):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            bin_dir = tmp / 'bin'
+            bin_dir.mkdir()
+            for tool in ('awk', 'cat', 'cp', 'grep', 'install', 'mktemp', 'mv', 'rm', 'sed', 'test'):
+                (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
+            write_exec(bin_dir / 'curl', 'printf "%s\\n" "$4" >> "$TEST_ROOT/curl.log"\nprintf "ASC\\n" > "$3"\n')
+            write_exec(
+                bin_dir / 'gpg',
+                'if [ "$1" = --show-keys ]; then printf "fpr:::::::::EC1D8379B48ADD58D5C8A74E52BF31CC0019FCFE:\\n"; exit 0; fi\n'
+                'printf "DEARMORED" > "$5"\n',
+            )
+            apt = tmp / 'apt'
+            for d in ('sources.list.d', 'preferences.d', 'keyrings'):
+                (apt / d).mkdir(parents=True)
+            (apt / 'sources.list.d/ubuntu-asahi.sources').write_text(
+                'Types: deb\nURIs: https://ppa.launchpadcontent.net/ubuntu-asahi/ubuntu-asahi/ubuntu/\n'
+            )
+            cmd = (
+                script_body()
+                + f'\nSUDO=\nAPT_SOURCES_LIST="{apt}/sources.list"\n'
+                + f'APT_SOURCES_D="{apt}/sources.list.d"\nAPT_PREF_D="{apt}/preferences.d"\n'
+                + f'APT_KEYRINGS="{apt}/keyrings"\n' + vendor_setup
+                + 'add_debian_repository >/dev/null\n'
+            )
+            subprocess.run(['/bin/sh', '-c', cmd], env={'PATH': str(bin_dir), 'TEST_ROOT': str(tmp)}, check=True)
+            return ((tmp / 'curl.log').read_text(),
+                    (apt / 'sources.list.d/aurora.sources').read_text(),
+                    (apt / 'preferences.d/aurora.pref').read_text(),
+                    sorted(x.name for x in (apt / 'sources.list.d').iterdir()))
+
+    def test_debian_pref_matches_aurora_archive_keyring_file(self):
+        curl_log, src, pref, _ = self.run_add_repo('')
+        self.assertIn('https://aurorasilicon.org/debian-aurora/aurora-debian-archive.asc', curl_log)
+        self.assertIn('URIs: https://aurorasilicon.org/debian-aurora/testing', src)
+        # Byte-identical to debian-aurora packages/aurora-archive-keyring/aurora.pref,
+        # so installing that package takes the file over without a conffile prompt.
+        self.assertEqual(pref, DEBIAN_PREF)
+
+    def test_ubuntu_repository_uses_ubuntu_feed_key_and_pref(self):
+        setup = (
+            'ID=ubuntu\nID_LIKE=debian\nVERSION_ID=26.04\nDEBIAN_FEED=$UBUNTU_FEED\n'
+            'DEBIAN_REPO=$UBUNTU_FEED/testing\nDEBIAN_KEY_FILE=$UBUNTU_KEY_FILE\nDEBIAN_VENDOR=Ubuntu\n'
+        )
+        curl_log, src, pref, names = self.run_add_repo(setup)
+        self.assertIn('https://aurorasilicon.org/ubuntu-aurora/aurora-ubuntu-archive.asc', curl_log)
+        self.assertIn('URIs: https://aurorasilicon.org/ubuntu-aurora/testing\n', src)
+        self.assertIn('Suites: aurora\n', src)
+        expected = DEBIAN_PREF.replace("Debian's", "Ubuntu's").replace('Debian has', 'Ubuntu has').replace(
+            'o=Debian', 'o=Ubuntu')
+        self.assertEqual(pref, expected)
+        self.assertIn('ubuntu-asahi.sources.pre-aurora.disabled', names)
+
+    def run_prefer(self, installed, aurora_index, bulk_ok=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            bin_dir = tmp / 'bin'
+            bin_dir.mkdir()
+            for tool in ('awk', 'cat', 'env', 'grep', 'mktemp', 'printf', 'rm', 'sed', 'sort', 'tr', 'head', 'tail', 'ls'):
+                (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
+            (tmp / 'Packages').write_text(aurora_index)
+            (tmp / 'installed').write_text(''.join(f'install ok installed\t{p}\t{v}\n' for p, v in installed))
+            write_exec(bin_dir / 'dpkg-query', 'cat "$TEST_ROOT/installed"\n')
+            # dpkg --compare-versions A gt B for the simple versions used here.
+            write_exec(bin_dir / 'dpkg', '[ "$1" = --compare-versions ] || exit 2\n'
+                       '[ "$2" != "$4" ] && [ "$(printf "%s\\n%s\\n" "$2" "$4" | sort -V | tail -n 1)" = "$2" ]\n')
+            write_exec(bin_dir / 'apt-helper', 'cat "$2"\n')
+            write_exec(
+                bin_dir / 'apt-get',
+                'printf "%s\\n" "$*" >> "$TEST_ROOT/apt.log"\n'
+                'case "$1" in indextargets) printf "%s\\n" "$TEST_ROOT/Packages"; exit 0 ;; esac\n'
+                + ('exit 0\n' if bulk_ok else
+                   'n=0; for a in "$@"; do case "$a" in *=*) n=$((n+1)) ;; esac; done\n'
+                   '[ "$n" -le 1 ] || exit 100\n'
+                   'case "$*" in *gnome-shell=*) exit 100 ;; esac\nexit 0\n'),
+            )
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + f'\nSUDO=\nAPT_HELPER="{bin_dir}/apt-helper"\nprefer_aurora_debian_packages\n'],
+                env={'PATH': str(bin_dir), 'TEST_ROOT': str(tmp)}, capture_output=True, text=True,
+            )
+            log = (tmp / 'apt.log').read_text().splitlines() if (tmp / 'apt.log').exists() else []
+            return r, log
+
+    INDEX = (
+        'Package: pipewire\nVersion: 1.6.12-1+aurora2\nArchitecture: arm64\n\n'
+        'Package: gnome-shell\nVersion: 51.0-3+aurora1\nArchitecture: arm64\n\n'
+        'Package: gnome-shell\nVersion: 51.0-4+aurora1\nArchitecture: arm64\n\n'
+        'Package: mesa-vulkan-drivers\nVersion: 27.0.0-1\nArchitecture: arm64\n\n'
+        'Package: aura\nVersion: 1.0.0-2\nArchitecture: arm64\n\n'
+    )
+
+    def test_stock_packages_newer_than_aurora_are_moved_to_aurora(self):
+        r, log = self.run_prefer(
+            [('pipewire', '1.6.13-1'), ('gnome-shell', '51.0-5'), ('mesa-vulkan-drivers', '27.0.0-1'),
+             ('bash', '5.3-1'), ('firefox', '163.0-1')],
+            self.INDEX,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        installs = [line for line in log if line.startswith('install')]
+        self.assertEqual(len(installs), 1, log)
+        words = installs[0].split()
+        self.assertIn('--allow-downgrades', words)
+        self.assertIn('--no-remove', words)
+        self.assertIn('pipewire=1.6.12-1+aurora2', words)
+        self.assertIn('gnome-shell=51.0-4+aurora1', words)  # highest Aurora version
+        for w in words:
+            self.assertFalse(w.startswith(('mesa-vulkan-drivers=', 'bash=', 'firefox=', 'aura=')), w)
+
+    def test_all_on_aurora_is_a_no_op(self):
+        r, log = self.run_prefer([('pipewire', '1.6.12-1+aurora2'), ('aura', '1.0.0-2')], self.INDEX)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([line for line in log if line.startswith('install')], [])
+
+    def test_unswitchable_package_is_reported_not_fatal(self):
+        r, log = self.run_prefer([('pipewire', '1.6.13-1'), ('gnome-shell', '51.0-5')], self.INDEX, bulk_ok=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('stay on the stock build', r.stderr)
+        self.assertIn('gnome-shell', r.stderr)
+        self.assertNotIn('pipewire', r.stderr.split('stock build')[1].split('\n')[0])
+        self.assertTrue(any('pipewire=1.6.12-1+aurora2' in line and 'gnome' not in line for line in log), log)
+
+    def test_missing_index_warns_and_continues(self):
+        r, log = self.run_prefer([('pipewire', '1.6.13-1')], '')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("package index was not found", r.stderr)
 
 
 if __name__ == '__main__':
