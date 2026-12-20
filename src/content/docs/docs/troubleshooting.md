@@ -66,7 +66,9 @@ Versions `2.11.2-1+aurora2` and `2.12.0` or later report the correct capacity.
 
 Sleep and hot-unplug with an eGPU are still being tested. The [external GPU results](https://github.com/aurora-silicon/hardware-validation/blob/main/Features.md#egpu) on the hardware validation board show what has been verified on each Mac.
 
-**Tracker:** [linux#4494](https://github.com/aurora-silicon/linux/issues/4494) (external GPU testing)
+On some Macs, restarting or shutting down with an eGPU still attached can also hang until the Mac resets itself. If that happens, wait for it, or hold the power button to turn the Mac off.
+
+**Trackers:** [linux#5793](https://github.com/aurora-silicon/linux/issues/5793) (unplugging an eGPU while running), [linux#4767](https://github.com/aurora-silicon/linux/issues/4767) (restart or shutdown with an eGPU attached). Sleep with an eGPU attached has no tracker of its own yet.
 
 ## Reporting a problem
 
