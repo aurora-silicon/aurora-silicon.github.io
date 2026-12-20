@@ -25,6 +25,8 @@ These are known problems in Aurora Beta 1, with a workaround for each. The relea
 
   Use the name from your own list. `--get-boot` prints the current default. To pick a volume for the next startup only, add `--next` to `--set-boot`. `sudo aurora-bless --set-boot-macos` makes macOS the default again.
 
+**Tracker:** [debian-aurora#247](https://github.com/aurora-silicon/debian-aurora/issues/247) (startup disk falls through to another installation)
+
 ## MacBook Neo: stops charging after a dock is plugged back in
 
 **Affected:** MacBook Neo (J700) with a USB-C dock or charger that supplies 15 V, such as a 35 W dock.
@@ -69,6 +71,16 @@ Sleep and hot-unplug with an eGPU are still being tested. The [external GPU resu
 On some Macs, restarting or shutting down with an eGPU still attached can also hang until the Mac resets itself. If that happens, wait for it, or hold the power button to turn the Mac off.
 
 **Trackers:** [linux#5793](https://github.com/aurora-silicon/linux/issues/5793) (unplugging an eGPU while running), [linux#4767](https://github.com/aurora-silicon/linux/issues/4767) (restart or shutdown with an eGPU attached). Sleep with an eGPU attached has no tracker of its own yet.
+
+## External GPU only: no picture until the system has started
+
+**Affected:** Macs whose only monitor is connected to an external GPU.
+
+**What you may notice:** the screen stays blank until the system has started. If your disk is encrypted, the passphrase prompt is not shown.
+
+**What to do:** unlock using the built-in display or a monitor on one of the Mac's own ports. Or type your passphrase blind and press Return.
+
+**Tracker:** [fedora-aurora#977](https://github.com/aurora-silicon/fedora-aurora/issues/977)
 
 ## Reporting a problem
 
