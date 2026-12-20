@@ -93,6 +93,9 @@ STUB_STATE_DIR=/var/lib/aurora-upgrade
 STUB_UNIT_DIR=/etc/systemd/system
 STUB_UNIT=aurora-upgrade-stub.service
 SEP_DEV=/dev/sep-pnon
+# aurora-stub refusals meaning the stub can't grow from the running system:
+# the partitions after it (EFI, /boot, root) must move first.
+STUB_RELOCATE_RE='requires LUKS2\+Btrfs|offline relocation|contiguous unallocated space|refusing to shrink Linux|protected/non-movable|pass --disk <whole-disk>'
 PROC_FILESYSTEMS=/proc/filesystems
 STUB_TTY=/dev/tty
 MIN_ROOT_MB=4096
@@ -641,6 +644,36 @@ stub_step_text() {
     esac
 }
 
+stub_blocked_text() {
+    cat <<EOF
+Stub step blocked: offline relocation needed.
+The boot stub must grow to 6 GB first, and the partitions after it (EFI,
+/boot and the Linux root) have to move to make room. That move can't run on
+this install's running, unencrypted root yet.
+Your Linux install is fully upgraded and keeps booting on its current boot
+stub; you don't need to do anything now. When Aurora can do that move, the
+login reminder will say so; then run this upgrade again:
+  curl -fsSL https://aurorasilicon.org/upgrade.sh | sh
+EOF
+}
+
+# Run aurora-stub on the terminal and keep a copy of what it printed, so a
+# refusal can be explained. script(1) gives it the terminal it needs.
+run_stub_logged() {
+    $SUDO install -d -m 0700 "$STUB_STATE_DIR"
+    if command -v script >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        $SUDO script -qec "aurora-stub $STUB_RUN" "$STUB_STATE_DIR/stub-step.log" <"$STUB_TTY"
+    else
+        # shellcheck disable=SC2086
+        $SUDO aurora-stub $STUB_RUN <"$STUB_TTY"
+    fi
+}
+
+stub_needs_relocation() {
+    $SUDO grep -Eq "$STUB_RELOCATE_RE" "$STUB_STATE_DIR/stub-step.log" 2>/dev/null
+}
+
 print_recovery_visit() {
     cat <<EOF
 The Recovery visit: when the Mac has powered off, hold the power button until
@@ -727,11 +760,21 @@ n | N | no | NO)
     ;;
 esac
 modprobe apfs 2>/dev/null
-aurora-stub $STUB_RUN
+if command -v script >/dev/null 2>&1; then
+    script -qec 'aurora-stub $STUB_RUN' '$STUB_STATE_DIR/stub-step.log'
+else
+    aurora-stub $STUB_RUN
+fi
 rc=\$?
 result "rc=\$rc"
 if [ "\$rc" = 0 ]; then
     printf '\\nStaged. If the Mac did not power off, power it off now (sudo poweroff) and make the Recovery visit.\\n'
+elif grep -Eq '$STUB_RELOCATE_RE' '$STUB_STATE_DIR/stub-step.log' 2>/dev/null; then
+    result blocked-relocation
+    printf '\\n'
+    cat <<'TEXT'
+$(stub_blocked_text)
+TEXT
 else
     printf '\\nThe boot stub step stopped (exit %s). Linux starts normally and your packages are upgraded.\\n' "\$rc"
     printf 'Check: sudo aurora-stub upgrade-stub --status\\nRetry: sudo aurora-stub $STUB_RUN\\n'
@@ -800,13 +843,16 @@ run_stub_step() {
     esac
     print_stub_handoff
     $SUDO modprobe apfs 2>/dev/null || :
-    # shellcheck disable=SC2086
-    if $SUDO aurora-stub $STUB_RUN <"$STUB_TTY"; then
+    if run_stub_logged; then
         echo
         print_recovery_visit
         return 0
     fi
     echo
+    if stub_needs_relocation; then
+        stub_blocked_text
+        return 1
+    fi
     echo "The boot stub step stopped; your packages are upgraded."
     # The new kernel and Stage 2 may provide what this session lacked. Try
     # once more at the next boot; aurora-stub refuses anything unsafe to repeat.

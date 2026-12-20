@@ -1113,14 +1113,14 @@ class StubStepTests(unittest.TestCase):
         'apfs-preboot-uuid': '11111111-2222-3333-4444-555555555555',
     }
 
-    def fixture(self, tmp, chosen, *, sep=False, apfs=False, tty=True, stub_rc=0, systemctl=True):
+    def fixture(self, tmp, chosen, *, sep=False, apfs=False, tty=True, stub_rc=0, systemctl=True, stub_msg=''):
         dt = tmp / 'chosen'
         dt.mkdir()
         for k, v in chosen.items():
             (dt / k).write_bytes(v.encode() + b'\x00')
         bin_dir = tmp / 'bin'
         bin_dir.mkdir()
-        for tool in ('cat', 'chmod', 'date', 'grep', 'install', 'ln', 'mkdir', 'rm', 'sed', 'tee', 'test', 'tr', 'bash', 'sleep'):
+        for tool in ('cat', 'chmod', 'date', 'grep', 'install', 'ln', 'mkdir', 'rm', 'sed', 'tee', 'test', 'tr', 'bash', 'sleep', 'script', 'sh'):
             found = subprocess.run(['which', tool], capture_output=True, text=True).stdout.strip()
             if found:
                 (bin_dir / tool).symlink_to(found)
@@ -1129,7 +1129,8 @@ class StubStepTests(unittest.TestCase):
                    'printf "aurora-stub %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'
                    'read -r line || line=EOF\n'
                    'printf "stdin=%s\\n" "$line" >> "$TEST_ROOT/calls.log"\n'
-                   f'exit {stub_rc}\n')
+                   + (f'echo "aurora-stub: refusing: {stub_msg}" >&2\n' if stub_msg else '')
+                   + f'exit {stub_rc}\n')
         write_exec(bin_dir / 'modprobe', 'printf "modprobe %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
         write_exec(bin_dir / 'modinfo', 'exit 1\n')
         if systemctl:
@@ -1240,6 +1241,38 @@ class StubStepTests(unittest.TestCase):
             self.assertIn('stopped (exit 3)', boot.stdout)
             self.assertIn('Retry: sudo aurora-stub upgrade-stub --version beta --grow-stub --grow-target-mb 5722', boot.stdout)
             self.assertIn('rc=3', (tmp / 'state' / 'stub-step.result').read_text())
+
+    RELOCATE_REFUSAL = ('live in-place move of a mounted root requires LUKS2+Btrfs (found plain-btrfs); '
+                        'for an unencrypted boxed-in root without contiguous free space, run offline relocation')
+
+    def test_plain_root_relocation_refusal_is_reported_as_blocked_without_retry(self):
+        for msg in (self.RELOCATE_REFUSAL,
+                    'only 0 MB contiguous unallocated space follows /dev/nvme0n1p4 (need 5722 MB); '
+                    'refusing to shrink Linux or relocate automatically'):
+            with self.subTest(msg=msg[:30]), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                setup, env = self.fixture(tmp, self.OLD_AURORA, sep=True, apfs=True, stub_rc=1, stub_msg=msg)
+                r = self.run_sh(tmp, setup, env, 'if run_stub_step; then echo STAGED; else echo REBOOT; fi\n')
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn('Stub step blocked: offline relocation needed.', r.stdout)
+                self.assertIn('fully upgraded and keeps booting', r.stdout)
+                self.assertIn('curl -fsSL https://aurorasilicon.org/upgrade.sh | sh', r.stdout)
+                self.assertIn('REBOOT', r.stdout)
+                self.assertNotIn('runs once more at the next boot', r.stdout)
+                self.assertFalse((tmp / 'units' / 'aurora-upgrade-stub.service').exists())
+                self.assertIn(msg[:40], (tmp / 'state' / 'stub-step.log').read_text())
+
+    def test_boot_step_reports_relocation_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = self.fixture(tmp, self.OLD_ASAHI, stub_rc=1, stub_msg=self.RELOCATE_REFUSAL)
+            self.run_sh(tmp, setup, env, 'detect_stub_handoff\nplan_stub_step\narm_stub_step\n')
+            boot = subprocess.run(['bash', str(tmp / 'state' / 'stub-step.sh')], input='y\n\n',
+                                  env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(boot.returncode, 0, boot.stderr)
+            self.assertIn('Stub step blocked: offline relocation needed.', boot.stdout)
+            self.assertNotIn('Retry:', boot.stdout)
+            self.assertIn('blocked-relocation', (tmp / 'state' / 'stub-step.result').read_text())
 
     def test_failed_now_step_arms_one_retry_at_next_boot(self):
         with tempfile.TemporaryDirectory() as tmp:
