@@ -1257,6 +1257,8 @@ class StubStepTests(unittest.TestCase):
                 self.assertIn('Stub step blocked: offline relocation needed.', r.stdout)
                 self.assertIn('fully upgraded and keeps booting', r.stdout)
                 self.assertIn('curl -fsSL https://aurorasilicon.org/upgrade.sh | sh', r.stdout)
+                self.assertIn('https://github.com/aurora-silicon/apfs/issues/200', r.stdout)
+                self.assertNotIn('login reminder', r.stdout)
                 self.assertIn('REBOOT', r.stdout)
                 self.assertNotIn('runs once more at the next boot', r.stdout)
                 self.assertFalse((tmp / 'units' / 'aurora-upgrade-stub.service').exists())

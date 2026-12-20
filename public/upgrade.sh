@@ -651,9 +651,10 @@ The boot stub must grow to 6 GB first, and the partitions after it (EFI,
 /boot and the Linux root) have to move to make room. That move can't run on
 this install's running, unencrypted root yet.
 Your Linux install is fully upgraded and keeps booting on its current boot
-stub; you don't need to do anything now. When Aurora can do that move, the
-login reminder will say so; then run this upgrade again:
+stub; you don't need to do anything now. Run this upgrade command again
+after a later Aurora update:
   curl -fsSL https://aurorasilicon.org/upgrade.sh | sh
+Progress on moving unencrypted roots: https://github.com/aurora-silicon/apfs/issues/200
 EOF
 }
 
