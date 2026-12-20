@@ -1260,6 +1260,23 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
                 if origin:
                     self.assertEqual(origin_file.read_text(), origin + '\n')
 
+    def test_omarchy_aurora_scripts_never_replaces_update_aura(self):
+        # Real Aurora Omarchy 2026-11-18: omarchy/aurora-scripts and
+        # aurora/update-aura both replace asahi-scripts -> "unresolvable
+        # package conflicts". With [omarchy] configured it is ignored.
+        for conf, expect in (('[options]\n[aurora]\n[omarchy-aurora]\n[omarchy]\n[core]\n', True),
+                             ('[options]\n[aurora]\n[asahi-alarm]\n[core]\n', False)):
+            with self.subTest(omarchy=expect):
+                tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+                pconf = tmp / 'pacman.conf'
+                pconf.write_text(conf)
+                pacman = ('if [ "$1" = -Q ] || [ "$1" = -Qlq ] || [ "$1" = -Sl ]; then exit 1; fi\n'
+                          'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+                r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-omarchy\nswitch_alarm_packages >/dev/null\n', pacman_script=pacman)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                syu = [c for c in (tmp / 'calls.log').read_text().splitlines() if c.startswith('pacman -Syu')][0]
+                self.assertEqual('--ignore aurora-scripts' in syu, expect, syu)
+
     def boot_chain(self, *, source, esp_files, limine_update=False):
         tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
         esp = tmp / 'esp'

@@ -127,6 +127,9 @@ ALARM_PACKAGES="
     aurora-secboot aurora-fido aurora-sep-sk aurora-sep-luks
 "
 
+# Packages in Omarchy's repository that would replace Aurora's own (comma list for pacman --ignore).
+OMARCHY_SHADOWED=aurora-scripts
+
 # Asahi ALARM metapackages removed before the swap (they depend on replaced packages).
 ASAHI_ALARM_META="asahi-meta asahi-desktop-meta"
 
@@ -1391,12 +1394,20 @@ switch_alarm_packages() {
         $SUDO pacman -R --noconfirm $asahi_meta || $SUDO pacman -Rdd --noconfirm $asahi_meta
     fi
 
+    # Omarchy's own repository carries aurora-scripts (Omarchy Mac's
+    # asahi-scripts fork). It and Aurora's update-aura both replace
+    # asahi-scripts, so with both offered pacman finds "unresolvable package
+    # conflicts" (real Aurora Omarchy 2026-11-18 image). Aurora's wins.
+    ignore=
+    grep -q '^\[omarchy\]' "$PACMAN_CONF" 2>/dev/null && ignore="--ignore $OMARCHY_SHADOWED"
+
     # One retry: a dropped download fails the whole transaction, and pacman
     # keeps what it already fetched in its cache.
     # shellcheck disable=SC2086
-    $SUDO pacman -Syu --noconfirm --needed --ask=4 $ALARM_PACKAGES $extra || {
+    $SUDO pacman -Syu --noconfirm --needed --ask=4 $ignore $ALARM_PACKAGES $extra || {
         say "pacman failed; trying once more"
-        $SUDO pacman -Syu --noconfirm --needed --ask=4 $ALARM_PACKAGES $extra
+        # shellcheck disable=SC2086
+        $SUDO pacman -Syu --noconfirm --needed --ask=4 $ignore $ALARM_PACKAGES $extra
     }
     reinstall_aurora_forks
 
