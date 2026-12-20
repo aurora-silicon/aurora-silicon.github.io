@@ -1225,11 +1225,22 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
     def test_foreign_stage2_is_replaced_once_with_allow_downgrade(self):
         # Real asahi-base: update-aura holds Asahi's Stage 2 ("the U-Boot in
         # m1n1/boot.bin (2026.07) is of unknown source ... --allow-downgrade").
+        # Shared Stage 2 path: Fedora, Debian and ALARM alike.
         for origin, same, expect in (
             ('asahi-alarm', True, 'update-aura --allow-downgrade'),
             ('gravity-alarm', True, 'update-aura --allow-downgrade'),
+            ('asahi-fedora', True, 'update-aura --allow-downgrade'),
+            ('gravity-fedora', True, 'update-aura --allow-downgrade'),
+            ('asahi-debian', True, 'update-aura --allow-downgrade'),
+            ('gravity-debian', True, 'update-aura --allow-downgrade'),
+            ('asahi-omarchy', True, 'update-aura --allow-downgrade'),
             ('asahi-alarm', False, 'update-aura'),
+            ('asahi-fedora', False, 'update-aura'),
+            ('asahi-debian', False, 'update-aura'),
             ('aurora-alarm', True, 'update-aura'),
+            ('aurora-fedora', True, 'update-aura'),
+            ('aurora-debian', True, 'update-aura'),
+            ('aurora-omarchy', True, 'update-aura'),
             (None, True, 'update-aura'),
         ):
             with self.subTest(origin=origin, same=same):
@@ -1237,7 +1248,8 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
                 (tmp / 'boot.bin').write_text('ASAHI')
                 (tmp / 'boot.bin.pre-aurora').write_text('ASAHI' if same else 'OLDER')
                 origin_file = tmp / 'state' / 'upgrade-origin'
-                body = f'UPGRADE_ORIGIN="{origin_file}"\nDISTRO=alarm\n'
+                distro = (origin or 'alarm').split('-')[-1].replace('omarchy', 'alarm')
+                body = f'UPGRADE_ORIGIN="{origin_file}"\nDISTRO={distro}\n'
                 if origin:
                     body += f'SOURCE={origin}\nrecord_upgrade_origin\nSOURCE=aurora-alarm\nrecord_upgrade_origin\n'
                 body += f'STAGE2="{tmp}/boot.bin"\nBACKUP="{tmp}/boot.bin.pre-aurora"\nrun_stage2_updater\n'

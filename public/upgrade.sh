@@ -318,7 +318,8 @@ pick_stage2() {
 }
 
 foreign_stage2_still_live() {
-    [ "$DISTRO" = alarm ] || return 1
+    # Shared by Fedora, Debian and ALARM: only an Asahi or Gravity origin, and
+    # only while the live Stage 2 is byte-identical to its *.pre-aurora copy.
     origin=$($SUDO cat "$UPGRADE_ORIGIN" 2>/dev/null || true)
     case $origin in
     asahi-* | gravity-*) ;;
@@ -1933,9 +1934,9 @@ main() {
     # sh reads this script from a pipe; keep child processes off it.
     exec </dev/null
     back_up_stage2
+    record_upgrade_origin
     case $DISTRO in
     alarm)
-        record_upgrade_origin
         back_up_grub
         back_up_alarm_kernel
         add_alarm_repository
