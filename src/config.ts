@@ -5,5 +5,5 @@ export const socialLinks = [
   { label: 'Discord', detail: 'Join the server', href: 'https://discord.gg/DXmsSSc5aY' },
 ];
 export const omarchyUrl = 'https://omarchy.org/#install';
-export const auroraInstallerUrl = 'https://github.com/aurora-silicon/aurora-installer';
-export const downloadsAvailable = false;
+export const auroraInstallerUrl = 'https://github.com/aurora-silicon/aurora-installer/releases/download/v0.2.0-beta.1/Aurora-Installer-0.2.0.dmg';
+export const downloadsAvailable = true;
