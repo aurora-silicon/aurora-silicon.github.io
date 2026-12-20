@@ -26,10 +26,16 @@ The [device page](/devices/) shows what works on each Mac.
 
 ## Coming from Asahi or Gravity Linux?
 
-You don't need to reinstall. From your running Linux system, this script moves Fedora Asahi Remix 44 or 45, Asahi Arch Linux ARM, Asahi or community Debian, NixOS on Apple Silicon (nixos-apple-silicon) and Gravity Linux (on Fedora 44 or 45, Arch or Debian) onto Aurora's packages for the same distribution:
+You don't need to reinstall. From your running Linux system, one command moves your install onto Aurora's packages for the same distribution. It works for Fedora Asahi Remix 44 or 45, Asahi Arch Linux ARM and Omarchy, Asahi or community Debian (testing), Ubuntu Asahi 26.04, NixOS on Apple Silicon (nixos-apple-silicon), and Gravity Linux (on Fedora 44 or 45, Arch or Debian). It also brings an existing Aurora install up to date.
 
 ```sh
 curl -fsSL https://aurorasilicon.org/upgrade.sh | sh
+```
+
+If your system has no `curl` (Asahi Debian ships only `wget`):
+
+```sh
+wget -qO- https://aurorasilicon.org/upgrade.sh | sh
 ```
 
 To see what it would do without changing anything, run it with `--dry-run`:
@@ -38,6 +44,27 @@ To see what it would do without changing anything, run it with `--dry-run`:
 curl -fsSL https://aurorasilicon.org/upgrade.sh | sh -s -- --dry-run
 ```
 
-It switches your package sources to Aurora (on NixOS, your flake input), removes the Asahi or Gravity repositories, and runs a full upgrade, keeping your previous kernel for recovery. It asks before it reboots. If your boot stub or Aura bootloader also needs an upgrade, it prints the one-shot command to run after the reboot; it never runs that step itself.
+The script:
+
+1. Switches your package sources to Aurora (on NixOS, your flake input), removes the Asahi or Gravity repositories, and puts Aurora's packages ahead of the stock ones. It then runs a full upgrade and keeps your previous kernel for recovery.
+2. Upgrades your boot stub to macOS 27.2 and Aura's bootloader if they are older. It also grows the stub to 6 GB if it is smaller. It runs this step itself: right away if your running kernel already supports it, otherwise once at the next boot, on the screen before the login window. The step asks for the Mac owner's (macOS administrator's) password, then powers the Mac off for one Recovery visit:
+   - Hold the power button until Startup Options appears.
+   - Select this Linux install's startup disk and click Continue.
+   - In the Recovery window, run Finish Installation and enter the owner's password.
+
+   The Mac restarts into Aurora Linux. To leave this step for later, run the script with `--no-stub-step`. On NixOS the script prints the command for this step instead of running it.
+
+You can run the command again at any time. An interrupted run picks up where it stopped, and an upgraded system just gets updated.
+
+Some installs need one extra step first. The script stops before it changes anything and prints that step:
+
+- **Fedora Asahi Remix 43**: upgrade to Fedora 44 with `dnf system-upgrade`, then run the command again.
+- **Debian 13 (stable)**: Aurora's Debian packages are built for Debian testing. Switch your APT sources to testing and run `apt full-upgrade` first.
+- **macOS system firmware older than 27.2**: update macOS first. Your Linux install is upgraded; only the boot stub step waits.
+
+Known limits:
+
+- **A small boot stub that can't grow yet.** Many Asahi installs have a 2.5 GB boot stub with the EFI partition and an unencrypted root partition right after it. Aurora can't move those from the running system yet ([progress](https://github.com/aurora-silicon/apfs/issues/200)). The script then reports "Stub step blocked: offline relocation needed". Your system is still fully upgraded and keeps booting on its current boot stub. Run the command again after a later Aurora update.
+- **Omarchy.** Omarchy's own repository updates on its own schedule. Where it carries packages that Aurora also builds, the script keeps Aurora's.
 
 [Read the script](/upgrade.sh) before you run it.
