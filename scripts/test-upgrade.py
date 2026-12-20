@@ -1431,5 +1431,44 @@ fi
         self.assertFalse(any(' do ' in f' {line} ' for line in log), log)
 
 
+    def run_default_kernel_type(self, content):
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = pathlib.Path(tmp) / 'kernel'
+            if content is not None:
+                conf.write_text(content)
+            subprocess.run(['sh', '-c', script_body() + f'\nSUDO=\nSYSCONFIG_KERNEL="{conf}"\nset_fedora_default_kernel_type\n'],
+                           check=True)
+            backup = pathlib.Path(str(conf) + '.pre-aurora')
+            return (conf.read_text() if conf.exists() else None,
+                    backup.read_text() if backup.exists() else None)
+
+    def test_asahi_default_kernel_type_moves_to_kernel_aurora(self):
+        # DEFAULTKERNEL=kernel-16k-core makes 20-grub.install keep GRUB on the old
+        # kernel for every kernel-aurora update (version lacks "16k").
+        asahi = '# UPDATEDEFAULT specifies ...\nUPDATEDEFAULT=yes\n\nDEFAULTKERNEL=kernel-16k-core\n'
+        new, backup = self.run_default_kernel_type(asahi)
+        self.assertIn('DEFAULTKERNEL=kernel-aurora-core\n', new)
+        self.assertIn('UPDATEDEFAULT=yes\n', new)
+        self.assertNotIn('kernel-16k', new)
+        self.assertEqual(backup, asahi)
+        # Idempotent: a rerun changes nothing and keeps the original backup.
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = pathlib.Path(tmp) / 'kernel'
+            conf.write_text(asahi)
+            for _ in range(2):
+                subprocess.run(['sh', '-c', script_body() + f'\nSUDO=\nSYSCONFIG_KERNEL="{conf}"\nset_fedora_default_kernel_type\n'],
+                               check=True)
+            self.assertEqual(pathlib.Path(str(conf) + '.pre-aurora').read_text(), asahi)
+
+    def test_aurora_and_stock_default_kernel_types_are_left_alone(self):
+        for value in ('kernel-core', 'kernel-aurora-core'):
+            with self.subTest(value=value):
+                text = f'UPDATEDEFAULT=yes\nDEFAULTKERNEL={value}\n'
+                new, backup = self.run_default_kernel_type(text)
+                self.assertEqual(new, text)
+                self.assertIsNone(backup)
+        self.assertEqual(self.run_default_kernel_type(None), (None, None))
+
+
 if __name__ == '__main__':
     unittest.main()
