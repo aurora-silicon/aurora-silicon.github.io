@@ -127,8 +127,10 @@ ALARM_PACKAGES="
     aurora-secboot aurora-fido aurora-sep-sk aurora-sep-luks
 "
 
-# Packages in Omarchy's repository that would replace Aurora's own (comma list for pacman --ignore).
-OMARCHY_SHADOWED=aurora-scripts
+# Packages in Omarchy's repository that fight Aurora's own (comma list for
+# pacman --ignore): aurora-scripts (replaces asahi-scripts like update-aura)
+# and speakerguardd 0.1 (aurora-audio replaces it; speakerguardd-v2 only).
+OMARCHY_SHADOWED=aurora-scripts,speakerguardd
 
 # Asahi ALARM metapackages removed before the swap (they depend on replaced packages).
 ASAHI_ALARM_META="asahi-meta asahi-desktop-meta"
@@ -1395,9 +1397,10 @@ switch_alarm_packages() {
     fi
 
     # Omarchy's own repository carries aurora-scripts (Omarchy Mac's
-    # asahi-scripts fork). It and Aurora's update-aura both replace
-    # asahi-scripts, so with both offered pacman finds "unresolvable package
-    # conflicts" (real Aurora Omarchy 2026-11-18 image). Aurora's wins.
+    # asahi-scripts fork, which replaces asahi-scripts like Aurora's
+    # update-aura) and speakerguardd 0.1 (which aurora-audio replaces). Offered
+    # an upgrade of either, pacman finds "unresolvable package conflicts"
+    # (real Aurora Omarchy 2026-11-18 image). Aurora's packages win.
     ignore=
     grep -q '^\[omarchy\]' "$PACMAN_CONF" 2>/dev/null && ignore="--ignore $OMARCHY_SHADOWED"
 
