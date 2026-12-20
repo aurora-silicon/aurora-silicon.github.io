@@ -534,7 +534,6 @@ class DetectSystemAndDryRun(unittest.TestCase):
 
         for label, extra in (
             ('plain-alarm', dict(pacman_pkgs=['base'], pacman_conf='[options]\n[core]\n', expect='Asahi Arch Linux ARM')),
-            ('aurora-image', dict(pacman_pkgs=['linux-aurora'], pacman_conf='[options]\n[aurora]\n[core]\n', extra_files={'image-layout': 'v1\n'}, expect='sudo pacman -Syu')),
             ('custom-pin', dict(pacman_pkgs=['asahi-meta', 'linux-asahi'], pacman_conf='[options]\n[asahi-alarm]\n[core]\n', extra_files={'update-m1n1.default': 'M1N1=/custom/m1n1.bin\n'}, expect='sets its own Stage 2')),
             ('pacman-lock', dict(pacman_pkgs=['asahi-meta', 'linux-asahi'], pacman_conf='[options]\n[asahi-alarm]\n[core]\n', extra_files={'db.lck': ''}, expect='pacman is running')),
         ):
@@ -1094,6 +1093,190 @@ class StubHandoffTests(unittest.TestCase):
     def test_wording_uses_upgrade_never_convert(self):
         text = SCRIPT.read_text()
         self.assertIsNone(re.search(r'\bconvert(?:s|ed|ing)?\b|\bconversion\b', text, re.IGNORECASE))
+
+
+def run_alarm_shell(tmp, body, *, pacman_script='', extra_bins=None, tools=()):
+    """Run upgrade.sh's functions with PATH doubles; return CompletedProcess."""
+    bin_dir = tmp / 'bin'
+    bin_dir.mkdir(exist_ok=True)
+    for tool in ('awk', 'cat', 'cp', 'cut', 'find', 'grep', 'mktemp', 'printf', 'rm', 'sed', 'test', 'tr') + tuple(tools):
+        found = subprocess.run(['which', tool], capture_output=True, text=True).stdout.strip()
+        if found and not (bin_dir / tool).exists():
+            (bin_dir / tool).symlink_to(found)
+    (tmp / 'calls.log').touch()
+    write_exec(bin_dir / 'pacman', pacman_script or 'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+    for name in ('pacman-key', 'mkinitcpio', 'grub-install', 'grub-mkconfig', 'limine-update', 'systemctl'):
+        write_exec(bin_dir / name, f'printf "{name} %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+    write_exec(bin_dir / 'curl', 'printf "FAKEKEY\\n" > "$3"\n')
+    for name, script in (extra_bins or {}).items():
+        write_exec(bin_dir / name, script)
+    env = {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp), 'HOME': str(tmp)}
+    return subprocess.run(['/bin/sh', '-c', script_body() + '\nSUDO=\n' + body], env=env, capture_output=True, text=True)
+
+
+class AuroraAlarmAndOmarchySources(unittest.TestCase):
+    """Older Aurora ALARM / Aurora Omarchy installs and Omarchy Mac take the upgrade path (G2, G3)."""
+
+    def detect(self, os_release, **kw):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        setup, env = make_system_fixture(
+            tmp, os_release=os_release, has_dnf=False, has_rpm=False, has_pacman=True,
+            chosen={'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2'}, **kw)
+        return subprocess.run(
+            ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+            env=env, capture_output=True, text=True)
+
+    def test_older_aurora_alarm_image_is_upgraded_not_refused(self):
+        r = self.detect(
+            'NAME="Arch Linux ARM"\nID=archarm\nPRETTY_NAME="Arch Linux ARM"\n',
+            pacman_pkgs=['linux-aurora', 'aura', 'base'],
+            pacman_conf='[options]\n\n[aurora]\nServer = https://aurorasilicon.org/alarm-aurora/testing/aarch64\n\n[core]\n',
+            extra_files={'image-layout': 'v1\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: aurora-alarm', r.stdout)
+        self.assertNotIn('sudo pacman -Syu', r.stdout + r.stderr)
+        self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+
+    def test_aurora_omarchy_and_omarchy_mac_are_detected(self):
+        omarchy = 'NAME="Omarchy"\nPRETTY_NAME="Omarchy"\nID=omarchy\nID_LIKE=arch\n'
+        r = self.detect(
+            omarchy, pacman_pkgs=['linux-aurora', 'omarchy'],
+            pacman_conf='[options]\n[aurora]\nServer = https://aurorasilicon.org/alarm-aurora/testing/aarch64\n[omarchy-aurora]\n[omarchy]\n[asahi-alarm]\n[core]\n',
+            extra_files={'image-layout': 'v1\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: aurora-omarchy (Omarchy)', r.stdout)
+
+        r = self.detect(
+            omarchy, pacman_pkgs=['linux-asahi', 'asahi-meta', 'omarchy', 'omarchy-mac'],
+            pacman_conf='[options]\n[omarchy]\n[asahi-alarm]\n[core]\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: asahi-omarchy (Omarchy)', r.stdout)
+
+        r = self.detect(omarchy, pacman_pkgs=['omarchy'], pacman_conf='[options]\n[omarchy]\n[core]\n')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('Asahi Arch Linux ARM', r.stderr)
+
+    def test_existing_aurora_section_moves_ahead_of_every_repository(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text(
+            '[options]\nHoldPkg = pacman glibc\nIgnorePkg = foo\n\n'
+            '[omarchy]\nSigLevel = Required DatabaseOptional\nServer = https://pkgs.omarchy.org/edge/aarch64\n\n'
+            '[asahi-alarm]\nServer = https://github.com/asahi-alarm/asahi-alarm/releases/download/$arch\n\n'
+            '[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n'
+            '[aurora]\nSigLevel = Required DatabaseRequired\nServer = https://aurorasilicon.org/alarm-aurora/testing/aarch64\n\n'
+            '# local comment\n#[custom]\n')
+        body = f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-omarchy\nadd_alarm_repository >/dev/null\ncp "{pconf}" "{tmp}/first"\nadd_alarm_repository >/dev/null\n'
+        r = run_alarm_shell(tmp, body)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = pconf.read_text()
+        self.assertEqual(text, (tmp / 'first').read_text(), 'second run must not change pacman.conf')
+        sections = re.findall(r'^\[([^\]]+)\]$', text, re.M)
+        self.assertEqual(sections, ['options', 'aurora', 'omarchy-aurora', 'omarchy', 'asahi-alarm', 'core', 'extra'])
+        self.assertEqual(text.count('Server = https://aurorasilicon.org/alarm-aurora/testing/aarch64'), 1)
+        self.assertIn('[omarchy-aurora]\nSigLevel = Required DatabaseRequired\nServer = https://aurorasilicon.org/omarchy-aurora/testing/aarch64\n', text)
+        self.assertIn('IgnorePkg = foo', text)
+        self.assertTrue(text.rstrip().endswith('# local comment\n#[custom]'))
+
+    def test_foreign_aurora_server_is_replaced_and_plain_alarm_gets_no_omarchy_repo(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n\n[core]\nInclude = m\n\n[aurora]\nServer = https://example.invalid/old\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-alarm\nadd_alarm_repository >/dev/null\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = pconf.read_text()
+        self.assertNotIn('example.invalid', text)
+        self.assertNotIn('omarchy', text)
+        self.assertLess(text.index('[aurora]'), text.index('[core]'))
+
+    def test_stock_builds_newer_than_aurora_forks_are_replaced(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n[aurora]\n[omarchy-aurora]\n[omarchy]\n[core]\n')
+        pacman = (
+            'case "$1 $2" in\n'
+            '"-Sl aurora") printf "aurora pipewire 1:1.4.9-1.1 [installed: 1:1.5.0-1]\\n'
+            'aurora mesa-aurora 26.0-1 [installed]\\naurora udisks2 2.11-1.2 [installed: 2.11.1-1]\\naurora aura 1.0-1\\n" ;;\n'
+            '"-Sl omarchy-aurora") printf "omarchy-aurora omarchy 4.6.1-1.182 [installed: 4.7.0-1]\\n" ;;\n'
+            '*) printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log" ;;\n'
+            'esac\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nreinstall_aurora_forks >/dev/null\n', pacman_script=pacman)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((tmp / 'calls.log').read_text().strip(),
+                         'pacman -S --noconfirm --ask=4 aurora/pipewire aurora/udisks2 omarchy-aurora/omarchy')
+
+    def test_asahi_metapackages_are_removed_before_the_swap(self):
+        # Real asahi-base 2026-12-18: asahi-meta requires asahi-fwextract, which
+        # Aurora's packages conflict with -> "could not satisfy dependencies".
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (tmp / 'installed').write_text('asahi-meta\nasahi-fwextract\nlinux-asahi\n')
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n[aurora]\n[asahi-alarm]\n[core]\n')
+        pacman = (
+            'if [ "$1" = -Q ]; then grep -qx "$2" "$TEST_ROOT/installed"; exit $?; fi\n'
+            'if [ "$1" = -Qlq ] || [ "$1" = -Sl ]; then exit 0; fi\n'
+            'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=asahi-alarm\nswitch_alarm_packages >/dev/null\n', pacman_script=pacman)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (tmp / 'calls.log').read_text().splitlines()
+        self.assertEqual(calls[0], 'pacman -R --noconfirm asahi-meta')
+        self.assertTrue(calls[1].startswith('pacman -Syu --noconfirm --needed --ask=4 '))
+
+    def boot_chain(self, *, source, esp_files, limine_update=False):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        esp = tmp / 'esp'
+        boot = tmp / 'boot'
+        (boot / 'grub').mkdir(parents=True)
+        (boot / 'grub' / 'grub.cfg').write_text('old\n')
+        (boot / 'vmlinuz-linux-aurora').write_text('k')
+        (boot / 'initramfs-linux-aurora.img').write_text('i')
+        for rel, content in esp_files.items():
+            f = esp / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(content)
+        upd = tmp / 'aurora-limine-update'
+        if limine_update:
+            write_exec(upd, 'printf "aurora-limine-update\\n" >> "$TEST_ROOT/calls.log"\n'
+                       f'printf "/Aurora/limine/linux-aurora/linux.efi\\n" > "{esp}/limine.conf"\n')
+        pacman = 'if [ "$1" = -Q ]; then echo "linux-aurora 7.3.0-1"; exit 0; fi\n'
+        mkconfig = f'printf "grub-mkconfig %s\\n" "$*" >> "$TEST_ROOT/calls.log"\necho "linux /vmlinuz-linux-aurora" > "{boot}/grub/grub.cfg"\n'
+        body = (f'ESP="{esp}"\nBOOT="{boot}"\nGRUB_EFI="{esp}/EFI/BOOT/BOOTAA64.EFI"\nGRUB_CFG="{boot}/grub/grub.cfg"\n'
+                f'AURORA_LIMINE_UPDATE="{upd}"\nSOURCE={source}\n'
+                'stage2_hash() { :; }\nrun_stage2_updater() { :; }\nverify_stage2_written() { :; }\n'
+                'check_alarm_boot_chain >/dev/null\n')
+        r = run_alarm_shell(tmp, body, pacman_script=pacman, extra_bins={'grub-mkconfig': mkconfig})
+        return r, (tmp / 'calls.log').read_text()
+
+    def test_limine_loader_is_never_replaced_by_grub(self):
+        r, calls = self.boot_chain(
+            source='aurora-alarm', limine_update=True,
+            esp_files={'Aurora/limine/state': 'native\n', 'EFI/BOOT/BOOTAA64.EFI': 'LIMINE', 'limine.conf': 'old\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('grub-install', calls)
+        self.assertIn('aurora-limine-update', calls)
+
+        r, calls = self.boot_chain(
+            source='aurora-omarchy',
+            esp_files={'EFI/BOOT/BOOTAA64.EFI': 'Limine 9 bootloader', 'EFI/BOOT/limine.conf': '/EFI/Linux/omarchy_linux-aurora.efi\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('grub-install', calls)
+        self.assertIn('limine-update', calls)
+
+    def test_grub_reinstalled_only_for_asahi_and_gravity_sources(self):
+        grub = {'EFI/BOOT/BOOTAA64.EFI': 'GRUB'}
+        r, calls = self.boot_chain(source='aurora-alarm', esp_files=grub)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('grub-install', calls)
+        self.assertIn('grub-mkconfig -o', calls)
+        for source in ('asahi-alarm', 'gravity-alarm', 'asahi-omarchy'):
+            r, calls = self.boot_chain(source=source, esp_files=grub)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('grub-install --target=arm64-efi', calls)
+        r, calls = self.boot_chain(
+            source='aurora-alarm', esp_files={'Aurora/limine/state': 'pending\n', 'EFI/BOOT/BOOTAA64.EFI': 'GRUB', 'limine.conf': 'x'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('grub-mkconfig -o', calls)
+        self.assertNotIn('limine', calls)
 
 
 if __name__ == '__main__':

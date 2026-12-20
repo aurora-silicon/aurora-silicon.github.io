@@ -29,6 +29,7 @@ FEED=https://aurorasilicon.org/fedora-aurora
 ALARM_FEED=https://aurorasilicon.org/alarm-aurora
 ALARM_REPO=$ALARM_FEED/testing/aarch64
 ALARM_KEY=A33623FB30665BEFAA0FFB6DE35EC749219B20F7
+OMARCHY_REPO=https://aurorasilicon.org/omarchy-aurora/testing/aarch64
 DEBIAN_FEED=https://aurorasilicon.org/debian-aurora
 DEBIAN_REPO=$DEBIAN_FEED/testing
 DEBIAN_SUITE=aurora
@@ -50,6 +51,7 @@ PACMAN_LOCK=/var/lib/pacman/db.lck
 UPDATE_M1N1_DEFAULT=/etc/default/update-m1n1
 UPDATE_AURA_DEFAULT=/etc/default/update-aura
 AURORA_IMAGE_LAYOUT=/etc/aurora/image-layout
+AURORA_LIMINE_UPDATE=/usr/lib/aurora/aurora-limine-update
 APT_SOURCES_LIST=/etc/apt/sources.list
 APT_SOURCES_D=/etc/apt/sources.list.d
 APT_PREF_D=/etc/apt/preferences.d
@@ -123,6 +125,9 @@ ALARM_PACKAGES="
     aurora-panel-nits aurora-camera-denoise aurora-kbd-light
     aurora-secboot aurora-fido aurora-sep-sk aurora-sep-luks
 "
+
+# Asahi ALARM metapackages removed before the swap (they depend on replaced packages).
+ASAHI_ALARM_META="asahi-meta asahi-desktop-meta"
 
 # Gravity packages removed on Arch Linux ARM if a Gravity-on-Arch install is present.
 GRAVITY_ALARM_REMOVE_CANDIDATES="
@@ -665,31 +670,57 @@ check_fedora() {
     REPO_CHECK=$FEED/$FEDORA/testing/aarch64/repodata/repomd.xml
 }
 
+is_arch_family() {
+    command -v pacman >/dev/null 2>&1 || return 1
+    case ${ID:-} in
+    archarm | arch | omarchy) return 0 ;;
+    esac
+    case " ${ID_LIKE:-} " in
+    *" arch "* | *" archarm "*) return 0 ;;
+    esac
+    return 1
+}
+
+is_aurora_alarm() {
+    [ -e "$AURORA_IMAGE_LAYOUT" ] && return 0
+    grep -q '^\[aurora\]' "$PACMAN_CONF" 2>/dev/null && pacman -Q linux-aurora >/dev/null 2>&1
+}
+
+is_omarchy_install() {
+    [ "${ID:-}" = omarchy ] && return 0
+    grep -Eq '^\[(omarchy|omarchy-aurora)\]' "$PACMAN_CONF" 2>/dev/null && return 0
+    has_pacman_any omarchy omarchy-aurora omarchy-mac omarchy-settings
+}
+
 check_alarm() {
     DISTRO=alarm
     SOURCE=${1:-asahi-alarm}
-    [ ! -e "$AURORA_IMAGE_LAYOUT" ] ||
-        die "this is already an Aurora Linux install; update it with: sudo pacman -Syu"
     command -v pacman >/dev/null 2>&1 ||
         die "pacman not found; cannot upgrade Arch Linux ARM"
 
     if [ "$SOURCE" = asahi-alarm ]; then
-        has_asahi_pkg=0
-        has_pacman_any asahi-meta asahi-desktop-meta linux-asahi asahi-scripts && has_asahi_pkg=1
-        has_asahi_repo=0
-        grep -q '^\[asahi-alarm\]' "$PACMAN_CONF" 2>/dev/null && has_asahi_repo=1
-        has_aurora_rerun=0
-        if grep -q '^\[aurora\]' "$PACMAN_CONF" 2>/dev/null && pacman -Q linux-aurora >/dev/null 2>&1; then
-            has_aurora_rerun=1
-        fi
-
-        if [ "$has_aurora_rerun" != 1 ]; then
+        if is_aurora_alarm; then
+            # An Aurora ALARM or Aurora Omarchy install (an image, or an earlier
+            # run of this script) takes the same path, so the repository order,
+            # the package set, Stage 2 and the stub offer are brought current.
+            SOURCE=aurora-alarm
+        else
+            has_asahi_pkg=0
+            has_pacman_any asahi-meta asahi-desktop-meta linux-asahi asahi-scripts && has_asahi_pkg=1
+            has_asahi_repo=0
+            grep -q '^\[asahi-alarm\]' "$PACMAN_CONF" 2>/dev/null && has_asahi_repo=1
             if [ "$has_asahi_repo" != 1 ] && [ "$has_asahi_pkg" != 1 ]; then
                 die "this script is for Asahi Arch Linux ARM, but neither [asahi-alarm] in $PACMAN_CONF nor Asahi packages (asahi-meta, asahi-desktop-meta, linux-asahi) were found"
             fi
             if [ "$has_asahi_pkg" != 1 ]; then
                 die "this script is for Asahi Arch Linux ARM, but no Asahi meta or kernel package (asahi-meta, asahi-desktop-meta, linux-asahi, linux-aurora) is installed"
             fi
+        fi
+        if is_omarchy_install; then
+            case $SOURCE in
+            aurora-alarm) SOURCE=aurora-omarchy ;;
+            *) SOURCE=asahi-omarchy ;;
+            esac
         fi
     fi
 
@@ -805,7 +836,7 @@ check_system() {
         check_nixos
     elif [ "${ID:-}" = debian ] || { case " ${ID_LIKE:-} " in *" debian "*) true ;; *) false ;; esac; }; then
         check_debian asahi-debian
-    elif [ "${ID:-}" = archarm ] || { [ "${ID:-}" = arch ] && { has_pacman_any asahi-meta asahi-desktop-meta linux-asahi asahi-scripts || grep -q '^\[asahi-alarm\]' "$PACMAN_CONF" 2>/dev/null; }; }; then
+    elif is_arch_family; then
         check_alarm asahi-alarm
     elif [ "${ID:-}" = fedora-asahi-remix ] || has_rpm_any aurora-release asahi-platform-metapackage asahi-repos fedora-asahi-remix-release; then
         check_fedora
@@ -918,7 +949,7 @@ dry_run_summary() {
         printf '[3/4] Target repository: %s\n' "$ALARM_REPO"
         printf '[4/4] Packages to install: %s\n' "$(echo "$ALARM_PACKAGES" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')"
         printf '      Boot recovery: back up existing Stage 2 (*.pre-aurora), GRUB EFI, and prior kernel under %s/pre-aurora\n' "$BOOT"
-        printf '      Boot chain: mkinitcpio -p linux-aurora, grub-install, grub-mkconfig, update-aura\n'
+        printf '      Boot chain: mkinitcpio -p linux-aurora, %s, update-aura\n' "$(case $SOURCE in aurora-*) echo 'keep the current loader (GRUB: grub-mkconfig; Limine: refresh its menu)' ;; *) echo 'grub-install, grub-mkconfig' ;; esac)"
         ;;
     debian)
         printf '[3/4] Target repository: %s (suite=%s, key=%s)\n' "$DEBIAN_REPO" "$DEBIAN_SUITE" "$DEBIAN_KEY"
@@ -1109,23 +1140,60 @@ add_alarm_repository() {
     conf=$(mktemp)
     $SUDO test -e "$PACMAN_CONF.pre-aurora" || $SUDO cp -p "$PACMAN_CONF" "$PACMAN_CONF.pre-aurora"
 
-    # Strip any [gravity] / [gravity-experimental] sections so Gravity repos
-    # cannot shadow Aurora, and prepend [aurora] before the first repository.
-    has_aurora=0
-    grep -q '^\[aurora\]' "$PACMAN_CONF" && has_aurora=1
-    awk -v server="$ALARM_REPO" -v has_aurora="$has_aurora" '
-        /^\[gravity(-experimental)?\]$/ { skip = 1; next }
-        /^\[/ { skip = 0 }
-        skip { next }
-        !has_aurora && !done && /^\[/ && $0 != "[options]" {
-            print "[aurora]"
-            print "SigLevel = Required DatabaseRequired"
-            print "Server = " server
-            print ""
-            done = 1
+    # pacman takes a package from the FIRST repository that carries its name,
+    # whatever the version, so [aurora] (and [omarchy-aurora] on Omarchy) must
+    # come before every other repository or a later `pacman -Syu` puts the
+    # stock package back over Aurora's fork. Strip [gravity] /
+    # [gravity-experimental], take out any existing [aurora] / [omarchy-aurora]
+    # section wherever it is (keeping its body if it points at
+    # aurorasilicon.org) and put them back in front of the first repository.
+    omarchy=0
+    case ${SOURCE:-} in *omarchy*) omarchy=1 ;; esac
+    grep -q '^\[omarchy-aurora\]' "$PACMAN_CONF" && omarchy=1
+    awk -v server="$ALARM_REPO" -v om_server="$OMARCHY_REPO" -v omarchy="$omarchy" '
+        function flush_held() {
+            if (held == "") return
+            if (held_ok) body[held] = held_body "\n"
+            held = ""
+            # Comments and blank lines after the section stay where they were.
+            for (j = 1; j <= npend; j++) if (pend[j] !~ /^[[:space:]]*$/) keep[++n] = pend[j]
+            npend = 0
         }
-        { print }
-        END { if (!has_aurora && !done) exit 1 }' "$PACMAN_CONF" >"$conf" || {
+        function emit(name, srv,    b) {
+            print "[" name "]"
+            if (name in body) { printf "%s", body[name]; return }
+            print "SigLevel = Required DatabaseRequired"
+            print "Server = " srv
+            print ""
+        }
+        /^\[/ { flush_held(); skip = 0 }
+        /^\[gravity(-experimental)?\]$/ { skip = 1; next }
+        /^\[(aurora|omarchy-aurora)\]$/ {
+            held = substr($0, 2, length($0) - 2); held_body = ""; held_ok = 0; skip = 2; next
+        }
+        skip == 2 && /^[[:space:]]*(#|$)/ { pend[++npend] = $0; next }
+        skip == 2 {
+            for (j = 1; j <= npend; j++) if (pend[j] !~ /^[[:space:]]*$/) held_body = held_body pend[j] "\n"
+            npend = 0
+            held_body = held_body $0 "\n"
+            if ($0 ~ /^[[:space:]]*Server[[:space:]]*=[[:space:]]*https:\/\/aurorasilicon\.org\//) held_ok = 1
+            next
+        }
+        skip { next }
+        { keep[++n] = $0 }
+        END {
+            flush_held()
+            for (i = 1; i <= n; i++) {
+                line = keep[i]
+                if (!done && line ~ /^\[/ && line != "[options]") {
+                    emit("aurora", server)
+                    if (omarchy) emit("omarchy-aurora", om_server)
+                    done = 1
+                }
+                print line
+            }
+            if (!done) exit 1
+        }' "$PACMAN_CONF" >"$conf" || {
         rm -f "${conf:?}"
         die "$PACMAN_CONF lists no repositories"
     }
@@ -1283,8 +1351,25 @@ switch_alarm_packages() {
         fi
     fi
 
+    # Asahi's metapackages depend on the Asahi packages Aurora's replace
+    # (asahi-meta needs asahi-fwextract, which aurora-firmware conflicts with),
+    # so pacman cannot resolve the swap while they are installed. They only
+    # pull packages in; drop them first.
     # shellcheck disable=SC2086
-    $SUDO pacman -Syu --noconfirm --needed --ask=4 $ALARM_PACKAGES $extra
+    asahi_meta=$(installed_pacman $ASAHI_ALARM_META)
+    if [ -n "$asahi_meta" ]; then
+        # shellcheck disable=SC2086
+        $SUDO pacman -R --noconfirm $asahi_meta || $SUDO pacman -Rdd --noconfirm $asahi_meta
+    fi
+
+    # One retry: a dropped download fails the whole transaction, and pacman
+    # keeps what it already fetched in its cache.
+    # shellcheck disable=SC2086
+    $SUDO pacman -Syu --noconfirm --needed --ask=4 $ALARM_PACKAGES $extra || {
+        say "pacman failed; trying once more"
+        $SUDO pacman -Syu --noconfirm --needed --ask=4 $ALARM_PACKAGES $extra
+    }
+    reinstall_aurora_forks
 
     # shellcheck disable=SC2086
     units=$(pacman -Qlq $ALARM_PACKAGES |
@@ -1294,6 +1379,23 @@ switch_alarm_packages() {
     if $SUDO test -f /usr/lib/systemd/system/aurora-fex-mesa.service; then
         $SUDO systemctl enable aurora-fex-mesa.service
     fi
+}
+
+reinstall_aurora_forks() {
+    # pacman -Syu never downgrades: a stock package installed before [aurora]
+    # was first (pipewire, udisks2, firefox, ffmpeg, omarchy...) and newer than
+    # Aurora's fork of it stays. Put Aurora's build of every such package in.
+    forks=
+    for repo in aurora omarchy-aurora; do
+        grep -q "^\\[$repo\\]" "$PACMAN_CONF" 2>/dev/null || continue
+        forks="$forks $(pacman -Sl "$repo" 2>/dev/null | awk '$4 == "[installed:" { printf "%s/%s ", $1, $2 }')"
+    done
+    # shellcheck disable=SC2086
+    set -- $forks
+    [ $# -gt 0 ] || return 0
+    say "Replacing stock builds of Aurora's forks: $*"
+    $SUDO pacman -S --noconfirm --ask=4 "$@" ||
+        echo "warning: pacman could not put Aurora's builds of $* in; run: sudo pacman -S $*" >&2
 }
 
 switch_debian_packages() {
@@ -1571,9 +1673,33 @@ check_alarm_boot_chain() {
     $SUDO test -s "$BOOT/vmlinuz-linux-aurora" || die "$BOOT/vmlinuz-linux-aurora is missing"
     $SUDO test -s "$BOOT/initramfs-linux-aurora.img" || die "$BOOT/initramfs-linux-aurora.img is missing"
 
-    $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram
-    $SUDO grub-mkconfig -o "$GRUB_CFG"
-    $SUDO grep -q 'vmlinuz-linux-aurora' "$GRUB_CFG" || die "$GRUB_CFG has no entry for linux-aurora"
+    case $(alarm_boot_loader) in
+    limine)
+        # Limine is the loader (Aurora's aurora-limine-migrate or Omarchy's
+        # takeover). Never put GRUB back in U-Boot's loader slot: refresh
+        # Limine's ESP copies and menu, and keep grub.cfg current if present.
+        if $SUDO test -f "$GRUB_CFG" && command -v grub-mkconfig >/dev/null 2>&1; then
+            $SUDO grub-mkconfig -o "$GRUB_CFG"
+        fi
+        if $SUDO test -s "$ESP/Aurora/limine/state" && [ -x "$AURORA_LIMINE_UPDATE" ]; then
+            $SUDO "$AURORA_LIMINE_UPDATE"
+        elif command -v limine-update >/dev/null 2>&1; then
+            $SUDO limine-update
+        fi
+        limine_conf=$(find_limine_conf) || die "Limine is the boot loader but no limine.conf was found"
+        $SUDO grep -q 'linux-aurora' "$limine_conf" || die "$limine_conf has no entry for linux-aurora"
+        ;;
+    *)
+        # An Aurora image's GRUB is built by the image (disk-scoped search for
+        # its own /boot); only an Asahi or Gravity install gets a new GRUB.
+        case $SOURCE in
+        aurora-*) ;;
+        *) $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram ;;
+        esac
+        $SUDO grub-mkconfig -o "$GRUB_CFG"
+        $SUDO grep -q 'vmlinuz-linux-aurora' "$GRUB_CFG" || die "$GRUB_CFG has no entry for linux-aurora"
+        ;;
+    esac
 
     pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
     pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
@@ -1581,6 +1707,39 @@ check_alarm_boot_chain() {
     pre_mc=$(stage2_hash "$ESP/m1n1/boot-ctxr.bin")
     run_stage2_updater
     verify_stage2_written "$pre_a" "$pre_m" "$pre_ac" "$pre_mc"
+}
+
+find_limine_conf() {
+    for f in "$ESP/limine.conf" "$ESP/EFI/BOOT/limine.conf" "$ESP/EFI/limine/limine.conf" "$ESP/limine/limine.conf" "$BOOT/limine.conf" "$BOOT/limine/limine.conf"; do
+        if $SUDO test -s "$f"; then
+            printf '%s\n' "$f"
+            return 0
+        fi
+    done
+    return 1
+}
+
+alarm_boot_loader() {
+    # Which loader U-Boot starts from its slot: limine or grub.
+    state=
+    if $SUDO test -s "$ESP/Aurora/limine/state"; then
+        state=$($SUDO cat "$ESP/Aurora/limine/state" | tr -d '[:space:]')
+    fi
+    case $state in
+    switched | native)
+        echo limine
+        return 0
+        ;;
+    pending)
+        echo grub
+        return 0
+        ;;
+    esac
+    if find_limine_conf >/dev/null && $SUDO test -s "$GRUB_EFI" && $SUDO grep -aqi 'limine' "$GRUB_EFI"; then
+        echo limine
+    else
+        echo grub
+    fi
 }
 
 check_debian_boot_chain() {
