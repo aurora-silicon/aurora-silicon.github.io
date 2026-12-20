@@ -47,6 +47,7 @@ UBUNTU_KEY_FILE=aurora-ubuntu-archive.asc
 UBUNTU_RELEASE=26.04
 APT_LISTS=/var/lib/apt/lists
 APT_HELPER=/usr/lib/apt/apt-helper
+GRUB_DEFAULT_D=/etc/default/grub.d
 NIXOS_FLAKE_URL=github:aurora-silicon/nixos-aurora/channel-testing
 NIXOS_CACHE_URL=https://pkgs.aurorasilicon.org/nixos-aurora/cache
 NIXOS_CACHE_KEY=aurora-nixos-1:ZxmPNEWsrzgXai+W+dlTE8cachb1xaatfXKK8X8go14=
@@ -1722,6 +1723,30 @@ check_alarm_boot_chain() {
     verify_stage2_written "$pre_a" "$pre_m" "$pre_ac" "$pre_mc"
 }
 
+# Debian's GRUB boots the highest kernel version first. An Asahi/Bananas or
+# Ubuntu Asahi kernel kept for recovery (7.3.8+deb14-asahi) sorts above Aurora's
+# (7.3.0-10-aurora), so the Mac would boot the old kernel under Aurora's
+# userland. Put Aurora's newest kernel on top on every update-grub; the others
+# stay in the Advanced submenu.
+install_grub_aurora_first() {
+    tmp_grub=$(mktemp)
+    cat <<'EOF' >"$tmp_grub"
+# Boot Aurora's newest kernel by default, even when another installed kernel
+# (an Asahi kernel kept for recovery) has a higher version; the others stay
+# under "Advanced options". update-aura takes its device trees from the same
+# kernel. Shipped by update-aura; upgrade.sh writes the same text.
+if [ -z "${GRUB_TOP_LEVEL-}" ]; then
+  for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora 2>/dev/null | sort -V); do
+    GRUB_TOP_LEVEL=$aurora_kernel
+  done
+  unset aurora_kernel
+fi
+EOF
+    $SUDO install -d -m 0755 "$GRUB_DEFAULT_D"
+    $SUDO install -m 0644 "$tmp_grub" "$GRUB_DEFAULT_D/49-aurora-kernel-first.cfg"
+    rm -f "${tmp_grub:?}"
+}
+
 check_debian_boot_chain() {
     say "Checking the boot chain"
     kernel=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*-aurora' 2>/dev/null |
@@ -1737,9 +1762,13 @@ check_debian_boot_chain() {
     $SUDO test -s "$BOOT/vmlinuz-$kernel" || die "$BOOT/vmlinuz-$kernel is missing"
     $SUDO test -s "$BOOT/initrd.img-$kernel" || die "$BOOT/initrd.img-$kernel is missing"
 
+    install_grub_aurora_first
     $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram
     $SUDO update-grub
     $SUDO grep -q "vmlinuz-$kernel" "$GRUB_CFG" || die "$GRUB_CFG has no entry for vmlinuz-$kernel"
+    first=$($SUDO sed -n 's/^[[:space:]]*linux[[:space:]]\{1,\}[^[:space:]]*vmlinuz-\([^[:space:]]*\).*/\1/p' "$GRUB_CFG" | head -n 1)
+    [ "$first" = "$kernel" ] ||
+        die "GRUB's default entry boots kernel ${first:-unknown}, not Aurora's $kernel; see $GRUB_DEFAULT_D/49-aurora-kernel-first.cfg"
 
     pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
     pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")

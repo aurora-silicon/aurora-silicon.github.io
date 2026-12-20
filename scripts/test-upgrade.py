@@ -1358,6 +1358,36 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
             self.assertLess(i_cfg, i_fix)
             self.assertLess(i_fix, i_inst)
 
+    def test_grub_snippet_puts_newest_aurora_kernel_first(self):
+        # Asahi's 7.3.8/7.3.9 kernels sort above Aurora's 7.3.0-N-aurora in Debian's GRUB.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            bin_dir = tmp / 'bin'
+            bin_dir.mkdir()
+            for tool in ('cat', 'install', 'mktemp', 'rm', 'ls', 'sort', 'sed'):
+                (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
+            subprocess.run(
+                ['/bin/sh', '-c', script_body() + f'\nSUDO=\nGRUB_DEFAULT_D="{tmp}/grub.d"\ninstall_grub_aurora_first\n'],
+                env={'PATH': str(bin_dir)}, check=True,
+            )
+            snippet = (tmp / 'grub.d/49-aurora-kernel-first.cfg').read_text()
+            boot = tmp / 'boot'
+            boot.mkdir()
+            for k in ('7.3.8+deb14-asahi', '7.3.9+deb14-asahi', '7.3.0-9-aurora', '7.3.0-10-aurora'):
+                (boot / f'vmlinuz-{k}').touch()
+            probe = snippet.replace('/boot/', f'{boot}/') + '\nprintf "%s" "$GRUB_TOP_LEVEL"\n'
+            r = subprocess.run(['/bin/sh', '-c', probe], env={'PATH': str(bin_dir)}, capture_output=True, text=True)
+            self.assertEqual(r.stdout, f'{boot}/vmlinuz-7.3.0-10-aurora')
+            # An administrator's own GRUB_TOP_LEVEL wins.
+            r = subprocess.run(['/bin/sh', '-c', 'GRUB_TOP_LEVEL=/boot/vmlinuz-x\n' + probe],
+                               env={'PATH': str(bin_dir)}, capture_output=True, text=True)
+            self.assertEqual(r.stdout, '/boot/vmlinuz-x')
+            # No Aurora kernel yet: leave GRUB's order alone.
+            for k in ('7.3.0-9-aurora', '7.3.0-10-aurora'):
+                (boot / f'vmlinuz-{k}').unlink()
+            r = subprocess.run(['/bin/sh', '-c', probe], env={'PATH': str(bin_dir)}, capture_output=True, text=True)
+            self.assertEqual(r.stdout, '')
+
     def test_missing_index_warns_and_continues(self):
         r, log = self.run_prefer([('pipewire', '1.6.13-1')], '')
         self.assertEqual(r.returncode, 0, r.stderr)
