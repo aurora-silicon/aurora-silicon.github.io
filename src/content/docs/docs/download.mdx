@@ -16,8 +16,28 @@ Omarchy is our flagship distribution, built together with the Omarchy team for A
 
 ## Aurora Linux
 
-The Aurora Linux installer sets up the distribution of your choice: Fedora, Arch Linux, Debian or NixOS.
+The Aurora Linux installer is a Mac app that installs Linux next to macOS. Choose Omarchy (Hyprland), or Fedora, Arch Linux ARM, Debian or NixOS, each with KDE Plasma, GNOME or a minimal shell.
 
-It has been tested on M1 and M2 Macs (including Pro, Max and Ultra), the M4 Pro MacBook Pro and the MacBook Neo. It has not been tested on other Macs yet. The [device page](/devices/) marks each Mac.
+The installer needs macOS 15 or later. It checks your Mac before it changes anything: if this Mac's firmware is older than the release needs, it asks you to update macOS first, and it tells you if there isn't enough free space.
+
+The [device page](/devices/) shows what works on each Mac.
 
 {downloadsAvailable ? <LinkButton href={auroraInstallerUrl} icon="external" variant="secondary">Download Aurora Linux</LinkButton> : <button class="download-unavailable" type="button" disabled>Coming soon</button>}
+
+## Coming from Asahi or Gravity Linux?
+
+You don't need to reinstall. From your running Linux system, this script moves Fedora Asahi Remix 44 or 45, Asahi Arch Linux ARM, Asahi or community Debian, NixOS on Apple Silicon (nixos-apple-silicon) and Gravity Linux (on Fedora 44 or 45, Arch or Debian) onto Aurora's packages for the same distribution:
+
+```sh
+curl -fsSL https://aurorasilicon.org/upgrade.sh | sh
+```
+
+To see what it would do without changing anything, run it with `--dry-run`:
+
+```sh
+curl -fsSL https://aurorasilicon.org/upgrade.sh | sh -s -- --dry-run
+```
+
+It switches your package sources to Aurora (on NixOS, your flake input), removes the Asahi or Gravity repositories, and runs a full upgrade, keeping your previous kernel for recovery. It asks before it reboots. If your boot stub or Aura bootloader also needs an upgrade, it prints the one-shot command to run after the reboot; it never runs that step itself.
+
+[Read the script](/upgrade.sh) before you run it.
