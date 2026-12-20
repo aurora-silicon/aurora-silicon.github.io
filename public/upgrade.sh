@@ -57,6 +57,8 @@ APT_KEYRINGS=/usr/share/keyrings
 NIXOS_DIR=/etc/nixos
 NIXOS_HOST=
 NIXOS_FLAKE_ARG=
+NIXOS_IMPURE=
+NIXOS_AURA_BIN=
 
 OFFER_TARGET_FW=27.2
 OFFER_TARGET_AURA=v1.0.0b23
@@ -178,6 +180,10 @@ EOF
 free_mb() { df -Pm "$1" | awk 'NR == 2 { print $4 }'; }
 
 find_aura_bin() {
+    if [ -n "${NIXOS_AURA_BIN:-}" ] && $SUDO test -s "$NIXOS_AURA_BIN"; then
+        printf '%s\n' "$NIXOS_AURA_BIN"
+        return 0
+    fi
     for p in /usr/lib/aurora-boot/aura.bin /usr/lib64/aura/aura.bin /usr/lib64/m1n1/m1n1.bin /usr/lib/asahi-boot/m1n1.bin /usr/lib/m1n1/m1n1.bin; do
         if $SUDO test -s "$p"; then
             printf '%s\n' "$p"
@@ -777,6 +783,14 @@ check_nixos() {
         die "no $NIXOS_DIR/flake.nix or $NIXOS_DIR/configuration.nix found; pass --flake DIR#HOST pointing at your NixOS configuration"
     fi
 
+    # nixos-apple-silicon mounts the ESP at /boot (its systemd-boot layout);
+    # Aurora NixOS images mount it at /boot/efi.
+    if [ "$ESP" = /boot/efi ] && ! findmnt -n "$ESP" >/dev/null 2>&1 &&
+        [ "$(findmnt -n -o FSTYPE "$BOOT" 2>/dev/null)" = vfat ]; then
+        ESP=$BOOT
+        GRUB_EFI=$ESP/EFI/BOOT/BOOTAA64.EFI
+    fi
+
     REPO_CHECK=$NIXOS_CACHE_URL/nix-cache-info
 }
 
@@ -859,11 +873,14 @@ EOF
     nixos)
         cat <<EOF
 
-[3/4 & 4/4] Next, this script will back up $NIXOS_DIR, switch your NixOS
-configuration to Aurora NixOS ($NIXOS_FLAKE_URL, using aurora.nixosModules.hardware
-for existing flakes or updating your existing aurora input), and run
-nixos-rebuild switch with Aurora's binary cache. Previous NixOS generations
-stay in GRUB for rollback. Your files and settings stay.
+[3/4 & 4/4] Next, this script will back up $NIXOS_DIR (*.pre-aurora), switch your
+NixOS configuration to Aurora NixOS ($NIXOS_FLAKE_URL: Aurora's pinned Apple
+Silicon module, aurora.nixosModules.default and .installed, Aurora's overlays,
+and your nixpkgs input following Aurora's so everything comes from Aurora's
+binary cache; a configuration.nix gets a flake.nix around it), boot with GRUB
+instead of systemd-boot (Aurora's kernel is not set up for systemd-boot yet),
+and run nixos-rebuild switch, which installs Aurora's Stage 2 on $ESP.
+Previous NixOS generations stay in the boot menu. Your files and settings stay.
 EOF
         ;;
     *)
@@ -930,8 +947,16 @@ dry_run_summary() {
     nixos)
         printf '[3/4] Target flake: %s (config dir: %s, host: %s)\n' "$NIXOS_FLAKE_URL" "$NIXOS_DIR" "$NIXOS_HOST"
         printf '      Binary cache: %s\n' "$NIXOS_CACHE_URL"
+        if [ "$SOURCE" = aurora-nixos ]; then
+            printf '      Configuration: move the aurora input to %s, then nix flake update aurora\n' "$NIXOS_FLAKE_URL"
+        elif [ -r "$NIXOS_DIR/flake.nix" ]; then
+            printf '      Configuration: rewrite %s/flake.nix (aurora input, nixpkgs follows aurora/nixpkgs, Aurora modules + overlays replace nixos-apple-silicon)\n' "$NIXOS_DIR"
+        else
+            printf '      Configuration: drop the apple-silicon-support import from %s/configuration.nix and add %s/flake.nix around it\n' "$NIXOS_DIR" "$NIXOS_DIR"
+        fi
+        printf '      ESP: %s (boot loader: GRUB; Stage 2 via aurora.nixosModules.installed)\n' "$ESP"
         printf '[4/4] Upgrade command: nixos-rebuild switch --flake %s#%s\n' "$NIXOS_DIR" "$NIXOS_HOST"
-        printf '      Boot recovery: previous NixOS generations and kernel stay in GRUB (--rollback)\n'
+        printf '      Boot recovery: previous NixOS generations and kernel stay in the boot menu (--rollback)\n'
         ;;
     *)
         printf '[3/4] Target repository: %s/%s/testing/aarch64\n' "$FEED" "$FEDORA"
@@ -1334,139 +1359,230 @@ switch_debian_packages() {
     $SUDO env DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y
 }
 
-switch_nixos_sources() {
-    say "[3/4] Switching NixOS configuration to Aurora NixOS"
-    if [ -r "$NIXOS_DIR/flake.nix" ]; then
-        $SUDO test -e "$NIXOS_DIR/flake.nix.pre-aurora" || $SUDO cp -p "$NIXOS_DIR/flake.nix" "$NIXOS_DIR/flake.nix.pre-aurora"
-        if [ -r "$NIXOS_DIR/flake.lock" ]; then
-            $SUDO test -e "$NIXOS_DIR/flake.lock.pre-aurora" || $SUDO cp -p "$NIXOS_DIR/flake.lock" "$NIXOS_DIR/flake.lock.pre-aurora"
-        fi
-        if [ "$SOURCE" = aurora-nixos ]; then
-            if command -v nix >/dev/null 2>&1; then
-                $SUDO nix flake update aurora --flake "$NIXOS_DIR" --extra-experimental-features "nix-command flakes"
-            fi
-            return 0
-        fi
-        command -v python3 >/dev/null 2>&1 ||
-            die "python3 is required to rewrite $NIXOS_DIR/flake.nix; add inputs.aurora.url = \"$NIXOS_FLAKE_URL\" and import aurora.nixosModules.hardware manually"
-        tmp_flake=$(mktemp)
-        if ! python3 - "$NIXOS_DIR/flake.nix" "$tmp_flake" "$NIXOS_FLAKE_URL" <<'EOF'
+# Rewrite a NixOS configuration directory for Aurora NixOS.
+#   nixos_rewrite flake|config|aurora SRC DST
+# flake:  a nixos-apple-silicon flake.nix -> the same flake with Aurora's modules,
+#         overlays and nixpkgs (docs/modules.md "Existing system" in nixos-aurora).
+# config: a configuration.nix that imports ./apple-silicon-support or the
+#         apple-silicon-support channel -> the same file without that import
+#         (Aurora's flake brings the pinned Apple Silicon module instead).
+# aurora: an Aurora NixOS flake.nix -> the aurora input moved from an exact
+#         commit (or no/main ref) onto $NIXOS_FLAKE_URL.
+# Exit 2 means "not safely rewritable"; stdout "impure" means the configuration
+# reads NIX_PATH or unpinned fetchers and needs nixos-rebuild --impure.
+# NixOS installs often have no python3 on PATH; take it from the system's
+# pinned nixpkgs registry entry (fetched from cache.nixos.org) in that case.
+nixos_python() {
+    if command -v python3 >/dev/null 2>&1; then
+        python3 "$@"
+    else
+        nix --extra-experimental-features "nix-command flakes" shell nixpkgs#python3 -c python3 "$@"
+    fi
+}
+
+nixos_rewrite() {
+    nixos_python - "$1" "$2" "$3" "$NIXOS_FLAKE_URL" "$NIXOS_DIR#$NIXOS_HOST" <<'EOF'
 import re, sys
 
-src_path, dst_path, aurora_url = sys.argv[1:4]
+mode, src_path, dst_path, aurora_url, update_ref = sys.argv[1:6]
 text = open(src_path, encoding='utf-8').read()
+NAME = r'[A-Za-z_][A-Za-z0-9_\'-]*'
 
-if 'aurora-silicon/nixos-aurora' in text:
-    open(dst_path, 'w', encoding='utf-8').write(text)
+
+def strip_comments(s):
+    s = re.sub(r'/\*.*?\*/', '', s, flags=re.S)
+    return re.sub(r'(?m)#.*$', '', s)
+
+
+def done(out):
+    open(dst_path, 'w', encoding='utf-8').write(out)
     sys.exit(0)
 
-# Identify the existing Apple Silicon flake input name.
-m = re.search(
-    r'(?m)^\s*([A-Za-z0-9_-]+)\.url\s*=\s*"[^"]*nixos-apple-silicon[^"]*"\s*;',
-    text,
-)
-if not m:
-    m = re.search(
-        r'(?m)^\s*([A-Za-z0-9_-]+)\s*=\s*\{[^}]*url\s*=\s*"[^"]*nixos-apple-silicon[^"]*"',
-        text,
-        re.DOTALL,
-    )
+
+if mode == 'aurora':
+    pat = r'"github:aurora-silicon/nixos-aurora(?:/(?:main|[0-9a-f]{40}))?(\?[^"]*)?"'
+    done(re.sub(pat, '"' + aurora_url + '"', text))
+
+if mode == 'config':
+    asi = r'(?<![\w./<-])(?:\./apple-silicon-support(?:/apple-silicon-support)?(?:/default\.nix)?/?|<apple-silicon-support(?:/apple-silicon-support)?>)(?![\w./>-])'
+    out, n = re.subn(asi, "/* apple-silicon-support: Aurora's flake.nix imports its pinned copy */", text)
+    if n == 0 or 'apple-silicon-support' in strip_comments(out).replace("/* apple-silicon-support: Aurora's flake.nix imports its pinned copy */", ''):
+        sys.exit(2)
+    code = strip_comments(out)
+    if re.search(r'<[A-Za-z][\w.+-]*(?:/[\w.+-]+)*>', code) or re.search(r'\bfetch(?:Tarball|Git|url)\b', code):
+        print('impure')
+    done(out)
+
+# mode == 'flake': a nixos-apple-silicon flake.
+code = strip_comments(text)
+m = (re.search(r'(?m)^[ \t]*(?:inputs\.)?(' + NAME + r')\.url\s*=\s*"[^"]*nixos-apple-silicon[^"]*"\s*;', code)
+     or re.search(r'(?m)^[ \t]*(?:inputs\.)?(' + NAME + r')\s*=\s*\{[^{}]*?\burl\s*=\s*"[^"]*nixos-apple-silicon[^"]*"', code))
 if not m:
     sys.exit(2)
-old_input = m.group(1)
+old = m.group(1)
+sysm = re.search(r'(?:\binputs\.)?(' + NAME + r')\.lib\.nixosSystem\b', code)
+if not sysm:
+    sys.exit(2)
+npk = sysm.group(1)
+follows = '"aurora/nixpkgs"'
 
-# Add aurora input if absent.
-if not re.search(r'(?m)^\s*aurora(?:\.url|\s*=)', text):
-    text, n = re.subn(
-        r'(\binputs\s*=\s*\{)',
-        r'\1\n    aurora.url = "' + aurora_url + '";',
-        text,
-        count=1,
-    )
+# Aurora's packages are cached for Aurora's nixpkgs: the system's nixpkgs follows it.
+out, n = re.subn(r'(?m)^([ \t]*(?:inputs\.)?' + re.escape(npk) + r')\.url\s*=\s*"[^"]*"\s*;',
+                 r'\1.follows = ' + follows + ';', text, count=1)
+if n == 0:
+    out, n = re.subn(r'(?ms)^([ \t]*(?:inputs\.)?' + re.escape(npk) + r'\s*=\s*\{[^{}]*?)\burl\s*=\s*"[^"]*"\s*;',
+                     r'\1follows = ' + follows + ';', text, count=1)
+nixpkgs_declared = n > 0 or re.search(r'(?m)^[ \t]*(?:inputs\.)?' + re.escape(npk) + r'(?:\.follows|\s*=\s*\{)', code)
+
+aurora_line = 'aurora.url = "' + aurora_url + '";'
+add = [aurora_line] + ([] if nixpkgs_declared else [npk + '.follows = ' + follows + ';'])
+if re.search(r'(?m)^[ \t]*(?:inputs\.)?aurora(?:\.url|\s*=)', strip_comments(out)):
+    sys.exit(2)
+out, n = re.subn(r'(\binputs\s*=\s*\{)', lambda mm: mm.group(1) + ''.join('\n    ' + a for a in add), out, count=1)
+if n == 0:
+    out, n = re.subn(r'(?m)^([ \t]*)(inputs\.' + re.escape(old) + r'\b)',
+                     lambda mm: ''.join(mm.group(1) + 'inputs.' + a + '\n' for a in add) + mm.group(1) + mm.group(2),
+                     out, count=1)
     if n == 0:
-        # Handle inputs.foo.url = ... top-level style.
-        text, n = re.subn(
-            r'(?m)^(\s*inputs\.' + re.escape(old_input) + r'\.url\s*=[^\n]*\n)',
-            r'\1  inputs.aurora.url = "' + aurora_url + '";\n',
-            text,
-            count=1,
-        )
-        if n == 0:
-            sys.exit(2)
+        sys.exit(2)
 
-# Add aurora to outputs = { ... }: argument set if not already present.
-def add_output_arg(match):
-    args = match.group(1)
-    if re.search(r'\baurora\b', args):
-        return match.group(0)
-    return 'outputs = { aurora, ' + args.lstrip() + ' }:'
 
-text, n_out = re.subn(r'outputs\s*=\s*\{([^}]*)\}\s*:', add_output_arg, text, count=1)
-if n_out == 0:
+def add_output_arg(mm):
+    if re.search(r'\baurora\b', mm.group(2)):
+        return mm.group(0)
+    return mm.group(1) + ' aurora, ' + mm.group(2).lstrip() + mm.group(3)
+
+
+out, n = re.subn(r'(outputs\s*=\s*(?:' + NAME + r'\s*@\s*)?\{)([^{}]*)(\})', add_output_arg, out, count=1)
+if n == 0:
     sys.exit(2)
 
-# Swap the old Apple Silicon nixosModule for aurora.nixosModules.hardware.
-text, n_mod = re.subn(
-    r'\b' + re.escape(old_input) + r'\.nixosModules\.(?:apple-silicon-support|default)\b',
-    'aurora.nixosModules.hardware',
-    text,
+modules = (
+    'aurora.inputs.apple-silicon.nixosModules.default aurora.nixosModules.default aurora.nixosModules.installed '
+    '({ lib, ... }: { nixpkgs.overlays = [ aurora.inputs.apple-silicon.overlays.default aurora.overlays.default ]; '
+    'aurora.desktop = lib.mkDefault "minimal"; aurora.update.flake = lib.mkDefault "' + update_ref + '"; '
+    'boot.loader.systemd-boot.enable = lib.mkForce false; })'
 )
-if n_mod == 0:
+# Aurora's module list below applies the pinned overlays in Aurora's order.
+out = re.sub(r'(?<![\w.-])(?:inputs\.)?' + re.escape(old) + r'\.overlays\.(?:apple-silicon-overlay|default)\b[ \t]*', '', out)
+out, n = re.subn(r'(?<![\w.-])(?:inputs\.)?' + re.escape(old) + r'\.nixosModules\.(?:apple-silicon-support|default)\b',
+                 lambda mm: modules, out)
+if n != 1:
     sys.exit(2)
-
-# Drop legacy nixos-apple-silicon overlay references so they do not conflict with
-# aurora.nixosModules.hardware's self-contained cached packages.
-text = re.sub(
-    r'\b' + re.escape(old_input) + r'\.overlays\.(?:apple-silicon-overlay|default)\b[ \t]*',
-    '',
-    text,
-)
-
-open(dst_path, 'w', encoding='utf-8').write(text)
+done(out)
 EOF
-        then
-            rm -f "${tmp_flake:?}"
-            die "could not safely rewrite custom $NIXOS_DIR/flake.nix; add inputs.aurora.url = \"$NIXOS_FLAKE_URL\"; replace your nixos-apple-silicon module with aurora.nixosModules.hardware, and run: sudo nixos-rebuild switch --flake $NIXOS_DIR#$NIXOS_HOST"
+}
+
+nixos_git_add() {
+    # Flakes in a git work tree only see tracked files.
+    if command -v git >/dev/null 2>&1 && $SUDO git -C "$NIXOS_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        $SUDO git -C "$NIXOS_DIR" add --intent-to-add -- "$@"
+    fi
+}
+
+nixos_nix() {
+    $SUDO nix --extra-experimental-features "nix-command flakes" "$@"
+}
+
+switch_nixos_sources() {
+    say "[3/4] Switching NixOS configuration to Aurora NixOS"
+    for f in flake.nix flake.lock configuration.nix; do
+        if $SUDO test -e "$NIXOS_DIR/$f" && ! $SUDO test -e "$NIXOS_DIR/$f.pre-aurora"; then
+            $SUDO cp -p "$NIXOS_DIR/$f" "$NIXOS_DIR/$f.pre-aurora"
         fi
-        $SUDO cp "$tmp_flake" "$NIXOS_DIR/flake.nix"
-        rm -f "${tmp_flake:?}"
-        if command -v nix >/dev/null 2>&1; then
-            $SUDO nix flake update aurora --flake "$NIXOS_DIR" --extra-experimental-features "nix-command flakes"
+    done
+    tmp_out=$(mktemp)
+    if [ -r "$NIXOS_DIR/flake.nix" ]; then
+        if [ "$SOURCE" = aurora-nixos ]; then
+            nixos_rewrite aurora "$NIXOS_DIR/flake.nix" "$tmp_out" >/dev/null ||
+                die "could not update the aurora input in $NIXOS_DIR/flake.nix"
+            $SUDO cmp -s "$tmp_out" "$NIXOS_DIR/flake.nix" || $SUDO cp "$tmp_out" "$NIXOS_DIR/flake.nix"
+            rm -f "${tmp_out:?}"
+            nixos_nix flake update aurora --flake "$NIXOS_DIR"
+            return 0
         fi
-    else
-        # Legacy channel-based configuration.nix: wrap it cleanly in a thin flake.
-        $SUDO test -e "$NIXOS_DIR/configuration.nix.pre-aurora" || $SUDO cp -p "$NIXOS_DIR/configuration.nix" "$NIXOS_DIR/configuration.nix.pre-aurora"
-        tmp_flake=$(mktemp)
-        cat <<EOF >"$tmp_flake"
+        if ! nixos_rewrite flake "$NIXOS_DIR/flake.nix" "$tmp_out" >/dev/null; then
+            rm -f "${tmp_out:?}"
+            die "could not safely rewrite custom $NIXOS_DIR/flake.nix; add inputs.aurora.url = \"$NIXOS_FLAKE_URL\", make your nixpkgs input follow \"aurora/nixpkgs\", replace your nixos-apple-silicon module with aurora.inputs.apple-silicon.nixosModules.default, aurora.nixosModules.default and aurora.nixosModules.installed plus the overlays aurora.inputs.apple-silicon.overlays.default and aurora.overlays.default (nixos-aurora docs/modules.md, Existing system), then run: sudo nixos-rebuild switch --flake $NIXOS_DIR#$NIXOS_HOST"
+        fi
+        $SUDO cp "$tmp_out" "$NIXOS_DIR/flake.nix"
+        rm -f "${tmp_out:?}"
+        nixos_nix flake lock "$NIXOS_DIR"
+        return 0
+    fi
+
+    # Channel-based configuration.nix: drop its Apple Silicon module import and
+    # wrap it in a flake that uses Aurora's pinned module, overlays and nixpkgs.
+    impure=$(nixos_rewrite config "$NIXOS_DIR/configuration.nix" "$tmp_out") || {
+        rm -f "${tmp_out:?}"
+        die "could not find the apple-silicon-support import in $NIXOS_DIR/configuration.nix; remove your Apple Silicon module import, then create $NIXOS_DIR/flake.nix as in nixos-aurora docs/modules.md (Existing system) and run: sudo nixos-rebuild switch --flake $NIXOS_DIR#$NIXOS_HOST"
+    }
+    $SUDO cp "$tmp_out" "$NIXOS_DIR/configuration.nix"
+    impure_note=
+    [ "$impure" != impure ] ||
+        impure_note='  # aurora-upgrade: --impure (configuration.nix reads NIX_PATH or unpinned fetchers)'
+    cat <<EOF >"$tmp_out"
 {
-  description = "Aurora NixOS (upgraded from existing Apple Silicon configuration)";
+  description = "Aurora NixOS (upgraded from a NixOS Apple Silicon configuration.nix by aurorasilicon.org/upgrade.sh)";
+$impure_note
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     aurora.url = "$NIXOS_FLAKE_URL";
+    nixpkgs.follows = "aurora/nixpkgs";
   };
   outputs = { nixpkgs, aurora, ... }: {
     nixosConfigurations."$NIXOS_HOST" = nixpkgs.lib.nixosSystem {
       system = "aarch64-linux";
       modules = [
-        aurora.nixosModules.hardware
+        aurora.inputs.apple-silicon.nixosModules.default
+        aurora.nixosModules.default
+        aurora.nixosModules.installed
+        ({ lib, ... }: {
+          nixpkgs.overlays = [ aurora.inputs.apple-silicon.overlays.default aurora.overlays.default ];
+          aurora.desktop = lib.mkDefault "minimal";
+          aurora.update.flake = lib.mkDefault "$NIXOS_DIR#$NIXOS_HOST";
+          boot.loader.systemd-boot.enable = lib.mkForce false;
+        })
         ./configuration.nix
       ];
     };
   };
 }
 EOF
-        $SUDO install -m 0644 "$tmp_flake" "$NIXOS_DIR/flake.nix"
-        rm -f "${tmp_flake:?}"
-    fi
+    $SUDO install -m 0644 "$tmp_out" "$NIXOS_DIR/flake.nix"
+    rm -f "${tmp_out:?}"
+    nixos_git_add flake.nix
+    nixos_nix flake lock "$NIXOS_DIR"
+    nixos_git_add flake.lock
+}
+
+nixos_stage2_dir() {
+    $SUDO nix --extra-experimental-features "nix-command flakes" build --no-link --print-out-paths \
+        $NIXOS_IMPURE --option extra-substituters "$NIXOS_CACHE_URL" \
+        --option extra-trusted-public-keys "$NIXOS_CACHE_KEY" \
+        "$NIXOS_DIR#nixosConfigurations.\"$NIXOS_HOST\".config.system.build.auroraStage2"
 }
 
 upgrade_nixos_system() {
     say "[4/4] Upgrading NixOS to Aurora NixOS"
+    NIXOS_IMPURE=
+    if grep -q 'aurora-upgrade: --impure' "$NIXOS_DIR/flake.nix" 2>/dev/null; then
+        NIXOS_IMPURE=--impure
+        echo "note: $NIXOS_DIR/configuration.nix reads NIX_PATH or unpinned fetchers; rebuild with: sudo nixos-rebuild switch --impure"
+    fi
+    pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
+    pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
+    pre_ac=$(stage2_hash "$ESP/aurora/boot-ctxr.bin")
+    pre_mc=$(stage2_hash "$ESP/m1n1/boot-ctxr.bin")
+    # shellcheck disable=SC2086
     $SUDO nixos-rebuild switch \
-        --flake "$NIXOS_DIR#$NIXOS_HOST" \
-        --extra-experimental-features "nix-command flakes" \
+        --flake "$NIXOS_DIR#$NIXOS_HOST" $NIXOS_IMPURE \
         --option extra-substituters "$NIXOS_CACHE_URL" \
         --option extra-trusted-public-keys "$NIXOS_CACHE_KEY"
+    # aurora.nixosModules.installed wrote (or armed a trial of) Aurora's Stage 2
+    # during the bootloader install; check it is aura on the ESP now.
+    stage2_dir=$(nixos_stage2_dir) || die "could not find Aurora's Stage 2 for $NIXOS_DIR#$NIXOS_HOST"
+    NIXOS_AURA_BIN=$stage2_dir/aura.bin
+    verify_stage2_written "$pre_a" "$pre_m" "$pre_ac" "$pre_mc"
 }
 
 # muvm mounted FEX's root filesystem at /run/fex-emu/rootfs inside its VM. A
@@ -1658,7 +1774,14 @@ EOF
 Done: switched NixOS ($NIXOS_DIR#$NIXOS_HOST) to Aurora NixOS.
 
 Previous NixOS generations and kernels remain in the GRUB menu for recovery
-(press Esc at boot, or run: sudo nixos-rebuild switch --rollback).
+(or run: sudo nixos-rebuild switch --rollback). Update later with: sudo aurora-update
+Your previous configuration is kept as $NIXOS_DIR/*.pre-aurora.
+EOF
+        if [ -n "$STAGE2_TRIAL" ]; then
+            printf '\nStage 2 trial armed at %s (committed automatically on next boot).\n' "${STAGE2_TRIAL#"$ESP"/}"
+        fi
+        cat <<EOF
+
 If the Mac doesn't boot Linux after this, boot macOS or recoveryOS, mount this
 install's EFI system partition and copy ${backup_rel:-m1n1/boot.bin.pre-aurora} over
 ${stage2_rel:-m1n1/boot.bin}.
