@@ -1240,6 +1240,7 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
             # there, so the source reads aurora-*, but the Stage 2 is Asahi's
             ('alarm', 'aurora-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
             ('fedora', 'aurora-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('debian', 'aurora-debian', asahi, asahi, 'update-aura --allow-downgrade'),
             # already moved: live is Aurora's
             ('alarm', 'asahi-alarm', aura, asahi, 'update-aura'),
             ('debian', 'asahi-debian', aura, asahi, 'update-aura'),
