@@ -3,6 +3,7 @@ import Site from '../layouts/Site.astro';
 import MacBook from '../components/MacBook.astro';
 import DownloadIcon from '../components/DownloadIcon.astro';
 import SocialIcon from '../components/SocialIcon.astro';
+import InstallCounter from '../components/InstallCounter.astro';
 import FeaturedDevice from '../components/FeaturedDevice.astro';
 import { getCollection } from 'astro:content';
 import { auroraInstallerUrl, downloadsAvailable, omarchyUrl, socialLinks } from '../config';
@@ -26,6 +27,7 @@ const latestPost = (await getCollection('blog')).sort((a, b) => b.data.date.valu
     </div>
     </MacBook>
   </section>
+  <InstallCounter />
   <section id="about" class="about-section wrap" aria-labelledby="about-title">
     <h2 id="about-title">About</h2>
     <div class="about-copy">

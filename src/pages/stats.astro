@@ -1,0 +1,307 @@
+---
+import Site from '../layouts/Site.astro';
+const bars = [
+  { id: 'chip', title: 'Mac family', note: 'Installs by chip' },
+  { id: 'model', title: 'Mac model', note: 'Installs by model, top 10' },
+  { id: 'distro', title: 'Distribution', note: 'Installs by distribution' },
+  { id: 'desktop', title: 'Desktop', note: 'Installs by desktop' },
+];
+---
+<Site title="Install statistics | Aurora Silicon" description="How many people have installed Aurora on which Macs, from anonymous reports they chose to share.">
+  <div class="stats-page wrap" data-stats>
+    <header>
+      <h1>Install statistics</h1>
+      <p class="dek">From anonymous reports people chose to share when they installed. Installs that weren’t shared aren’t counted. <a href="#privacy">What we collect</a></p>
+    </header>
+
+    <p class="status" role="status" data-status>Loading statistics…</p>
+    <noscript><style>[data-status] { display: none; }</style><p class="status">This page needs JavaScript to load the totals.</p></noscript>
+
+    <div data-results hidden>
+      <dl class="tiles">
+        <div class="lead"><dt>Installs</dt><dd data-tile="installs"></dd><dd class="sub" data-tile="since"></dd></div>
+        <div><dt>Success rate</dt><dd data-tile="rate"></dd><dd class="sub">of shared reports</dd></div>
+        <div><dt>Median time</dt><dd data-tile="median"></dd><dd class="sub">before the restart</dd></div>
+      </dl>
+
+      <div class="charts">
+        <section class="wide" aria-labelledby="weekly-title">
+          <h2 id="weekly-title">Installs each week</h2>
+          <p>Weeks start on Monday, UTC. The last week is still in progress.</p>
+          <div data-chart="weekly"></div>
+        </section>
+        <section class="wide" aria-labelledby="success-title">
+          <h2 id="success-title">Success rate</h2>
+          <p>Share of reports each week that say the installer finished. Weeks with fewer than 5 reports are left out.</p>
+          <div data-chart="success"></div>
+        </section>
+        {bars.map(({ id, title, note }) => (
+          <section aria-labelledby={`${id}-title`}>
+            <h2 id={`${id}-title`}>{title}</h2>
+            <p>{note}</p>
+            <div data-chart={id}></div>
+          </section>
+        ))}
+        <section class="wide" aria-labelledby="phase-title" data-failures hidden>
+          <h2 id="phase-title">Where failed installs stopped</h2>
+          <p>Failed reports by installer step</p>
+          <div data-chart="phase"></div>
+        </section>
+      </div>
+      <p class="updated" data-updated></p>
+    </div>
+
+    <section id="privacy" class="privacy" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Privacy</h2>
+      <p>Sharing is off unless you turn it on in the installer, which shows you the exact report first.</p>
+      <div class="privacy-lists">
+        <div>
+          <h3>What a report has</h3>
+          <ul>
+            <li>Installer version, release and channel</li>
+            <li>Distribution and desktop</li>
+            <li>Mac model, chip and macOS version</li>
+            <li>Whether the installer finished, or which step stopped</li>
+            <li>How long it took, rounded to 10 seconds</li>
+            <li>Space for Linux, rounded to 10 GB</li>
+            <li>A random ID that stops double counting, deleted after about 7 days</li>
+          </ul>
+        </div>
+        <div>
+          <h3>What we never collect</h3>
+          <ul>
+            <li>Serial numbers or other hardware IDs</li>
+            <li>Your name, user name or computer name</li>
+            <li>Your IP address or location</li>
+            <li>Your disk’s real size, or volume names</li>
+            <li>Error messages or logs</li>
+          </ul>
+        </div>
+      </div>
+      <p>A report adds to our totals and is then discarded. Cloudflare carries the connection and sees your IP address, as with any website; we don’t log or store it. Groups with fewer than 5 installs appear as “Other”. <a href="https://github.com/aurora-silicon/telemetry/blob/main/PRIVACY.md">Full privacy details and source code</a></p>
+    </section>
+  </div>
+</Site>
+<script>
+  import { axisTop, labelFor, loadSummary, modelName, rows, weekly } from '../lib/install-stats.mjs';
+
+  type Row = { label: string; count: number };
+  type Week = { start: string; installs: number; failed: number; rate: number | null };
+  const SVG = 'http://www.w3.org/2000/svg';
+  const number = (value: number) => value.toLocaleString('en');
+  const percent = (value: number) => `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`;
+  const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const root = document.querySelector<HTMLElement>('[data-stats]')!;
+  const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+
+  function html(tag: string, className = '', text = '') {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+  function svg(tag: string, attributes: Record<string, string | number>, text = '') {
+    const node = document.createElementNS(SVG, tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function drawBars(id: string, data: Row[]) {
+    const host = find(`[data-chart="${id}"]`);
+    if (!data.length) return host.replaceChildren(html('p', 'empty', 'No reports yet.'));
+    const max = Math.max(...data.map(row => row.count));
+    const list = html('ul', 'bars');
+    for (const row of data) {
+      const item = html('li');
+      const track = html('span', 'track');
+      const bar = html('span', 'bar');
+      bar.style.width = `${(row.count / max) * 100}%`;
+      track.append(bar);
+      item.append(html('span', 'name', row.label), track, html('span', 'value', number(row.count)));
+      list.append(item);
+    }
+    host.replaceChildren(list);
+  }
+
+  function table(weeks: Week[], heading: string, cell: (week: Week) => string) {
+    const details = html('details');
+    const grid = html('table');
+    const head = html('tr');
+    head.append(html('th', '', 'Week of'), html('th', '', heading));
+    grid.append(head);
+    for (const week of weeks) {
+      const line = html('tr');
+      line.append(html('td', '', day(week.start)), html('td', '', cell(week)));
+      grid.append(line);
+    }
+    details.append(html('summary', '', 'View as table'), grid);
+    return details;
+  }
+
+  /** One time chart: columns for counts, a line for the rate. */
+  function drawWeeks(id: 'weekly' | 'success', weeks: Week[]) {
+    const host = find(`[data-chart="${id}"]`);
+    const isRate = id === 'success';
+    const valueOf = (week: Week) => (isRate ? week.rate : week.installs);
+    if (!weeks.some(week => valueOf(week) !== null)) return host.replaceChildren(html('p', 'empty', 'Not enough reports yet.'));
+    const describe = (week: Week) => {
+      const value = valueOf(week);
+      return value === null ? 'Too few reports' : isRate ? `${percent(value)} succeeded` : `${number(value)} ${value === 1 ? 'install' : 'installs'}`;
+    };
+    const plot = html('div', 'plot');
+    const tip = html('div', 'tip');
+    tip.hidden = true;
+    const frame = html('div', 'frame');
+    frame.append(plot, tip);
+
+    const draw = () => {
+      const width = Math.max(260, frame.clientWidth), height = 210;
+      const left = 44, right = 8, top = 12, bottom = 26;
+      const values = weeks.map(valueOf).filter(value => value !== null);
+      const max = isRate ? 1 : axisTop(Math.max(...values));
+      const slot = (width - left - right) / weeks.length;
+      const x = (index: number) => left + slot * (index + .5);
+      const y = (value: number) => top + (height - top - bottom) * (1 - value / max);
+      const chart = svg('svg', { viewBox: `0 0 ${width} ${height}`, width, height, role: 'img', 'aria-label': `${isRate ? 'Success rate' : 'Installs'} by week. The same numbers are in the table below.` });
+      for (const tick of [0, max / 2, max]) {
+        chart.append(svg('line', { class: 'grid', x1: left, x2: width - right, y1: y(tick), y2: y(tick) }));
+        chart.append(svg('text', { class: 'tick', x: left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, isRate ? percent(tick) : number(tick)));
+      }
+      const every = Math.ceil(weeks.length / Math.max(2, Math.floor((width - left) / 72)));
+      weeks.forEach((week, index) => {
+        if (index % every === 0) chart.append(svg('text', { class: 'tick', x: x(index), y: height - 6, 'text-anchor': 'middle' }, day(week.start)));
+      });
+      if (isRate) {
+        let path = '', open = false;
+        weeks.forEach((week, index) => {
+          if (week.rate === null) { open = false; return; }
+          path += `${open ? 'L' : 'M'}${x(index)} ${y(week.rate)}`;
+          open = true;
+        });
+        chart.append(svg('path', { class: 'line', d: path }));
+      }
+      weeks.forEach((week, index) => {
+        const value = valueOf(week);
+        const group = svg('g', { class: 'week' });
+        if (value !== null && isRate) group.append(svg('circle', { class: 'dot', cx: x(index), cy: y(value), r: 4 }));
+        if (value && !isRate) {
+          const bar = Math.min(24, Math.max(2, slot - 2)), base = y(0), cap = y(value), r = Math.min(4, bar / 2, base - cap);
+          group.append(svg('path', { class: 'column', d: `M${x(index) - bar / 2} ${base}V${cap + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${base}Z` }));
+        }
+        const hit = svg('rect', { class: 'hit', x: left + slot * index, y: top, width: slot, height: height - top - bottom });
+        const show = () => {
+          tip.replaceChildren(html('strong', '', describe(week)), html('span', '', `Week of ${day(week.start)}`));
+          tip.hidden = false;
+          tip.style.left = `${Math.min(Math.max(x(index), 70), width - 70)}px`;
+          tip.style.top = `${y(value ?? 0) - 10}px`;
+          group.classList.add('active');
+        };
+        const hide = () => { tip.hidden = true; group.classList.remove('active'); };
+        hit.addEventListener('pointerenter', show);
+        hit.addEventListener('pointerdown', show);
+        hit.addEventListener('pointerleave', hide);
+        group.append(hit);
+        chart.append(group);
+      });
+      tip.hidden = true;
+      plot.replaceChildren(chart);
+    };
+    host.replaceChildren(frame, table(weeks, isRate ? 'Success rate' : 'Installs', week => {
+      const value = valueOf(week);
+      return value === null ? 'Too few reports' : isRate ? percent(value) : number(value);
+    }));
+    let drawn = 0;
+    new ResizeObserver(() => {
+      if (frame.clientWidth === drawn) return;
+      drawn = frame.clientWidth;
+      draw();
+    }).observe(frame);
+  }
+
+  const summary = await loadSummary();
+  const status = find('[data-status]');
+  if (!summary) {
+    status.textContent = 'Statistics aren’t available right now. Try again later.';
+  } else if (!summary.since) {
+    status.textContent = 'No installs have been shared yet.';
+  } else {
+    status.hidden = true;
+    find('[data-results]').hidden = false;
+    find('[data-tile="installs"]').textContent = number(summary.installs);
+    find('[data-tile="since"]').textContent = `since ${new Date(`${summary.since}T00:00:00Z`).toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}`;
+    find('[data-tile="rate"]').textContent = summary.success_rate === null ? '–' : percent(summary.success_rate);
+    find('[data-tile="median"]').textContent = summary.median_minutes === null ? '–' : `${summary.median_minutes} min`;
+    const weeks = weekly(summary.daily, summary.generated_at);
+    drawWeeks('weekly', weeks);
+    drawWeeks('success', weeks);
+    drawBars('chip', rows(summary.by_chip));
+    drawBars('model', rows(summary.by_model, modelName));
+    drawBars('distro', rows(summary.by_distro));
+    drawBars('desktop', rows(summary.by_desktop));
+    if (summary.failed_phases.length) {
+      find('[data-failures]').hidden = false;
+      drawBars('phase', rows(summary.failed_phases, labelFor));
+    }
+    find('[data-updated]').textContent = `Updated ${new Date(summary.generated_at).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}.`;
+  }
+</script>
+<style is:global>
+  .stats-page { --mark: #4e66c5; color: var(--text); padding-block: 65px 100px; }
+  :root[data-theme='dark'] .stats-page { --mark: #6278d7; }
+  .stats-page h1 { font-size: 36px; letter-spacing: -.04em; font-weight: 550; }
+  .stats-page .dek { max-width: 620px; margin-top: 16px; font-size: 14px; line-height: 1.8; color: var(--muted); }
+  .stats-page .dek a, .stats-page .privacy a { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+  .stats-page .status { margin-top: 42px; padding: 28px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; color: var(--muted); }
+  .stats-page .tiles { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 32px; align-items: end; margin: 46px 0 0; padding-bottom: 40px; border-bottom: 1px solid var(--line); }
+  .stats-page dt { font-size: 13px; color: var(--muted); }
+  .stats-page dd { margin: 8px 0 0; font-size: 30px; line-height: 1.1; font-weight: 550; letter-spacing: -.035em; }
+  .stats-page .lead dd { font-size: clamp(52px, 8vw, 80px); letter-spacing: -.05em; }
+  .stats-page dd.sub, .stats-page .lead dd.sub { font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+  .stats-page .charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px 64px; margin-top: 48px; }
+  .stats-page .wide { grid-column: 1 / -1; }
+  .stats-page .charts h2 { font-size: 18px; }
+  .stats-page .charts section > p { margin-top: 6px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+  .stats-page [data-chart] { margin-top: 20px; }
+  .stats-page .empty { font-size: 13px; color: var(--muted); }
+  .stats-page .bars { display: grid; grid-template-columns: fit-content(56%) minmax(0, 1fr) auto; gap: 12px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+  .stats-page .bars li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+  .stats-page .track { display: block; height: 14px; }
+  .stats-page .bar { display: block; min-width: 2px; height: 100%; border-radius: 0 4px 4px 0; background: var(--mark); }
+  .stats-page .value { text-align: right; font-variant-numeric: tabular-nums; }
+  .stats-page .frame { position: relative; }
+  .stats-page .plot svg { overflow: visible; max-width: none; }
+  .stats-page .grid { stroke: var(--line); stroke-width: 1; }
+  .stats-page .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .stats-page .column, .stats-page .dot { fill: var(--mark); }
+  .stats-page .dot { stroke: var(--bg); stroke-width: 2; }
+  .stats-page .line { fill: none; stroke: var(--mark); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .stats-page .hit { fill: transparent; }
+  .stats-page .active .hit { fill: color-mix(in srgb, var(--text) 7%, transparent); }
+  .stats-page .tip { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 8px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); box-shadow: 0 6px 18px #0003; font-size: 12px; white-space: nowrap; pointer-events: none; }
+  .stats-page .tip strong, .stats-page .tip span { display: block; }
+  .stats-page .tip strong { font-weight: 550; }
+  .stats-page .tip span { margin-top: 3px; color: var(--muted); }
+  .stats-page details { margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .stats-page summary { width: fit-content; padding-block: 6px; cursor: pointer; }
+  .stats-page summary:hover { color: var(--text); }
+  .stats-page table { margin-top: 8px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .stats-page th, .stats-page td { padding: 6px 28px 6px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+  .stats-page td { color: var(--text); }
+  .stats-page .updated { margin-top: 44px; font-size: 12px; color: var(--muted); }
+  .stats-page .privacy { margin-top: 64px; padding-top: 48px; border-top: 1px solid var(--line); scroll-margin-top: 40px; font-size: 14px; line-height: 1.8; color: var(--muted); }
+  .stats-page .privacy h2 { font-size: 23px; color: var(--text); }
+  .stats-page .privacy > p { max-width: 720px; margin-top: 16px; }
+  .stats-page .privacy h3 { margin: 0; font-size: 14px; font-weight: 550; color: var(--text); }
+  .stats-page .privacy ul { margin: 10px 0 0; padding-left: 1.2em; }
+  .stats-page .privacy li + li { margin-top: 4px; }
+  .stats-page .privacy-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 64px; margin-top: 28px; }
+  @media (max-width: 760px) {
+    .stats-page { padding-block: 46px 60px; }
+    .stats-page h1 { font-size: 29px; }
+    .stats-page .tiles { grid-template-columns: 1fr 1fr; gap: 28px 20px; }
+    .stats-page .lead { grid-column: 1 / -1; }
+    .stats-page .charts, .stats-page .privacy-lists { grid-template-columns: minmax(0, 1fr); }
+    .stats-page .charts { gap: 44px; }
+  }
+</style>

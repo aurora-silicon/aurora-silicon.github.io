@@ -39,6 +39,7 @@ On Linux ARM64 with a page size above 4 KB (including Apple Silicon’s 16 KB ke
 - `src/lib/hv-derive.mjs`: derives per-device feature status, `hardware-validation` board/feature anchors, and receipt links from `hardware-validation` at build time (exposed to Astro via `virtual:support-data` and `virtual:feature-reports`).
 - `scripts/fetch-hv.mjs`: fetches live `hardware-validation` `data/status.json` into `.cache/` before `astro build`, falling back safely to `src/data/hv-status-snapshot.json`.
 - `scripts/parity-check.mjs`: diffs hand-edited support data against `hardware-validation`-derived status.
+- `src/pages/stats.astro`, `src/components/InstallCounter.astro`, `src/lib/install-stats.mjs`: install statistics, loaded in the browser from the public totals of [`aurora-silicon/telemetry`](https://github.com/aurora-silicon/telemetry). If the service is down, the home page counter stays hidden and `/stats/` says so. `src/data/mac-models.json` names model identifiers.
 - `src/lib/support.ts`: shared status labels, history lookup, and summaries used by the homepage and device page.
 - `src/components/FeaturedDevice.astro`: a monochrome Neo feature summary with links to individual feature notes.
 - `src/config.ts`: GitHub, X, Discord, and Omarchy Mac links.

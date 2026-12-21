@@ -1,0 +1,32 @@
+---
+import Arrow from './Arrow.astro';
+---
+{/* Hidden until the public totals load, so an outage leaves no gap or error. */}
+<section class="install-counter wrap" aria-labelledby="install-counter-title" data-install-counter hidden>
+  <a href="/stats/">
+    <h2 id="install-counter-title"><span class="count" data-count></span> <span class="unit" data-unit></span></h2>
+    <p><span data-since></span> <span class="more">See statistics <Arrow /></span></p>
+  </a>
+</section>
+<script>
+  import { loadSummary } from '../lib/install-stats.mjs';
+  const section = document.querySelector<HTMLElement>('[data-install-counter]');
+  const summary = section && await loadSummary();
+  if (section && summary && summary.installs > 0 && summary.since) {
+    section.querySelector('[data-count]')!.textContent = summary.installs.toLocaleString('en');
+    section.querySelector('[data-unit]')!.textContent = summary.installs === 1 ? 'install' : 'installs';
+    const since = new Date(`${summary.since}T00:00:00Z`).toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    section.querySelector('[data-since]')!.textContent = `Shared by people who opted in, since ${since}.`;
+    section.hidden = false;
+  }
+</script>
+<style>
+  .install-counter { padding-bottom: 60px; text-align: center; }
+  a { display: inline-block; }
+  h2 { font-size: 15px; font-weight: 500; letter-spacing: -.02em; color: var(--muted); }
+  .count { display: block; font-size: clamp(48px, 7vw, 72px); line-height: 1.1; letter-spacing: -.045em; font-weight: 550; color: var(--text); }
+  p { margin-top: 12px; font-size: 12px; line-height: 1.8; color: var(--muted); }
+  .more { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+  .more :global(.arrow) { width: 13px; height: 13px; }
+  a:hover .more { text-decoration: underline; text-underline-offset: 4px; }
+</style>
