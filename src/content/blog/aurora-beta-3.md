@@ -1,0 +1,44 @@
+---
+title: "Aurora Beta 3"
+description: One kernel, one Mesa and one speaker stack for every distribution, Ubuntu on the Beta channel, and most Beta 2 issues fixed.
+date: 2026-12-22
+authors: [Ryan Murray]
+---
+
+Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://aurorasilicon.org/download) and run it from macOS 27.2 or later. Already on Aurora? Update your packages; you don't need to reinstall.
+
+## What changed
+
+**Every distribution now runs the same system underneath:** the same kernel, the same Mesa, the same first-boot code and the same speaker protection, whether you pick Fedora, Arch Linux ARM, Omarchy, Debian, Ubuntu or NixOS. A fix lands once and reaches all of them.
+
+- **Ubuntu is on the Beta channel,** in GNOME and Minimal, next to Fedora, Arch Linux ARM, Debian and NixOS (each in KDE, GNOME and Minimal) and Omarchy.
+- **Graphics:** new Mesa on every distribution. It fixes the M6 Mac mini's texture corruption and a ray tracing crash on M3, and Flatpak apps now use the system's GPU driver. Our own GPU kernel driver, drm/aurora, runs M3 and newer. On M1 and M2 it is now faster than the Asahi driver in every benchmark we run on the M2 Mac mini, about twice as fast overall, and it becomes the default there in a later update.
+- **Speakers:** speakerguardd v2 is the only speaker stack, everywhere. Debian and Ubuntu no longer carry the old Asahi speaker graphs. The switch to v2 now works on the second try, and sound no longer goes to an external monitor by default.
+- **MacBook Neo:** external monitors work with the default driver, and every Neo gets sound, microphone and a fast login, also when its light sensor calibration can't be read.
+- **Fixes:** older Electron apps no longer crash, the M1/M2 GPU no longer stalls under heavy compute, Hyprland no longer freezes on M4, Omarchy joins your saved Wi-Fi on first boot, an interrupted disk encryption resumes, and NixOS opens the firewall when you turn on SSH.
+- **Installer:** you can pick the release channel on the first page. Install statistics are optional and off unless you turn them on; you can see the report before it is sent.
+
+## Tested on
+
+We booted every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. `[GATE-MATRIX: one sentence with the count, e.g. "N of 64 rows pass; the rest are listed on the board."]` The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
+
+## Known issues
+
+The full list with workarounds is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3). The ones you're most likely to hit:
+
+- **MacBook Neo on a dual-role USB-C dock:** after you re-plug the dock it stops charging from it. Restart with the dock attached, or use a plain USB-C charger.
+- **M3 Pro MacBook Pro and 15-inch M5 MacBook Air:** turn the speakers on once with `sudo aurora-speaker-upgrade` and a restart.
+- **Volume keys do nothing after the speakers turn on:** pick your Mac's speakers once in Sound settings.
+- **M4 Mac mini:** sleep can fail to resume. Turn off automatic suspend for now.
+
+## Next
+
+Linux 7.4 is on our kernel's main branch and boots on all eight lab Macs. It comes as an update once M4 Pro deep sleep works on it.
+
+## Tell us how it goes
+
+Bugs go to [Discord](https://discord.gg/DXmsSSc5aY), [r/AuroraSilicon](https://www.reddit.com/r/AuroraSilicon) or [GitHub](https://github.com/aurora-silicon). If Aurora runs on a Mac we don't have, a pull request on [hardware-validation](https://github.com/aurora-silicon/hardware-validation) ([how](https://github.com/aurora-silicon/hardware-validation/blob/main/CONTRIBUTING.md)) helps the next person decide.
+
+Thanks to everyone who tested Beta 2 and sent reports, and to Dj, Thomas, Erik, niteria and the Omarchy team for the work in this one.
+
+Ryan
