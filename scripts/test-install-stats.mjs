@@ -17,10 +17,11 @@ test('an outage, an error or an unexpected reply gives null, never a throw', asy
   assert.equal(await loadSummary('x', async () => { throw new TypeError('offline'); }), null);
   assert.equal(await loadSummary('x', reply({}, false)), null);
   assert.equal(await loadSummary('x', reply(null)), null);
-  assert.equal(await loadSummary('x', reply({ ...summary, installs: '30' })), null);
-  assert.equal(await loadSummary('x', reply({ ...summary, by_chip: null })), null);
-  assert.equal(await loadSummary('x', reply({ ...summary, first_boot: undefined })), null);
-  assert.deepEqual(await loadSummary('x', reply(summary)), summary);
+  assert.equal(await loadSummary('x', reply({ ok: true, install_reports: null })), null);
+  assert.equal(await loadSummary('x', reply({ install_reports: { ...summary, installs: '30' } })), null);
+  assert.equal(await loadSummary('x', reply({ install_reports: { ...summary, by_chip: null } })), null);
+  assert.equal(await loadSummary('x', reply({ install_reports: { ...summary, first_boot: undefined } })), null);
+  assert.deepEqual(await loadSummary('x', reply({ install_reports: summary })), summary);
 });
 
 test('an empty service is a valid summary', () => {

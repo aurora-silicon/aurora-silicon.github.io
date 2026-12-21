@@ -1,6 +1,6 @@
 import macModels from '../data/mac-models.json' with { type: 'json' };
 
-export const STATS_URL = 'https://stats.aurorasilicon.org/api/stats';
+export const STATS_URL = 'https://telemetry.aurorasilicon.org/v1/public/stats';
 
 const NAMES = {
   fedora: 'Fedora', arch: 'Arch Linux ARM', nixos: 'NixOS', debian: 'Debian', ubuntu: 'Ubuntu', omarchy: 'Omarchy',
@@ -42,7 +42,7 @@ export function parseSummary(raw) {
 export async function loadSummary(url = STATS_URL, fetcher = fetch) {
   try {
     const response = await fetcher(url, { signal: AbortSignal.timeout(6000), credentials: 'omit' });
-    return response.ok ? parseSummary(await response.json()) : null;
+    return response.ok ? parseSummary((await response.json())?.install_reports) : null;
   } catch {
     return null;
   }
