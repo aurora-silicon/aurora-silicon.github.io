@@ -20,7 +20,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 
 ## Tested on
 
-We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 18 of 120 image-and-Mac checks have passed (two clean boots to the desktop each), none have failed, and the rest are running; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
+We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 30 of 120 image-and-Mac checks have passed (two clean boots to the desktop each), none have failed, and the rest are running; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
 
 ## Known issues
 
