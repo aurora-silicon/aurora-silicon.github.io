@@ -24,6 +24,18 @@ The [device page](/devices/) shows what works on each Mac.
 
 {downloadsAvailable ? <LinkButton href={auroraInstallerUrl} icon="external" variant="secondary">Download Aurora Linux</LinkButton> : <button class="download-unavailable" type="button" disabled>Coming soon</button>}
 
+## Still on Aurora Fedora 44?
+
+Aurora's Fedora 44 updates ended on 22 December 2026. Your Mac keeps working, but new kernels, drivers and fixes go to Fedora 45 only. You don't need to reinstall. Back up your files, then run these commands and let the Mac restart:
+
+```sh
+sudo dnf upgrade --refresh
+sudo dnf system-upgrade download --releasever=45
+sudo dnf system-upgrade reboot
+```
+
+The [upgrade guide](https://github.com/aurora-silicon/fedora-aurora/blob/main/docs/upgrade-fedora45.md) explains what changes and how to check the result.
+
 ## Coming from Asahi or Gravity Linux?
 
 You don't need to reinstall. From your running Linux system, this script moves Fedora Asahi Remix 44 or 45, Asahi Arch Linux ARM, Asahi or community Debian, NixOS on Apple Silicon (nixos-apple-silicon) and Gravity Linux (on Fedora 44 or 45, Arch or Debian) onto Aurora's packages for the same distribution:
