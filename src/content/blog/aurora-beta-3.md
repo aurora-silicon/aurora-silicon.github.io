@@ -14,19 +14,20 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 - **Ubuntu is on the Beta channel,** in GNOME and Minimal, next to Fedora, Arch Linux ARM, Debian and NixOS (each in KDE, GNOME and Minimal) and Omarchy.
 - **Graphics:** new Mesa on every distribution. It fixes the M6 Mac mini's texture corruption and a ray tracing crash on M3, and Flatpak apps now use the system's GPU driver. Our own GPU kernel driver, drm/aurora, runs M3 and newer. Its M1 and M2 support is merged too: it fails no conformance test the Asahi driver passes and is about twice as fast in our benchmarks. On M1 and M2 it is opt-in for now and becomes the default in a later update.
 - **Speakers:** speakerguardd v2 is the only speaker stack, everywhere. Debian and Ubuntu no longer carry the old Asahi speaker graphs. The switch to v2 now works on the second try, and sound no longer goes to an external monitor by default.
-- **MacBook Neo:** external monitors work with the default driver, and every Neo gets sound, microphone and a fast login, also when its light sensor calibration can't be read.
+- **MacBook Neo:** with the default driver, USB-C monitors no longer refuse the desktop's frames, and every Neo gets sound, microphone and a fast login, also when its light sensor calibration can't be read.
 - **Fixes:** older Electron apps no longer crash, the M1/M2 GPU no longer stalls under heavy compute, Hyprland no longer freezes on M4, Omarchy joins your saved Wi-Fi on first boot, an interrupted disk encryption resumes, and NixOS opens the firewall when you turn on SSH.
 - **Installer:** you can pick the release channel on the first page. Install statistics are optional and off unless you turn them on; you can see the report before it is sent.
 
 ## Tested on
 
-We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 7 of 120 image-and-Mac checks have passed (two clean boots to the desktop each), none have failed, and the rest are running; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
+We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 11 of 120 image-and-Mac checks have passed (two clean boots to the desktop each), none have failed, and the rest are running; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
 
 ## Known issues
 
 The full list with workarounds is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3). The ones you're most likely to hit:
 
-- **MacBook Neo on a dual-role USB-C dock:** after you re-plug the dock it stops charging from it. Restart with the dock attached, or use a plain USB-C charger.
+- **MacBook Neo on a USB-C monitor or dock that also supplies power:** the Neo may not charge from it (after a re-plug, sometimes after a start), and may then also ignore a charger in its other port. Unplug the monitor or dock and use the charger alone. macOS has the same limit with the monitor we tested.
+- **MacBook Neo with a monitor attached at start-up:** now and then the monitor isn't detected. Unplug its USB-C cable and plug it in again.
 - **M3 Pro MacBook Pro and 15-inch M5 MacBook Air:** turn the speakers on once with `sudo aurora-speaker-upgrade` and a restart.
 - **Volume keys do nothing after the speakers turn on:** pick your Mac's speakers once in Sound settings.
 - **M4 Mac mini:** sleep can fail to resume. Turn off automatic suspend for now.
