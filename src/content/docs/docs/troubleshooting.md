@@ -1,9 +1,9 @@
 ---
 title: Troubleshooting
-description: Known Aurora Beta 1 problems, what you may notice, and what to do about them.
+description: Known Aurora Beta 2 problems, what you may notice, and what to do about them.
 ---
 
-These are known problems in Aurora Beta 1, with a workaround for each. The release notes list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
+These are known problems in Aurora Beta 2, with a workaround for each. The release notes list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
 
 ## The Mac starts the wrong installation or seems stuck at startup
 
