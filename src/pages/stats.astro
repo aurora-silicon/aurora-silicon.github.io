@@ -5,6 +5,14 @@ const bars = [
   { id: 'model', title: 'Mac model', note: 'Installs by model, top 10' },
   { id: 'distro', title: 'Distribution', note: 'Installs by distribution' },
   { id: 'desktop', title: 'Desktop', note: 'Installs by desktop' },
+  { id: 'channel', title: 'Release channel', note: 'Installs by channel' },
+  { id: 'mode', title: 'Kind of install', note: 'Where Linux went on the disk' },
+];
+const boots = [
+  { id: 'stage1', title: 'Aura Stage 1', note: 'Installed in Recovery' },
+  { id: 'stage2', title: 'Aura Stage 2', note: 'Updated from Linux' },
+  { id: 'uboot', title: 'U-Boot', note: 'Version and source date' },
+  { id: 'firmware', title: 'Startup firmware', note: 'Apple’s version that Linux starts with' },
 ];
 ---
 <Site title="Install statistics | Aurora Silicon" description="How many people have installed Aurora on which Macs, from anonymous reports they chose to share.">
@@ -42,28 +50,62 @@ const bars = [
             <div data-chart={id}></div>
           </section>
         ))}
+        <section class="wide" aria-labelledby="system-title">
+          <h2 id="system-title">Systems on each Mac</h2>
+          <p>Installs by distribution, desktop and Mac family</p>
+          <div data-chart="system"></div>
+        </section>
         <section class="wide" aria-labelledby="phase-title" data-failures hidden>
           <h2 id="phase-title">Where failed installs stopped</h2>
           <p>Failed reports by installer step</p>
           <div data-chart="phase"></div>
         </section>
       </div>
+      <section class="boot" aria-labelledby="boot-title" data-boot hidden>
+        <h2 id="boot-title">First start</h2>
+        <p data-boot-note></p>
+        <dl class="tiles">
+          <div><dt>Reached the desktop or console</dt><dd data-tile="reached"></dd></div>
+          <div><dt>Median start time</dt><dd data-tile="boot-median"></dd></div>
+          <div><dt>Disk encrypted</dt><dd data-tile="encrypted"></dd><dd class="sub">of installs</dd></div>
+        </dl>
+        <div class="charts">
+          {boots.map(({ id, title, note }) => (
+            <section aria-labelledby={`${id}-title`}>
+              <h3 id={`${id}-title`}>{title}</h3>
+              <p>{note}</p>
+              <div data-chart={id}></div>
+            </section>
+          ))}
+          <section class="wide" aria-labelledby="set-title">
+            <h3 id="set-title">Versions used together</h3>
+            <p>A Mac with an old piece next to new ones may have stopped partway through an update.</p>
+            <div data-chart="set"></div>
+          </section>
+          <section class="wide" aria-labelledby="error-title" data-errors hidden>
+            <h3 id="error-title">Where first-start setup failed</h3>
+            <p>Error reports by step</p>
+            <div data-chart="error"></div>
+          </section>
+        </div>
+      </section>
       <p class="updated" data-updated></p>
     </div>
 
     <section id="privacy" class="privacy" aria-labelledby="privacy-title">
       <h2 id="privacy-title">Privacy</h2>
-      <p>Sharing is off unless you turn it on in the installer, which shows you the exact report first.</p>
+      <p>Sharing is off unless you turn it on. The installer shows you the report first. If it didn’t ask, Linux asks once after your first sign-in.</p>
       <div class="privacy-lists">
         <div>
           <h3>What a report has</h3>
           <ul>
             <li>Installer version, release and channel</li>
-            <li>Distribution and desktop</li>
+            <li>Distribution, desktop, encryption and kind of install</li>
             <li>Mac model, chip and macOS version</li>
             <li>Whether the installer finished, or which step stopped</li>
             <li>How long it took, rounded to 10 seconds</li>
             <li>Space for Linux, rounded to 10 GB</li>
+            <li>After the first start: whether Linux reached the desktop, how many services failed, any setup step that failed, and your boot software versions</li>
             <li>A random ID that stops double counting, deleted after about 7 days</li>
           </ul>
         </div>
@@ -83,7 +125,7 @@ const bars = [
   </div>
 </Site>
 <script>
-  import { axisTop, labelFor, loadSummary, modelName, rows, weekly } from '../lib/install-stats.mjs';
+  import { axisTop, bootSets, labelFor, loadSummary, modelName, rows, systemGrid, weekly } from '../lib/install-stats.mjs';
 
   type Row = { label: string; count: number };
   type Week = { start: string; installs: number; failed: number; rate: number | null };
@@ -122,6 +164,47 @@ const bars = [
       list.append(item);
     }
     host.replaceChildren(list);
+  }
+
+  /** A table whose cells are tinted by count; the numbers carry the data. */
+  function drawSystems(grid: ReturnType<typeof systemGrid>) {
+    const host = find('[data-chart="system"]');
+    const small = grid.hidden ? html('p', 'empty', `${number(grid.hidden)} installs are in groups of fewer than 5 and aren’t shown here.`) : '';
+    if (!grid.lines.length) return host.replaceChildren(small || html('p', 'empty', 'No reports yet.'));
+    const body = html('table', 'matrix');
+    const cell = (tag: string, text: string, scope = '') => {
+      const node = html(tag, '', text);
+      if (scope) node.setAttribute('scope', scope);
+      return node;
+    };
+    const head = html('tr');
+    head.append(cell('th', 'System', 'col'), ...grid.columns.map(name => cell('th', name, 'col')), cell('th', 'All', 'col'));
+    body.append(head);
+    for (const line of grid.lines) {
+      const row = html('tr');
+      row.append(cell('th', line.label, 'row'), ...line.counts.map(count => {
+        const node = cell('td', count ? number(count) : '–');
+        if (count) { node.className = 'tint'; node.style.setProperty('--share', `${10 + 45 * (count / grid.max)}%`); }
+        return node;
+      }), cell('td', number(line.total)));
+      body.append(row);
+    }
+    const scroll = html('div', 'scroll');
+    scroll.append(body);
+    host.replaceChildren(scroll, small);
+  }
+
+  function drawSets(sets: ReturnType<typeof bootSets>) {
+    const grid = html('table', 'sets');
+    const line = (tag: string, cells: string[]) => {
+      const row = html('tr');
+      row.append(...cells.map(text => html(tag, '', text)));
+      return row;
+    };
+    grid.append(line('th', ['Stage 1', 'Stage 2', 'U-Boot', 'Macs']), ...sets.map(set => line('td', [...set.parts, number(set.count)])));
+    const scroll = html('div', 'scroll');
+    scroll.append(grid);
+    find('[data-chart="set"]').replaceChildren(scroll);
   }
 
   function table(weeks: Week[], heading: string, cell: (week: Week) => string) {
@@ -239,6 +322,27 @@ const bars = [
     drawBars('model', rows(summary.by_model, modelName));
     drawBars('distro', rows(summary.by_distro));
     drawBars('desktop', rows(summary.by_desktop));
+    drawBars('channel', rows(summary.by_channel));
+    drawBars('mode', rows(summary.by_mode.filter((group: { value: string }) => group.value !== 'boot_update')));
+    drawSystems(systemGrid(summary.by_system));
+    const boot = summary.first_boot;
+    if (boot.reports) {
+      find('[data-boot]').hidden = false;
+      find('[data-boot-note]').textContent = `From ${number(boot.reports)} ${boot.reports === 1 ? 'report' : 'reports'} sent by Linux the first time it started.`;
+      find('[data-tile="reached"]').textContent = boot.reached_rate === null ? '–' : percent(boot.reached_rate);
+      find('[data-tile="boot-median"]').textContent = boot.median_seconds === null ? '–' : `${boot.median_seconds} s`;
+      const encrypted = summary.by_encryption.find((group: { value: string }) => group.value === 'true')?.count ?? 0;
+      find('[data-tile="encrypted"]').textContent = summary.installs < 20 ? '–' : percent(encrypted / summary.installs);
+      drawBars('stage1', rows(boot.by_stage1));
+      drawBars('stage2', rows(boot.by_stage2));
+      drawBars('uboot', rows(boot.by_uboot));
+      drawBars('firmware', rows(boot.by_stub_firmware));
+      drawSets(bootSets(boot.by_boot_set));
+      if (boot.setup_errors.length) {
+        find('[data-errors]').hidden = false;
+        drawBars('error', rows(boot.setup_errors));
+      }
+    }
     if (summary.failed_phases.length) {
       find('[data-failures]').hidden = false;
       drawBars('phase', rows(summary.failed_phases, labelFor));
@@ -288,6 +392,24 @@ const bars = [
   .stats-page table { margin-top: 8px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   .stats-page th, .stats-page td { padding: 6px 28px 6px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
   .stats-page td { color: var(--text); }
+  .stats-page .scroll { overflow-x: auto; }
+  .stats-page .matrix { width: 100%; margin: 0; border-collapse: separate; border-spacing: 2px; font-size: 13px; }
+  .stats-page .matrix th, .stats-page .matrix td { padding: 9px 12px; border: 0; border-radius: 4px; text-align: center; white-space: nowrap; }
+  .stats-page .matrix th[scope='col'] { font-size: 12px; color: var(--muted); }
+  .stats-page .matrix th:first-child { padding-left: 0; text-align: left; }
+  .stats-page .matrix th[scope='row'] { color: var(--text); }
+  .stats-page .matrix td { color: var(--muted); }
+  .stats-page .matrix .tint { background: color-mix(in srgb, var(--mark) var(--share), transparent); color: var(--text); }
+  .stats-page .matrix td:last-child { color: var(--text); }
+  .stats-page .sets { margin: 0; font-size: 13px; }
+  .stats-page .sets th { font-size: 12px; color: var(--muted); }
+  .stats-page .sets td, .stats-page .sets th { white-space: nowrap; }
+  .stats-page .scroll + .empty { margin-top: 12px; }
+  .stats-page .boot { margin-top: 64px; padding-top: 48px; border-top: 1px solid var(--line); }
+  .stats-page .boot h2 { font-size: 23px; }
+  .stats-page .boot h3 { margin: 0; font-size: 18px; font-weight: 550; letter-spacing: -.02em; }
+  .stats-page .boot > p { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .stats-page .boot .tiles { grid-template-columns: repeat(3, 1fr); align-items: start; margin-top: 32px; }
   .stats-page .updated { margin-top: 44px; font-size: 12px; color: var(--muted); }
   .stats-page .privacy { margin-top: 64px; padding-top: 48px; border-top: 1px solid var(--line); scroll-margin-top: 40px; font-size: 14px; line-height: 1.8; color: var(--muted); }
   .stats-page .privacy h2 { font-size: 23px; color: var(--text); }
@@ -299,7 +421,7 @@ const bars = [
   @media (max-width: 760px) {
     .stats-page { padding-block: 46px 60px; }
     .stats-page h1 { font-size: 29px; }
-    .stats-page .tiles { grid-template-columns: 1fr 1fr; gap: 28px 20px; }
+    .stats-page .tiles, .stats-page .boot .tiles { grid-template-columns: 1fr 1fr; gap: 28px 20px; }
     .stats-page .lead { grid-column: 1 / -1; }
     .stats-page .charts, .stats-page .privacy-lists { grid-template-columns: minmax(0, 1fr); }
     .stats-page .charts { gap: 44px; }
