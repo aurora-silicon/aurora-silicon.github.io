@@ -12,7 +12,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 **Every distribution now runs the same system underneath:** the same kernel, the same Mesa, the same first-boot code and the same speaker protection, whether you pick Fedora, Arch Linux ARM, Omarchy, Debian, Ubuntu or NixOS. A fix lands once and reaches all of them.
 
 - **Ubuntu is on the Beta channel,** in GNOME and Minimal, next to Fedora, Arch Linux ARM, Debian and NixOS (each in KDE, GNOME and Minimal) and Omarchy.
-- **Graphics:** new Mesa on every distribution. It fixes the M6 Mac mini's texture corruption and a ray tracing crash on M3, and Flatpak apps now use the system's GPU driver. Our own GPU kernel driver, drm/aurora, runs M3 and newer. On M1 and M2 it is now faster than the Asahi driver in every benchmark we run on the M2 Mac mini, about twice as fast overall, and it becomes the default there in a later update.
+- **Graphics:** new Mesa on every distribution. It fixes the M6 Mac mini's texture corruption and a ray tracing crash on M3, and Flatpak apps now use the system's GPU driver. Our own GPU kernel driver, drm/aurora, runs M3 and newer. Its M1 and M2 support is merged too: it fails no conformance test the Asahi driver passes and is about twice as fast in our benchmarks. On M1 and M2 it is opt-in for now and becomes the default in a later update.
 - **Speakers:** speakerguardd v2 is the only speaker stack, everywhere. Debian and Ubuntu no longer carry the old Asahi speaker graphs. The switch to v2 now works on the second try, and sound no longer goes to an external monitor by default.
 - **MacBook Neo:** external monitors work with the default driver, and every Neo gets sound, microphone and a fast login, also when its light sensor calibration can't be read.
 - **Fixes:** older Electron apps no longer crash, the M1/M2 GPU no longer stalls under heavy compute, Hyprland no longer freezes on M4, Omarchy joins your saved Wi-Fi on first boot, an interrupted disk encryption resumes, and NixOS opens the firewall when you turn on SSH.
@@ -20,7 +20,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 
 ## Tested on
 
-We booted every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. `[GATE-MATRIX: one sentence with the count, e.g. "N of 64 rows pass; the rest are listed on the board."]` The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
+We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 7 of 120 image-and-Mac checks have passed (two clean boots to the desktop each), none have failed, and the rest are running; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
 
 ## Known issues
 
