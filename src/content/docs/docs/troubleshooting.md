@@ -27,13 +27,15 @@ These are known problems in Aurora Beta 2, with a workaround for each. The relea
 
 **Tracker:** [debian-aurora#247](https://github.com/aurora-silicon/debian-aurora/issues/247) (startup disk falls through to another installation)
 
-## MacBook Neo: stops charging after a dock is plugged back in
+## MacBook Neo: does not charge from a monitor or dock
 
-**Affected:** MacBook Neo (J700) with a USB-C dock or charger that supplies 15 V, such as a 35 W dock.
+**Affected:** MacBook Neo (J700) with a USB-C monitor or dock that can also supply power.
 
-**What you may notice:** the Mac charges while it starts up with the dock attached. After you unplug the dock and plug it back in, the battery no longer charges and slowly runs down, although the dock is connected.
+**What you may notice:** the battery shows "Not charging" and slowly runs down, although the monitor or dock is connected. This can happen after you plug it back in, and sometimes after a start. The Mac may then also ignore a charger in the other port.
 
-**What to do:** restart the Mac with the dock attached, which restores charging. Or charge from a plain USB-C charger instead: a 27 W (9 V) charger on its own charged normally in our tests. Check that the battery shows "Charging".
+**What to do:** unplug the monitor or dock and use the charger alone. Check that the battery shows "Charging". Restarting with the dock attached sometimes helps, but not reliably.
+
+macOS also failed to charge from the monitor we tested.
 
 **Tracker:** [linux#7091](https://github.com/aurora-silicon/linux/issues/7091)
 
