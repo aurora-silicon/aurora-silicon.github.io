@@ -12,7 +12,8 @@
     "sync-devices": "node scripts/sync-devices.mjs",
     "fetch-hv": "node scripts/fetch-hv.mjs",
     "parity": "node scripts/parity-check.mjs",
-    "test:hv": "node --test scripts/test-hv-sync.mjs"
+    "test:hv": "node --test scripts/test-hv-sync.mjs",
+    "test:stats": "node --test scripts/test-install-stats.mjs"
   },
   "engines": {
     "node": ">=22.12.0"
