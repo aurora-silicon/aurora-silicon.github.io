@@ -4919,6 +4919,10 @@
       "Camera noise filter": {
         "state": "works",
         "note": "camera denoise runs its temporal filter on the CPU"
+      },
+      "Passkeys": {
+        "state": "works",
+        "note": "opt in; aurora-fido (0.2.0-7) Touch ID security key: a passkey registered and signed in on webauthn.io in Firefox 162 with Touch ID on J316s, firmware 27.2 (2026-12-22). Touch ID only, no password fallback"
       }
     },
     "j316c": {
