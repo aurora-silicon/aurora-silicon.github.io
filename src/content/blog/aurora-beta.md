@@ -56,7 +56,7 @@ We work hard to make every install as stable and reliable as we can. But we can 
 
 Tell us how it runs on [Discord](https://discord.gg/DXmsSSc5aY) or [r/AuroraSilicon](https://www.reddit.com/r/AuroraSilicon), report bugs on [GitHub](https://github.com/aurora-silicon), and add your Mac to the [validation board](https://github.com/aurora-silicon/hardware-validation/blob/main/CONTRIBUTING.md). If you'd like to support the work, we're on [Open Collective](https://opencollective.com/aurora-silicon).
 
-Aurora is the work of a lot of people. Thank you to Dj[^dj], Thomas[^sithglan], Erik[^erik], Bartosz[^niteria], Miguel[^ace], Satya[^satchlj], Joshua[^joshua], Jonathan[^jonathan], Axxzy[^axxzy], Liam[^liam], Eryk[^eryk], Jeff[^jq], Justin[^jjrpf], Michal[^michal], Saku[^saku] and Nick[^nick], and to everyone else who has written code, tested or reported bugs. Thank you to DHH[^dhh] and the [Omarchy team](https://omarchy.org), and to the Asahi Linux project, whose work Aurora is built on.
+Aurora is the work of a lot of people. Thank you to Dj[^dj], Thomas[^sithglan], Erik[^erik], Bartosz[^niteria], Miguel[^ace], Satya[^satchlj], Joshua[^joshua], Jonathan[^jonathan], Artyom[^astaff], Axxzy[^axxzy], Liam[^liam], Eryk[^eryk], Jeff[^jq], Justin[^jjrpf], Michal[^michal], Saku[^saku] and Nick[^nick], and to everyone else who has written code, tested or reported bugs. Thank you to DHH[^dhh] and the [Omarchy team](https://omarchy.org), and to the Asahi Linux project, whose work Aurora is built on.
 
 Want the introductory story behind it? Read [Hello World, Hello Neo](https://aurorasilicon.org/blog/hello-neo). Keep a close eye out in the following weeks for an in-depth dive into M1-M6 ;)
 
@@ -73,6 +73,7 @@ Ryan[^ryan]
 [^satchlj]: Satya Benson, [satchlj](https://github.com/satchlj) on GitHub.
 [^joshua]: Joshua Warren, [joshuaswarren](https://github.com/joshuaswarren) on GitHub.
 [^jonathan]: Jonathan Goyvaerts, [jgoyvaerts](https://github.com/jgoyvaerts) on GitHub.
+[^astaff]: Artyom Astafurov, [astaff](https://github.com/astaff) on GitHub, for much of the M4 Max bring-up.
 [^axxzy]: [AxxzyWasTaken](https://github.com/AxxzyWasTaken) on GitHub.
 [^liam]: Liam, [LiamRay11](https://github.com/LiamRay11) on GitHub.
 [^eryk]: Eryk Wieliczko, [erykwieliczko](https://github.com/erykwieliczko) on GitHub.
