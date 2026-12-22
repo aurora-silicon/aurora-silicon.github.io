@@ -865,6 +865,7 @@ class DebianUpgradeFlow(unittest.TestCase):
                 has_gpg=True,
                 dpkg_pkgs=[
                     'linux-image-6.12-asahi', 'linux-headers-6.12-asahi',
+                    'linux-image-7.3.0-10-aurora', 'linux-image-7.4.0-aurora2',
                     'bananas-archive-keyring', 'speakersafetyd', 'plymouth',
                 ],
             )
@@ -888,6 +889,65 @@ class DebianUpgradeFlow(unittest.TestCase):
                 self.assertIn(pkg, install_words)
             self.assertIn('remove -y bananas-archive-keyring speakersafetyd', apt_cmds[2])
             self.assertEqual(apt_cmds[-1], 'full-upgrade -y')
+
+
+class BootChainKernelNames(unittest.TestCase):
+    """The final check finds Aurora's kernel under its 7.3 and its 7.4 name."""
+
+    # Stop after the kernel's files were checked; Stage 2 has its own tests.
+    STOP = '\nrun_stage2_updater() { echo "checked $kernel" >&3; exit 0; }\n'
+
+    def check(self, function, boot_files, doubles, grub_cfg=''):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            boot = tmp / 'boot'
+            (boot / 'grub').mkdir(parents=True)
+            (boot / 'grub' / 'grub.cfg').write_text(grub_cfg)
+            for name in boot_files:
+                if name.startswith('dtb-'):
+                    (boot / name).mkdir()
+                else:
+                    (boot / name).write_text('x')
+            for name, body in doubles.items():
+                write_exec(tmp / name, body)
+            env = dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}')
+            setup = f'\nSUDO=\nBOOT="{boot}"\nESP="{tmp}/esp"\nGRUB_CFG="{boot}/grub/grub.cfg"\n'
+            run = subprocess.run(
+                ['sh', '-c', 'exec 3>&1 >/dev/null\n' + script_body() + self.STOP + setup + function + '\n'],
+                env=env, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            return run.stdout.strip()
+
+    def test_fedora(self):
+        # (kernel release, package version-release.arch), oldest first
+        old = ('7.3.0-86.fc45.aurora.aarch64', '7.3.0-86.fc45.aurora.aarch64')
+        new = ('7.4.0-aurora2', '7.4.0-aurora2.1.fc45.aarch64')
+        for installed in ([old], [new], [old, new]):
+            krel = installed[-1][0]
+            with self.subTest(krel=krel, installed=len(installed)):
+                files = ' '.join(f'/usr/lib/modules/{k}/config /usr/lib/modules/{k}/vmlinuz' for k, _ in installed)
+                names = ' '.join(n for _, n in installed)
+                doubles = {
+                    'rpm': f'case $1 in -ql) printf "%s\\n" {files} ;; *) printf "%s\\n" {names} ;; esac\n',
+                    'dracut': 'exit 0\n',
+                    'grubby': f'echo /boot/vmlinuz-{krel}\n',
+                }
+                out = self.check('check_boot_chain', [f'vmlinuz-{krel}', f'initramfs-{krel}.img', f'dtb-{krel}'], doubles)
+                self.assertEqual(out, f'checked {krel}')
+
+    def test_debian(self):
+        others = ['linux-image-aurora', 'linux-image-6.12-asahi', 'linux-image-arm64']
+        for installed in (['7.3.0-10-aurora'], ['7.4.0-aurora2'], ['7.3.0-10-aurora', '7.4.0-aurora2']):
+            krel = installed[-1]
+            with self.subTest(installed=installed):
+                packages = ' '.join(others + [f'linux-image-{k}' for k in installed])
+                doubles = {
+                    'dpkg-query': f'for p in {packages}; do case $p in $4) printf "install ok installed\\t%s\\n" "$p" ;; esac; done\n',
+                    'dracut': 'exit 0\n', 'grub-install': 'exit 0\n', 'update-grub': 'exit 0\n',
+                }
+                out = self.check('check_debian_boot_chain', [f'vmlinuz-{krel}', f'initrd.img-{krel}'], doubles,
+                                 grub_cfg=f'linux /vmlinuz-{krel}\n')
+                self.assertEqual(out, f'checked {krel}')
 
 
 class NixosUpgradeFlow(unittest.TestCase):
