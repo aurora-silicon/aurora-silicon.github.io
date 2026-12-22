@@ -20,7 +20,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 
 ## Tested on
 
-We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 26 of 120 image-and-Mac checks have passed (two clean boots to the desktop each). Another 4, all on the M4 Pro, also started twice, but only after we reset the Mac by hand (see Known issues). The rest are not finished; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
+We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 28 of 120 image-and-Mac checks have passed (two clean boots to the desktop each). Another 4, all on the M4 Pro, also started twice, but only after we reset the Mac by hand (see Known issues). The rest are not finished; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
 
 ## Known issues
 
@@ -29,9 +29,10 @@ The full list with workarounds is in the [release notes](https://github.com/auro
 - **Just set up macOS 27.3 with FileVault?** Restart macOS once before you run the installer, or it can keep asking for your password.
 - **Deep sleep can restart some Macs:** the M4 Mac mini, an M2 MacBook Air with a USB-C monitor and charger attached, and M1 Pro MacBook Pros with the lid closed. The release notes say what to do on each.
 - **M4 Pro MacBook Pro, and probably M5 Pro:** after about five restarts within a few minutes, the Mac can stop on Apple's screen saying macOS needs to be reinstalled. It waits there until you restart it. Don't reinstall or erase anything: hold the power button until it turns off, then start it again. Deep sleep doesn't work yet on M4 Pro and M4 Max either; the release notes show how to use light sleep.
-- **M5 Pro MacBook Pro:** after some deep sleeps the screens can stay black, and only a forced shutdown helps. Save your work before you close the lid, or use light sleep.
-- **MacBook Neo on a USB-C monitor or dock that also supplies power:** the Neo may not charge from it (after a re-plug, sometimes after a start), and may then also ignore a charger in its other port. Unplug the monitor or dock and use the charger alone. macOS has the same limit with the monitor we tested.
+- **M5 Pro and M5 Max:** after some deep sleeps the screens can stay black, and only a forced shutdown helps. Save your work before you close the lid, or use light sleep.
+- **MacBook Neo on a USB-C monitor or dock that also supplies power:** the Neo may not charge from it (after a re-plug, sometimes after a start), and may then also ignore a charger in its other port. Unplug the monitor or dock and use the charger alone. macOS also didn't charge from the monitor we tested.
 - **MacBook Neo with a monitor attached at start-up:** now and then the monitor isn't detected. Unplug its USB-C cable and plug it in again.
+- **No sound from the speakers after installing?** Connect to the internet, then restart. The speakers stay off until their protection is set up.
 - **M3 Pro MacBook Pro and 15-inch M5 MacBook Air:** turn the speakers on once with `sudo aurora-speaker-upgrade` and a restart.
 - **Volume keys do nothing after the speakers turn on:** pick your Mac's speakers once in Sound settings.
 
