@@ -286,7 +286,7 @@ Ryan brought the Neural Engine up across M1 through M6 and Neo, building on Josh
 
 All of the M5 work builds on Dj's[^dj] groundwork on M5 Pro. Thomas Glanzmann (sithglan)[^sithglan] has the MacBook Air M5 and Mac mini M6, Erik[^erik] the M5 Max MacBook Pro, and Jeff[^jq] with Erik the M5 Ultra Mac Studio. Miguel (Ace)[^ace] wrote the first Mac mini M6 GPU backend — and the Mac mini M6 is now installer-tested with working GPU, ray tracing, ANE, video decode/encode, Bluetooth, and SEP. The OLED M5 Pro MacBook Pro is also up with HDR, VRR, touchscreen, and GPU neural accelerators.
 
-The M4 Pro MacBook Pro runs our kernel daily. Jonathan Goyvaerts[^jonathan] started it, and he and Ryan are taking it much further, for example refining, polishing and adding features such as working HDR and VRR on internal and external panels. Jonathan also has D3D12 fixes for vkd3d-proton and compile fixes from games like Astro Bot and Diablo IV. AxxzyWasTaken[^axxzy] has been testing and improving gaming on M4 Max and Erik is working on M3 Pro MacBook Pro and M4 MacBook Air, while Justin Pfister[^jjrpf] and Satya[^satchlj] are working on M2 and M3.
+The M4 Pro MacBook Pro runs our kernel daily. Jonathan Goyvaerts[^jonathan] started it, and he and Ryan are taking it much further, for example refining, polishing and adding features such as working HDR and VRR on internal and external panels. Jonathan also has D3D12 fixes for vkd3d-proton and compile fixes from games like Astro Bot and Diablo IV. AxxzyWasTaken[^axxzy] has been testing and improving gaming on M4 Max and Erik is working on M3 Pro MacBook Pro and M4 MacBook Air, while Justin Pfister[^jjrpf] and Satya[^satchlj] are working on M2 and M3. Artyom Astafurov[^astaff] did much of the M4 Max bring-up: the GPU, Touch ID, external displays, camera, Neural Engine and parts of sleep.
 
 On Neo, hardware video encoding, AV1, and ProRes are in and the thermal framework follows macOS's policy. Deep sleep made it in just in time, more on that next. SEP and Touch ID are supported across the lineup (including multi-user support, LUKS disk unlock, and Passkeys), and Thunderbolt/USB4 PCIe tunneling and eGPUs are working too. Fedora, Arch Linux ARM, Omarchy, Debian, Ubuntu, and NixOS (with Michal[^michal] maintaining NixOS) all share our unified kernel and installer, with live binary packages. Beyond Linux, we've also started open-sourcing pieces like a Rust [APFS kernel driver](https://github.com/aurora-silicon/apfs) and [isim](https://github.com/aurora-silicon/isim) for running Apple's iOS Simulator natively on arm64 Linux.
 
@@ -376,6 +376,7 @@ More to come!
 [^erik]: Erik, [erikwb](https://github.com/erikwb) on GitHub.
 [^joshua]: Joshua Warren, [joshuaswarren](https://github.com/joshuaswarren) on GitHub.
 [^sithglan]: Thomas Glanzmann, [sithglan](https://github.com/sithglan) on GitHub.
+[^astaff]: Artyom Astafurov, [astaff](https://github.com/astaff) on GitHub.
 [^axxzy]: [AxxzyWasTaken](https://github.com/AxxzyWasTaken) on GitHub.
 [^jjrpf]: Justin Pfister, [JJRPF](https://github.com/JJRPF) on GitHub.
 [^jonathan]: Jonathan Goyvaerts, [jgoyvaerts](https://github.com/jgoyvaerts) on GitHub.
