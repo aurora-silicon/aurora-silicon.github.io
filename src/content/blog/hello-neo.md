@@ -29,7 +29,7 @@ Our team has put in a huge amount of work, going from zero to 100% (and possibly
 
 This is only the beginning. Our vision is big and clear. All Macs must run the operating system of your choice, and with full support for the hardware it has, exceeding wherever possible the native experience. We're also doing work on making gaming on Apple Silicon hardware better. Want to try it right away? Back up your Mac, then grab the installer from [aurorasilicon.org](https://aurorasilicon.org). Otherwise, keep reading. You're in for a whole lot of fun!
 
-**Keep an eye out for our official beta announcement in the coming days.**
+**The Aurora Beta is here, too:** [read the announcement](/blog/aurora-beta).
 
 ## Once upon a time...
 
@@ -286,7 +286,7 @@ All of the M5 work builds on Dj's[^dj] groundwork on M5 Pro. Thomas Glanzmann (s
 
 The M4 Pro MacBook Pro runs our kernel daily. Jonathan Goyvaerts[^jonathan] started it, and he and Ryan are taking it much further, for example refining, polishing and adding features such as working HDR and VRR on internal and external panels. Jonathan also has D3D12 fixes for vkd3d-proton and compile fixes from games like Astro Bot and Diablo IV. AxxzyWasTaken[^axxzy] has been testing and improving gaming on M4 Max and Erik is working on M3 Pro MacBook Pro and M4 MacBook Air, while Justin Pfister[^jjrpf] and Satya[^satchlj] are working on M2 and M3.
 
-On Neo, hardware video encoding, AV1, and ProRes are in and the thermal framework follows macOS's policy. Deep sleep made it in just in time, more on that next. SEP and Touch ID work on most of the lineup (including multi-user support, LUKS disk unlock, and Passkeys), and Thunderbolt/USB4 PCIe tunneling and eGPUs are working too. Fedora, Arch Linux ARM, Debian, and NixOS (with Michal[^michal] maintaining NixOS, and Ubuntu on the way) all share our unified kernel and installer, with live binary packages. Beyond Linux, we've also started open-sourcing pieces like a Rust [APFS kernel driver](https://github.com/aurora-silicon/apfs) and [isim](https://github.com/aurora-silicon/isim) for running Apple's iOS Simulator natively on arm64 Linux.
+On Neo, hardware video encoding, AV1, and ProRes are in and the thermal framework follows macOS's policy. Deep sleep made it in just in time, more on that next. SEP and Touch ID are supported across the lineup (including multi-user support, LUKS disk unlock, and Passkeys), and Thunderbolt/USB4 PCIe tunneling and eGPUs are working too. Fedora, Arch Linux ARM, Debian, and NixOS (with Michal[^michal] maintaining NixOS, and Ubuntu on the way) all share our unified kernel and installer, with live binary packages. Beyond Linux, we've also started open-sourcing pieces like a Rust [APFS kernel driver](https://github.com/aurora-silicon/apfs) and [isim](https://github.com/aurora-silicon/isim) for running Apple's iOS Simulator natively on arm64 Linux.
 
 ## One more thing...
 
@@ -330,7 +330,7 @@ There were some painful things when doing bring-up on the Linux side. At first t
 
 Neo now averages 0.05 W in sleep, down from 1.4 W, about 1/28 of the previous draw. Yeah, that's a pretty damn big difference and a huge deciding factor whether you would ever put Linux on your MacBook or not.
 
-Deep sleep ships on day one, in this release. It runs on Aura, since raw boot keeps the sysreg it needs locked (on M1–M3 it doesn't, so nothing ever stood in the way there). Thanks to Bartosz[^niteria] and Axxzy[^axxzy], it has been ported to the M4 series and verified to work on M4, M4 Pro and M4 Max, and it has since been brought up across M1, M2, M3, and M5 Macs as well. It is still rough on some of them: M4 Pro and M4 Max need the upcoming beta for it, and a few models can restart instead of waking, so save your work before closing the lid.
+Deep sleep ships on day one, in this release. It runs on Aura, since raw boot keeps the sysreg it needs locked (on M1–M3 it doesn't, so nothing ever stood in the way there). Thanks to Bartosz[^niteria] and Axxzy[^axxzy], it has been ported to the M4 series and verified to work on M4, M4 Pro and M4 Max, and it has since been brought up across M1, M2, M3, and M5 Macs as well. It is still rough on some of them: M4 Pro and M4 Max need an upcoming update for it, and a few models can restart instead of waking, so save your work before closing the lid.
 
 ## That's a wrap (for now)
 
@@ -342,7 +342,7 @@ Give us a little more time. We will not disappoint. We use AI heavily and we're 
 
 The community is welcome to experiment with everything we've made so far at a larger scale, make improvements, send PRs, and push the performance and experience of Linux on Apple Silicon further.
 
-To try it yourself, download the installer from [aurorasilicon.org](https://aurorasilicon.org). And keep an eye out for the official beta announcement in the coming days!
+To try it yourself, download the installer from [aurorasilicon.org](https://aurorasilicon.org). The [beta announcement](/blog/aurora-beta) has all the details.
 
 ## Support us
 
