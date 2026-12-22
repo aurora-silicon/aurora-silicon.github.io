@@ -1,11 +1,11 @@
 ---
 title: Hello World, Hello Neo ft. Linux
-description: An alpha release of Linux on MacBook Neo, built by the Aurora Silicon and Omarchy Mac teams.
-date: 2026-12-21
+description: An early release of Linux on MacBook Neo, built by the Aurora Silicon and Omarchy Mac teams.
+date: 2026-12-22
 authors: [Dj, Ryan Murray]
 ---
 
-We're proud to finally present to you an alpha release of Linux support for MacBook Neo. It is possible due to the extensive efforts of the Aurora Silicon and Omarchy Mac teams working together. While labeled as an alpha, it is (_hopefully_) a super-polished experience offering full access to the range of Neo's hardware and subsystems. This includes, but is not limited to:
+We're proud to finally present to you an early release of Linux support for MacBook Neo. It is possible due to the extensive efforts of the Aurora Silicon and Omarchy Mac teams working together. While it is still early, it is (_hopefully_) a super-polished experience offering full access to the range of Neo's hardware and subsystems. This includes, but is not limited to:
 
 - Full-featured display controller with support for an external display up to 4K @ 60 Hz.
 - GPU drivers featuring Vulkan 1.4 and OpenGL 4.6 (passing CTS - not certified) with amazing performance & efficiency in games, on top of daily use productivity apps.
@@ -27,7 +27,9 @@ Omarchy is the flagship experience on Neo, and we can't thank David and the Omar
 
 Our team has put in a huge amount of work, going from zero to 100% (and possibly beyond) in the bring-up of new and undocumented hardware. We're all very stoked to share this experience with you all.
 
-This is only the beginning. Our vision is big and clear. All Macs must run the operating system of your choice, and with full support for the hardware it has, exceeding wherever possible the native experience. We're also doing work on making gaming on Apple Silicon hardware better. Want to try it right away? Grab the installer from [aurorasilicon.org](https://aurorasilicon.org). Otherwise, keep reading. You're in for a whole lot of fun!
+This is only the beginning. Our vision is big and clear. All Macs must run the operating system of your choice, and with full support for the hardware it has, exceeding wherever possible the native experience. We're also doing work on making gaming on Apple Silicon hardware better. Want to try it right away? Back up your Mac, then grab the installer from [aurorasilicon.org](https://aurorasilicon.org). Otherwise, keep reading. You're in for a whole lot of fun!
+
+**Keep an eye out for our official beta announcement in the coming days.**
 
 ## Once upon a time...
 
@@ -181,6 +183,8 @@ Yes, we added hardware ray tracing extensions as well as native mesh shading!
 
 ![Ray Tracing on Neo](/blog/macbook-neo/image-6.webp)
 
+One heads-up: we have since moved Neo to our new GPU kernel driver, and ray tracing is not hooked up there yet. It will be back in a later update.
+
 ## x86 emulation is rough
 
 [FEX does an incredible job](https://fex-emu.com/Scourge-of-emulation/). On M1/M2/M3 we're able to enable TSO (Total Store Ordering) which lets FEX do more efficient x86 emulation since memory semantics of x86 are pretty much built into the CPU and just need to be enabled (Rosetta uses it). But since M4, Apple has locked that sysreg. So it's no longer available under raw boot on M4 and later, including A18 Pro. (And as Nick Chan pointed out, Apple Silicon aliases FEAT_LRCPC to the older atomic instructions, so it performs terribly and isn't a viable replacement for hardware TSO.)
@@ -282,7 +286,7 @@ All of the M5 work builds on Dj's[^dj] groundwork on M5 Pro. Thomas Glanzmann (s
 
 The M4 Pro MacBook Pro runs our kernel daily. Jonathan Goyvaerts[^jonathan] started it, and he and Ryan are taking it much further, for example refining, polishing and adding features such as working HDR and VRR on internal and external panels. Jonathan also has D3D12 fixes for vkd3d-proton and compile fixes from games like Astro Bot and Diablo IV. AxxzyWasTaken[^axxzy] has been testing and improving gaming on M4 Max and Erik is working on M3 Pro MacBook Pro and M4 MacBook Air, while Justin Pfister[^jjrpf] and Satya[^satchlj] are working on M2 and M3.
 
-On Neo, hardware video encoding, AV1, and ProRes are in and the thermal framework follows macOS's policy. Deep sleep made it in just in time, more on that next. SEP and Touch ID work across the lineup (including multi-user support, LUKS disk unlock, and Passkeys), and Thunderbolt/USB4 PCIe tunneling and eGPUs are working too. Fedora, Arch Linux ARM, Debian, and NixOS (with Michal[^michal] maintaining NixOS, and Ubuntu on the way) all share our unified kernel and installer, with live binary packages. Beyond Linux, we've also started open-sourcing pieces like a Rust [APFS kernel driver](https://github.com/aurora-silicon/apfs) and [isim](https://github.com/aurora-silicon/isim) for running Apple's iOS Simulator natively on arm64 Linux.
+On Neo, hardware video encoding, AV1, and ProRes are in and the thermal framework follows macOS's policy. Deep sleep made it in just in time, more on that next. SEP and Touch ID work on most of the lineup (including multi-user support, LUKS disk unlock, and Passkeys), and Thunderbolt/USB4 PCIe tunneling and eGPUs are working too. Fedora, Arch Linux ARM, Debian, and NixOS (with Michal[^michal] maintaining NixOS, and Ubuntu on the way) all share our unified kernel and installer, with live binary packages. Beyond Linux, we've also started open-sourcing pieces like a Rust [APFS kernel driver](https://github.com/aurora-silicon/apfs) and [isim](https://github.com/aurora-silicon/isim) for running Apple's iOS Simulator natively on arm64 Linux.
 
 ## One more thing...
 
@@ -326,7 +330,7 @@ There were some painful things when doing bring-up on the Linux side. At first t
 
 Neo now averages 0.05 W in sleep, down from 1.4 W, about 1/28 of the previous draw. Yeah, that's a pretty damn big difference and a huge deciding factor whether you would ever put Linux on your MacBook or not.
 
-Deep sleep ships on day one, in this release. It runs on Aura, since raw boot keeps the sysreg it needs locked (on M1–M3 it doesn't, so nothing ever stood in the way there). Thanks to Bartosz[^niteria] and Axxzy[^axxzy], it has been ported to the M4 series and verified to work on M4, M4 Pro and M4 Max, and it has since been brought up across M1, M2, M3, and M5 Macs as well.
+Deep sleep ships on day one, in this release. It runs on Aura, since raw boot keeps the sysreg it needs locked (on M1–M3 it doesn't, so nothing ever stood in the way there). Thanks to Bartosz[^niteria] and Axxzy[^axxzy], it has been ported to the M4 series and verified to work on M4, M4 Pro and M4 Max, and it has since been brought up across M1, M2, M3, and M5 Macs as well. It is still rough on some of them: M4 Pro and M4 Max need the upcoming beta for it, and a few models can restart instead of waking, so save your work before closing the lid.
 
 ## That's a wrap (for now)
 
@@ -338,7 +342,7 @@ Give us a little more time. We will not disappoint. We use AI heavily and we're 
 
 The community is welcome to experiment with everything we've made so far at a larger scale, make improvements, send PRs, and push the performance and experience of Linux on Apple Silicon further.
 
-To try it yourself, download the installer from [aurorasilicon.org](https://aurorasilicon.org).
+To try it yourself, download the installer from [aurorasilicon.org](https://aurorasilicon.org). And keep an eye out for the official beta announcement in the coming days!
 
 ## Support us
 
