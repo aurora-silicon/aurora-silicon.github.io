@@ -387,6 +387,47 @@ class SwitchPackages(unittest.TestCase):
                 self.assertEqual(out, f'{esp}/m1n1/boot.bin|{esp}/m1n1/boot.bin')
 
 
+class RescueKernelNames(unittest.TestCase):
+    """rescue.sh finds Aurora's Fedora kernel under its 7.3 and its 7.4 name."""
+
+    SCRIPT = (ROOT / 'public' / 'rescue.sh').read_text()
+
+    def newest(self, *packages):
+        with tempfile.TemporaryDirectory() as tmp:
+            sums = pathlib.Path(tmp) / 'sums'
+            sums.write_text(''.join(f'{"0" * 64}  {p}\n' for p in packages))
+            start = self.SCRIPT.index('newest() {')
+            functions = self.SCRIPT[start:self.SCRIPT.index('\n}\n', start) + 3]
+            start = self.SCRIPT.index('kernels() {')
+            functions += self.SCRIPT[start:self.SCRIPT.index('\n}\n', start) + 3]
+            return subprocess.check_output(
+                ['sh', '-c', f'FEDORA=45\n{functions}kernels "{sums}" | cut -d" " -f1 | newest'], text=True).strip()
+
+    def test_newest_kernel_in_a_release(self):
+        old = 'kernel-aurora-core-7.3.0-86.fc45.aurora.aarch64.rpm'
+        others = ('kernel-aurora-core-7.9.0-aurora1.1.fc44.aarch64.rpm', 'kernel-aurora-7.9.0-aurora1.1.fc45.aarch64.rpm',
+                  'kernel-aurora-modules-extra-7.9.0-aurora1.1.fc45.aarch64.rpm')
+        shared = [f'kernel-aurora-core-7.4.0-aurora{n}.1.fc45.aarch64.rpm' for n in (9, 10)]
+        self.assertEqual(self.newest(old, *others), '7.3.0-86')
+        self.assertEqual(self.newest(*others, shared[0]), '7.4.0-aurora9.1')
+        self.assertEqual(self.newest(old, *shared), '7.4.0-aurora10.1')
+        self.assertEqual(self.newest(*reversed(shared), old), '7.4.0-aurora10.1')
+
+    def test_installer_takes_the_kernels_name_from_its_files(self):
+        start = self.SCRIPT.index('    PACKAGE=$(rpm -qp')
+        lines = self.SCRIPT[start:self.SCRIPT.index('\n}\n', start)]
+        for krel, package in (('7.3.0-86.fc45.aurora.aarch64', '7.3.0-86.fc45.aurora.aarch64'),
+                              ('7.4.0-aurora2', '7.4.0-aurora2.1.fc45.aarch64')):
+            with self.subTest(krel=krel), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                write_exec(tmp / 'rpm', f'case $1 in -qpl) printf "%s\\n" /usr/lib/modules/{krel}/config '
+                                        f'/usr/lib/modules/{krel}/vmlinuz ;; *) echo kernel-aurora-core-{package} ;; esac\n')
+                out = subprocess.check_output(
+                    ['sh', '-c', f'die() {{ exit 1; }}\nCORE_RPM=x.rpm\n{lines}\necho "$KREL $PACKAGE"'],
+                    env=dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}'), text=True).strip()
+                self.assertEqual(out, f'{krel} kernel-aurora-core-{package}')
+
+
 class DetectSystemAndDryRun(unittest.TestCase):
     def test_fedora_asahi_44_and_45_and_dry_run(self):
         for ver in ('44', '45'):

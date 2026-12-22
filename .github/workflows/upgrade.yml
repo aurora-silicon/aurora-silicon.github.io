@@ -1,10 +1,10 @@
 name: Aurora upgrade script
 on:
   pull_request:
-    paths: ['public/upgrade.sh', 'public/fedora-upgrade-repair.sh', 'public/asahi-upgrade-repair.sh', 'scripts/test-upgrade.py', 'scripts/test-repair.py', '.github/workflows/upgrade.yml']
+    paths: ['public/upgrade.sh', 'public/rescue.sh', 'public/fedora-upgrade-repair.sh', 'public/asahi-upgrade-repair.sh', 'scripts/test-upgrade.py', 'scripts/test-repair.py', '.github/workflows/upgrade.yml']
   push:
     branches: [main]
-    paths: ['public/upgrade.sh', 'public/fedora-upgrade-repair.sh', 'public/asahi-upgrade-repair.sh', 'scripts/test-upgrade.py', 'scripts/test-repair.py', '.github/workflows/upgrade.yml']
+    paths: ['public/upgrade.sh', 'public/rescue.sh', 'public/fedora-upgrade-repair.sh', 'public/asahi-upgrade-repair.sh', 'scripts/test-upgrade.py', 'scripts/test-repair.py', '.github/workflows/upgrade.yml']
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: sh -n public/upgrade.sh
+      - run: sh -n public/rescue.sh
       - run: sh -n public/fedora-upgrade-repair.sh
       - run: sh -n public/asahi-upgrade-repair.sh
       - run: python3 scripts/test-upgrade.py -v
