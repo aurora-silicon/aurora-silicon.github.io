@@ -38,7 +38,7 @@ Aurora runs on most Macs with **M1, M2, M3, M4, M5 and M6** chips, and on the **
 
 They all share one kernel, so your Mac's hardware works nearly the same whichever you choose. **Omarchy** is our flagship, made together with the [Omarchy team](https://omarchy.org).
 
-## Please read this first
+## Before you install
 
 **This is a beta.** Expect bugs, quirks, the occasional regression, and in rare cases a Mac that has trouble starting Linux. Features may be missing if your Mac isn't marked on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
 
