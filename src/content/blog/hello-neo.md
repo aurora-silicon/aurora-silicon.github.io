@@ -25,6 +25,8 @@ And it goes without saying, much thanks to the Asahi team & its contributors for
 
 Omarchy is the flagship experience on Neo, and we can't thank David and the Omarchy team[^omacom] enough for the support they've given us, in both tokens and hardware.
 
+> Omarchy can't join Wi-Fi on the Neo in this Beta. Pick another distribution there until the fix is out.
+
 Our team has put in a huge amount of work, going from zero to 100% (and possibly beyond) in the bring-up of new and undocumented hardware. We're all very stoked to share this experience with you all.
 
 This is only the beginning. Our vision is big and clear. All Macs must run the operating system of your choice, and with full support for the hardware it has, exceeding wherever possible the native experience. We're also doing work on making gaming on Apple Silicon hardware better. Want to try it right away? Back up your Mac, then grab the installer from [aurorasilicon.org](https://aurorasilicon.org). Otherwise, keep reading. You're in for a whole lot of fun!
