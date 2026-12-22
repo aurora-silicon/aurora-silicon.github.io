@@ -9,7 +9,7 @@ authors: [Ryan Murray]
 
 ## Your Mac
 
-Aurora runs on Macs with **M1, M2, M3, M4, M5 and M6** chips, and on the **MacBook Neo**. You need macOS 27.2 or later. The [hardware validation board](https://github.com/aurora-silicon/hardware-validation) shows what works on each model. Some models have hardly been tested yet, so check yours first.
+Aurora runs on Macs with **M1, M2, M3, M4, M5 and M6** chips, and on the **MacBook Neo**. You need macOS 27.2 or later. The [hardware validation board](https://github.com/aurora-silicon/hardware-validation) shows what works on each model. Check yours first. The M3 Ultra Mac Studio has no picture yet.
 
 ## What works
 
@@ -35,7 +35,13 @@ Aurora runs on Macs with **M1, M2, M3, M4, M5 and M6** chips, and on the **MacBo
 | **NixOS** | GNOME, KDE Plasma, minimal |
 | **Ubuntu-based** | GNOME, minimal |
 
-They all share one kernel, so your Mac's hardware works nearly the same whichever you choose. **Omarchy** is our flagship, made together with the Omarchy team.
+They all share one kernel, so your Mac's hardware works nearly the same whichever you choose. **Omarchy** is our flagship, made together with the [Omarchy team](https://omarchy.org).
+
+## Please read this first
+
+**This is a beta.** Expect bugs, quirks, the occasional regression, and in rare cases a Mac that has trouble starting Linux. Features may be missing if your Mac isn't marked on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
+
+We work hard to make every install as stable and reliable as we can. But we can only fully support the Macs our development team has, along with those our wider community helps us test.
 
 ## Get it
 
@@ -43,13 +49,13 @@ They all share one kernel, so your Mac's hardware works nearly the same whicheve
 - **Coming from Asahi Linux:** you don't need to reinstall. [One command moves you to Aurora](https://aurorasilicon.org/download), and tells you if your boot loader needs one more step.
 - **Already on Aurora:** update your packages.
 
-**It's a beta, so save often, especially before you close the lid.** The [known issues](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3) list what to expect on each Mac. New builds will follow throughout the beta.
+**Save your work often, especially before you close the lid.** The [known issues](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3) list what to expect on each Mac. New builds will follow throughout the beta.
 
 ## Join in
 
 Tell us how it runs on [Discord](https://discord.gg/DXmsSSc5aY) or [r/AuroraSilicon](https://www.reddit.com/r/AuroraSilicon), report bugs on [GitHub](https://github.com/aurora-silicon), and add your Mac to the [validation board](https://github.com/aurora-silicon/hardware-validation/blob/main/CONTRIBUTING.md). If you'd like to support the work, we're on [Open Collective](https://opencollective.com/aurora-silicon).
 
-Thank you to everyone who has written code, tested, and reported bugs, to David and the Omarchy team, and to the Asahi Linux project, whose work Aurora is built on.
+Thank you to everyone who has written code, tested, and reported bugs, to DHH and the [Omarchy team](https://omarchy.org), and to the Asahi Linux project, whose work Aurora is built on.
 
 Want the story behind it? Read [Hello World, Hello Neo](https://aurorasilicon.org/blog/hello-neo).
 
