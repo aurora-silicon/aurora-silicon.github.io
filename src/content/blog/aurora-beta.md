@@ -13,13 +13,13 @@ Aurora runs on Macs with **M1, M2, M3, M4, M5 and M6** chips, and on the **MacBo
 
 ## What works
 
-- **Graphics:** our own Vulkan 1.4 and OpenGL 4.6 drivers, with hardware ray tracing and mesh shading on most Macs with M3 or newer.
+- **Graphics:** our own Vulkan 1.4 and OpenGL 4.6 drivers, with hardware ray tracing and mesh shading on most Macs with M3 or newer (not yet on the MacBook Neo).
 - **Games and x86 apps:** Steam, Proton and Windows games, sped up by the same processor features Rosetta uses. No virtual machine needed.
 - **Displays:** ProMotion on the MacBook Pros that have it, HDR on the built-in screen of MacBook Pros with M3 or newer, and external monitors over USB-C, Thunderbolt and HDMI, with sound.
 - **Video:** hardware decoding of H.264, HEVC, VP9, and AV1 where the chip has it, plus hardware encoding and ProRes.
-- **Sleep:** real deep sleep on most Macs, though not yet on M4 Pro and M4 Max. A MacBook Neo uses about 0.06 W with the lid closed.
+- **Sleep:** real deep sleep on many Macs, though not yet on those with M3 Max, M3 Ultra, M4 Pro, M4 Max or M6. A MacBook Neo uses about 0.06 W with the lid closed.
 - **Sound and camera:** speakers with our own protection, microphones, headphones, and the webcam with an on-screen privacy indicator.
-- **Touch ID and the Secure Enclave,** side by side with macOS.
+- **Touch ID** on most MacBooks, and the **Secure Enclave,** side by side with macOS.
 - **Neural Engine,** for on-device machine learning.
 - **Thunderbolt and USB4:** docks, fast drives and, on some Macs, external graphics cards.
 - **The everyday things:** Wi-Fi, Bluetooth, USB, SD cards, charging, battery limits, keyboard backlight and the trackpad.
