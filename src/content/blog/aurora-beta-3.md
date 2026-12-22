@@ -9,7 +9,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 
 ## What changed
 
-**Every distribution now runs the same system underneath:** the same kernel, the same Mesa, the same first-boot code and the same speaker protection, whether you pick Fedora, Arch Linux ARM, Omarchy, Debian, Ubuntu or NixOS. A fix lands once and reaches all of them.
+**Every distribution now shares the same core:** the same kernel, the same Mesa and the same speaker protection, whether you pick Fedora, Arch Linux ARM, Omarchy, Debian, Ubuntu or NixOS.
 
 - **Ubuntu is on the Beta channel,** in GNOME and Minimal, next to Fedora, Arch Linux ARM, Debian and NixOS (each in KDE, GNOME and Minimal) and Omarchy.
 - **Graphics:** new Mesa on every distribution. It fixes the M6 Mac mini's texture corruption and a ray tracing crash on M3, and Flatpak apps now use the system's GPU driver. Our own GPU kernel driver, drm/aurora, runs M3 and newer. Its M1 and M2 support is merged too: it fails no conformance test the Asahi driver passes and is about twice as fast in our benchmarks. On M1 and M2 it is opt-in for now and becomes the default in a later update.
@@ -20,7 +20,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 
 ## Tested on
 
-We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 37 of 120 image-and-Mac checks have passed (two clean boots to the desktop each). Another 4, all on the M4 Pro, also started twice, but only after we reset the Mac by hand (see Known issues). The rest are not finished; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
+We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 37 of 120 image-and-Mac checks have passed (two clean boots to the desktop each). Another 5, all on the M4 Pro, also started twice, but only after we reset the Mac by hand (see Known issues). The rest are not finished; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
 
 ## Known issues
 
@@ -28,7 +28,7 @@ The full list with workarounds is in the [release notes](https://github.com/auro
 
 - **Just set up macOS 27.3 with FileVault?** Restart macOS once before you run the installer, or it can keep asking for your password.
 - **Deep sleep can restart some Macs:** the M4 Mac mini, an M2 MacBook Air with a USB-C monitor and charger attached, and M1 Pro MacBook Pros with the lid closed. The release notes say what to do on each.
-- **M4 Pro MacBook Pro:** after about five restarts within a few minutes, the Mac can stop on Apple's screen saying macOS needs to be reinstalled. Don't reinstall or erase anything: hold the power button until it turns off, then start it again. Deep sleep doesn't work yet on M4 Pro and M4 Max either; the release notes show how to use light sleep.
+- **M4 Pro MacBook Pro, and probably M5 Pro:** after about five restarts within a few minutes, the Mac can stop on Apple's screen saying macOS needs to be reinstalled. It waits there until you restart it. Don't reinstall or erase anything: hold the power button until it turns off, then start it again. Deep sleep doesn't work yet on M4 Pro and M4 Max either; the release notes show how to use light sleep.
 - **MacBook Neo on a USB-C monitor or dock that also supplies power:** the Neo may not charge from it (after a re-plug, sometimes after a start), and may then also ignore a charger in its other port. Unplug the monitor or dock and use the charger alone. macOS has the same limit with the monitor we tested.
 - **MacBook Neo with a monitor attached at start-up:** now and then the monitor isn't detected. Unplug its USB-C cable and plug it in again.
 - **M3 Pro MacBook Pro and 15-inch M5 MacBook Air:** turn the speakers on once with `sudo aurora-speaker-upgrade` and a restart.
