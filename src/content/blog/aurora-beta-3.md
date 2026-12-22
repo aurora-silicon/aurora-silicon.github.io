@@ -20,7 +20,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 
 ## Tested on
 
-We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 30 of 120 image-and-Mac checks have passed (two clean boots to the desktop each), none have failed, and the rest are running; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
+We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air and Mac mini), M3, M4, M4 Pro, M5 Pro and the MacBook Neo. So far 36 of 120 image-and-Mac checks have passed (two clean boots to the desktop each). Another 4 started, but hung on a restart and had to be reset by hand. The rest are not finished; the final count goes here on release day. The full table is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3), and every Mac model's status is on the [hardware validation board](https://github.com/aurora-silicon/hardware-validation).
 
 ## Known issues
 
@@ -28,6 +28,7 @@ The full list with workarounds is in the [release notes](https://github.com/auro
 
 - **Just set up macOS 27.3 with FileVault?** Restart macOS once before you run the installer, or it can keep asking for your password.
 - **Deep sleep can restart some Macs:** the M4 Mac mini, an M2 MacBook Air with a USB-C monitor and charger attached, and M1 Pro MacBook Pros with the lid closed. The release notes say what to do on each.
+- **M4 Pro MacBook Pro:** a restart can hang (4 of about 22 in our lab). Hold the power button until it turns off, then start it again. Deep sleep doesn't work yet on M4 Pro and M4 Max either; the release notes show how to use light sleep.
 - **MacBook Neo on a USB-C monitor or dock that also supplies power:** the Neo may not charge from it (after a re-plug, sometimes after a start), and may then also ignore a charger in its other port. Unplug the monitor or dock and use the charger alone. macOS has the same limit with the monitor we tested.
 - **MacBook Neo with a monitor attached at start-up:** now and then the monitor isn't detected. Unplug its USB-C cable and plug it in again.
 - **M3 Pro MacBook Pro and 15-inch M5 MacBook Air:** turn the speakers on once with `sudo aurora-speaker-upgrade` and a restart.
@@ -35,7 +36,7 @@ The full list with workarounds is in the [release notes](https://github.com/auro
 
 ## Next
 
-Linux 7.4 is on our kernel's main branch and boots on all eight lab Macs. It comes as an update once M4 Pro deep sleep works on it.
+Linux 7.4 is on our kernel's main branch and boots on all eight lab Macs. It comes as an update after Beta 3.
 
 ## Tell us how it goes
 
