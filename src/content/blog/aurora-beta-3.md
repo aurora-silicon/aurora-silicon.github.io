@@ -16,7 +16,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 - **Speakers:** speakerguardd v2 is the only speaker stack, everywhere. Debian and Ubuntu no longer carry the old Asahi speaker graphs. The switch to v2 now works on the second try, and sound no longer goes to an external monitor by default.
 - **MacBook Neo:** every Neo gets sound, microphone and a fast login, also when its light sensor calibration can't be read.
 - **Fixes:** older Electron apps no longer crash, the M1/M2 GPU no longer stalls under heavy compute, Hyprland no longer freezes on M4, Omarchy joins your saved Wi-Fi on first boot, an interrupted disk encryption resumes, and NixOS opens the firewall when you turn on SSH.
-- **Installer:** you can pick the release channel on the first page. Install statistics are optional and off unless you turn them on; you can see the report before it is sent.
+- **Installer:** you can pick the release channel on the first page, and an install continues after a restart. Install statistics are optional and off unless you turn them on; you can see the report before it is sent.
 
 ## Tested on
 
@@ -26,7 +26,6 @@ We are booting every Beta 3 image on our eight lab Macs: M1 Pro, M2 (MacBook Air
 
 The full list with workarounds is in the [release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3). The ones you're most likely to hit:
 
-- **Just set up macOS 27.3 with FileVault?** Restart macOS once before you run the installer, or it can keep asking for your password.
 - **Deep sleep can restart some Macs:** the M4 Mac mini, an M2 MacBook Air with a USB-C monitor and charger attached, and M1 Pro MacBook Pros with the lid closed. The release notes say what to do on each.
 - **M4 Pro MacBook Pro, and probably M5 Pro:** after about five restarts within a few minutes, the Mac can stop on Apple's screen saying macOS needs to be reinstalled. It waits there until you restart it. Don't reinstall or erase anything: hold the power button until it turns off, then start it again.
 - **M4 Pro, M4 Max and the 16-inch M3 Max with 16 CPU cores:** deep sleep doesn't work yet, so the Mac may stay awake with the lid closed. The release notes show how to use light sleep.
