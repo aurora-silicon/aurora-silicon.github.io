@@ -16,7 +16,7 @@ Aurora runs on most Macs with **M1, M2, M3, M4, M5 and M6** chips, and on the **
 - **Graphics:** our own Vulkan 1.4 and OpenGL 4.6 drivers, with hardware ray tracing and mesh shading on most Macs with M3 or newer.
 - **Games and x86 apps:** Steam, Proton and Windows games, sped up by the same processor features Rosetta uses. No virtual machine needed.
 - **Displays:** ProMotion and HDR on MacBook Pro screens, and external monitors over USB-C, Thunderbolt and HDMI, with sound.
-- **A desktop that fits your screen:** Linux knows the exact shape of your screen, and our GNOME top bar wraps neatly around the notch or pill and the rounded corners. Don't want it? `aurora-control notch off` hides it live, `on` brings it back.
+- **A desktop that fits your screen:** Linux knows the exact shape of your screen, and our GNOME top bar wraps neatly around the notch or pill and the rounded corners.
 - **Video:** hardware decoding of H.264, HEVC, VP9, and AV1 where the chip has it, plus hardware encoding and ProRes.
 - **Sleep:** real deep sleep on most Macs, with more to come. A MacBook Neo uses about 0.05 W with the lid closed.
 - **Sound and camera:** speakers with our own protection, microphones, headphones, and the webcam with an on-screen privacy indicator.
