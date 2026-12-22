@@ -29,9 +29,10 @@ The full list with workarounds is in the [release notes](https://github.com/auro
 - **Just set up macOS 27.3 with FileVault?** Restart macOS once before you run the installer, or it can keep asking for your password.
 - **Deep sleep can restart some Macs:** the M4 Mac mini, an M2 MacBook Air with a USB-C monitor and charger attached, and M1 Pro MacBook Pros with the lid closed. The release notes say what to do on each.
 - **M4 Pro MacBook Pro, and probably M5 Pro:** after about five restarts within a few minutes, the Mac can stop on Apple's screen saying macOS needs to be reinstalled. It waits there until you restart it. Don't reinstall or erase anything: hold the power button until it turns off, then start it again.
-- **M3 Max, M4 Pro and M4 Max:** deep sleep doesn't work yet, so the Mac may stay awake with the lid closed. The release notes show how to use light sleep.
+- **M4 Pro, M4 Max and the 16-inch M3 Max with 16 CPU cores:** deep sleep doesn't work yet, so the Mac may stay awake with the lid closed. The release notes show how to use light sleep.
 - **M5 Pro and M5 Max:** after some deep sleeps the screens can stay black, and only a forced shutdown helps. Save your work before you close the lid, or use light sleep.
 - **MacBook Neo on a USB-C monitor or dock that also supplies power:** the Neo may not charge from it (after a re-plug, sometimes after a start), and may then also ignore a charger in its other port. Unplug the monitor or dock and use the charger alone. macOS also didn't charge from the monitor we tested.
+- **MacBook Neo:** ray tracing isn't available in this Beta. Games run without it.
 - **MacBook Neo with a monitor attached at start-up:** now and then the monitor isn't detected. Unplug its USB-C cable and plug it in again.
 - **No sound from the speakers after installing?** Connect to the internet, then restart. The speakers stay off until their protection is set up.
 - **M3 Pro MacBook Pro and 15-inch M5 MacBook Air:** turn the speakers on once with `sudo aurora-speaker-upgrade` and a restart.
