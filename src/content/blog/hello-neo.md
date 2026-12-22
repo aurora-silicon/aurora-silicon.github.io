@@ -1,7 +1,7 @@
 ---
 title: Hello World, Hello Neo ft. Linux
 description: An alpha release of Linux on MacBook Neo, built by the Aurora Silicon and Omarchy Mac teams.
-date: 2026-10-19
+date: 2026-12-21
 authors: [Dj, Ryan Murray]
 ---
 
@@ -13,7 +13,7 @@ We're proud to finally present to you an alpha release of Linux support for MacB
 - Wi-Fi and Bluetooth via a fullmac MediaTek driver (MediaTek being a Neo only/first for Apple Silicon Macs).
 - Touch ID (on models that have it), and yes, it works alongside macOS.
 - Support for both USB3 and USB2 ports, with graceful hotplug support and platform quirk handling.
-- Hardware Video Decoding (via AVD).
+- Hardware Video Decoding (AVD, including AV1) and Encoding (AVE, including ProRes).
 - Deep sleep at about 0.05 W, about 1/28 of the previous draw.
 
 Beyond Neo, for every Mac we support:
@@ -31,7 +31,7 @@ This is only the beginning. Our vision is big and clear. All Macs must run the o
 
 ## Once upon a time...
 
-Funny enough, before we began work on Neo, we were porting NT (more colloquially known as the Windows kernel) to Apple Silicon under the project Aurora Silicon. This is a story (with provenance and attribution) to share for another day. We knew we'd eventually tackle new Macs, but it came sooner rather than later. Ryan[^ryan] got his hands on a new MacBook Neo thanks to a Marketplace deal, and started poking around using m1n1, on top of Yureka's great foundational work[^yuka]. Yureka wrote the initial T8140 support that landed upstream in [m1n1 #572](https://github.com/AsahiLinux/m1n1/pull/572), and a build from that tree was our Stage 1 for most of the bring-up. It was very early at that point - we had single core working, no WFI, no USB (just DebugUSB/KIS for proxy - USB on Neo was a _pain_).
+Funny enough, before we began work on Neo, we were porting NT (more colloquially known as the Windows kernel) to Apple Silicon under the project Aurora Silicon — now [Glass](https://github.com/aurora-silicon/Glass). That's a story (with provenance and attribution) to share for another day. We knew we'd eventually tackle new Macs, but it came sooner rather than later. Ryan[^ryan] got his hands on a new MacBook Neo thanks to a Marketplace deal, and started poking around using m1n1, on top of Yureka's great foundational work[^yuka]. Yureka wrote the initial T8140 support that landed upstream in [m1n1 #572](https://github.com/AsahiLinux/m1n1/pull/572), and a build from that tree was our Stage 1 for most of the bring-up. It was very early at that point - we had single core working, no WFI, no USB (just DebugUSB/KIS for proxy - USB on Neo was a _pain_).
 
 But anything is possible!
 
@@ -77,7 +77,7 @@ At a high level, GPUs run two kinds of jobs: rendering and compute. Both can be 
 
 At this point I knew the kernel driver would look significantly different. Getting basic stuff to render is one thing, but now we have a whole new architecture to implement for render work submission and the whole concurrency/asynchronous submission model needs to be built around it. To make it weirder, compute work is still the classic queue style from M1 / M2 era, but now we need to support both asynchronously!
 
-Compute on Neo was the simpler half, because architecture-wise it looked like what the Asahi GPU driver already does. The structures and ABI had still changed, since we're on a much newer macOS firmware (26.6.2) than M1 (13.5). It's still the same AGX GPU, just a newer generation, so at a higher level a lot of the Asahi GPU driver still applies, such as memory management. But the interface around the actual work submission, and what even runs on the GPU, has changed significantly.
+Compute on Neo was the simpler half, because architecture-wise it looked like what the Asahi GPU driver already does. The structures and ABI had still changed, since we're on a much newer macOS firmware (27.2, up from 26.6.2 when we started) than M1 (13.5). It's still the same AGX GPU, just a newer generation, so at a higher level a lot of the Asahi GPU driver still applies, such as memory management. But the interface around the actual work submission, and what even runs on the GPU, has changed significantly.
 
 Things get simpler with M5 and M6 GPUs, which are entirely on the new architecture for both compute and rendering work (the "SKSM queues", as Apple calls them).
 
@@ -133,13 +133,13 @@ This was the first still with no macOS in the picture at all, straight from m1n1
 
 About a week after we made that call, all of it was working on Linux, with the webcam running at 30 fps.
 
-One of my favorite moments of the whole bring-up was staring at a black screen on the Neo under m1n1 and watching the little camera dot pop up in the top right corner. That's the exclave drawing it itself, straight into a secure layer of the display pipe. On Linux there's no exclave to draw it by design. Staring at black screens and a KIS DebugUSB serial log is good fun, as most of the Linux on Apple Silicon community will likely agree.
+One of my favorite moments of the whole bring-up was staring at a black screen on the Neo under m1n1 and watching the little camera dot pop up in the top right corner. That's the exclave drawing it itself, straight into a secure layer of the display pipe. On Linux there's no exclave to draw it by design (instead, we draw a normal on-screen camera/mic privacy indicator on the desktop). Staring at black screens and a KIS DebugUSB serial log is good fun, as most of the Linux on Apple Silicon community will likely agree.
 
 Speakers needed their own bit of care. On the MacBooks Asahi supports, the amps report back the voltage and current going into each speaker, and speakersafetyd uses those V/I sense lines to keep an eye on how hot the voice coils are getting. Neo's amps (a fixed-gain MAX98360A per channel) don't have those lines at all. macOS gets away with it by running a model on the CPU instead, working out how hot the coils should be from what it's sending them.
 
 So we wrote [speakerguardd](https://github.com/aurora-silicon/speakerguardd), our own speaker protection daemon that does the same on Linux. It reads back the exact audio the amps are being fed and runs it through a thermal model of the coil and magnet, turning the volume down before anything gets too hot. The constants come from the Neo's own speaker tuning, read through Apple's public AudioUnit API. It speaks the same interlock as speakersafetyd, so until it's running the kernel keeps the speakers locked 20 dB below full scale, and if it ever stops they lock again within 250 ms. And for the record, my test song through all of this was La La Land by Bryce Vine (ft. YG).
 
-speakerguardd v2 is already on its way. It's a clean-room take on how macOS protects its speakers, covering all three of Apple's protection models. Every safety value comes from the Mac it runs on, read at install from its device tree, factory calibration and tuning, so we can't go past Apple's limits and we don't redistribute any of Apple's work. If the daemon dies, the kernel pulls the speakers within milliseconds. It goes live on every Mac at once, as soon as testing and validation are complete.
+speakerguardd v2 has since replaced the original daemon. It's a clean-room take on how macOS protects its speakers, covering all three of Apple's protection models. Every safety value comes from the Mac it runs on, read at install from its device tree, factory calibration and tuning, so we can't go past Apple's limits and we don't redistribute any of Apple's work. If the daemon dies, the kernel pulls the speakers within milliseconds, and it now ships across our Macs.
 
 <video src="/blog/macbook-neo/neo_speaker_demo.mp4" poster="/blog/macbook-neo/neo_speaker_demo_poster.webp" controls playsinline preload="metadata" width="960" height="600"></video>
 
@@ -171,7 +171,7 @@ And yes, this is shipping in all devices we will support, not just Neo, includin
 
 There are more applications of this. Not only does legacy or ARM software from other platforms run more seamlessly, with less fragmentation, it also lets ports from, say, other ARM-based handhelds run natively, as has been seen on macOS recently.
 
-Note: It came to my attention _after_ I had developed this feature that Google engineers over at Android had come out with [something similar](https://lpc.events/event/20/contributions/2630/) for per-process page size, coincidentally literally 1-2 days later! But I'm confident what we have here is solid and upstreamable, so an RFC will be posted after more review and testing. Our branch is [up here](https://github.com/aurora-silicon/linux/tree/mm-mixed-userspace-abi).
+Note: It came to my attention _after_ I had developed this feature that Google engineers over at Android had come out with [something similar](https://lpc.events/event/20/contributions/2630/) for per-process page size, coincidentally literally 1-2 days later! But I'm confident what we have here is solid and upstreamable, so an RFC will be posted after more review and testing. It's merged in our main kernel tree now, and the standalone branch is [up here](https://github.com/aurora-silicon/linux/tree/mm-mixed-userspace-abi).
 
 Neo is of course not a gaming device by any means. It doesn't have that many resources, so AAA games won't run that well without lowering resolution to mobile scales, and expect lower FPS as you would on an iPhone. It handles light games really well, even with an external display connected. I played Minecraft at 2K @ 120 Hz output and got a solid 120–150 FPS during gameplay! Just make sure to switch to the native Vulkan renderer :)
 
@@ -185,7 +185,7 @@ Yes, we added hardware ray tracing extensions as well as native mesh shading!
 
 [FEX does an incredible job](https://fex-emu.com/Scourge-of-emulation/). On M1/M2/M3 we're able to enable TSO (Total Store Ordering) which lets FEX do more efficient x86 emulation since memory semantics of x86 are pretty much built into the CPU and just need to be enabled (Rosetta uses it). But since M4, Apple has locked that sysreg. So it's no longer available under raw boot on M4 and later, including A18 Pro. (And as Nick Chan pointed out, Apple Silicon aliases FEAT_LRCPC to the older atomic instructions, so it performs terribly and isn't a viable replacement for hardware TSO.)
 
-But worry not! We're developing [Aura](https://github.com/aurora-silicon/aura), a new boot loader based on m1n1 that can run in normal boot mode. KVM support for Linux guests is still there, and since the virtual FIQ timer register is unlocked, VMs work fine. The HACR bits can be reconfigured too, which fixes Windows VMs that are otherwise broken. Yep, it unlocks ACTLR_EL1 too, which turns on the CPU features Rosetta uses for fast x86 emulation (TSO, APFLG, AFP and PRSV, more on these below) :D
+But worry not! We built [Aura](https://github.com/aurora-silicon/aura), our boot loader based on m1n1 that runs in normal boot mode. KVM support for Linux guests is still there, and since the virtual FIQ timer register is unlocked, VMs work fine. The HACR bits can be reconfigured too, which fixes Windows VMs that are otherwise broken. Yep, it unlocks ACTLR_EL1 too, which turns on the CPU features Rosetta uses for fast x86 emulation (TSO, APFLG, AFP and PRSV, more on these below) :D
 
 Aura actually started on my M5 Pro, where raw boot mode wouldn't let the secondary CPUs run any code at all (Apple has since fixed that in the macOS 27.3 beta, more on that shortly). A normal boot object could start them just fine. This actually solves a lot of problems. Raw boot mode, which Asahi Linux has used for most of its life, has been constantly broken by Apple since M4. Sysreg access is restricted, which not only takes away features but also causes bugs, such as broken virtual timers / PMU in VMs, and Windows VMs being entirely broken. Normal boot has one catch of its own, CTXR, but more on that in a bit.
 
@@ -274,15 +274,15 @@ Moreover, our Vulkan driver works really well on base M5, M5 Max and M5 Ultra to
 
 A lot has moved since we started writing this.
 
-Ryan is porting macOS's speaker tuning, built on Saku's[^saku] proof-of-concept scripts, so Linux sounds like macOS too and new Macs get protected speakers on day one.
+Ryan ported macOS's speaker tuning on top of Saku's[^saku] proof-of-concept scripts into speakerguardd v2, so Linux sounds like macOS too and new Macs get protected speakers on day one.
 
-Ryan brought the Neural Engine up on our machines, building on Joshua Warren's[^joshua] driver, and is putting it to work on webcam denoising, background blur and Center Stage style framing, mic noise suppression, and local live captions.
+Ryan brought the Neural Engine up across M1 through M6 and Neo, building on Joshua Warren's[^joshua] driver, and shipped [camera-denoise](https://github.com/aurora-silicon/camera-denoise) (matching macOS's temporal + low-light webcam denoising), with background blur, Center Stage framing, mic noise suppression, and local live captions in progress. On top of that, Bartosz (niteria)[^niteria] built [vane](https://github.com/aurora-silicon/vane), a formally verified Lean 4 compiler and runner for the Apple Neural Engine on Linux.
 
-All of the M5 work builds on Dj's[^dj] groundwork on M5 Pro. Thomas Glanzmann (sithglan)[^sithglan] has the MacBook Air M5, Erik[^erik] the M5 Max MacBook Pro, and Jeff[^jq] with Erik the M5 Ultra Mac Studio. Miguel (Ace)[^ace] wrote the first Mac mini M6 GPU backend.
+All of the M5 work builds on Dj's[^dj] groundwork on M5 Pro. Thomas Glanzmann (sithglan)[^sithglan] has the MacBook Air M5 and Mac mini M6, Erik[^erik] the M5 Max MacBook Pro, and Jeff[^jq] with Erik the M5 Ultra Mac Studio. Miguel (Ace)[^ace] wrote the first Mac mini M6 GPU backend — and the Mac mini M6 is now installer-tested with working GPU, ray tracing, ANE, video decode/encode, Bluetooth, and SEP. The OLED M5 Pro MacBook Pro is also up with HDR, VRR, touchscreen, and GPU neural accelerators.
 
 The M4 Pro MacBook Pro runs our kernel daily. Jonathan Goyvaerts[^jonathan] started it, and he and Ryan are taking it much further, for example refining, polishing and adding features such as working HDR and VRR on internal and external panels. Jonathan also has D3D12 fixes for vkd3d-proton and compile fixes from games like Astro Bot and Diablo IV. AxxzyWasTaken[^axxzy] has been testing and improving gaming on M4 Max and Erik is working on M3 Pro MacBook Pro and M4 MacBook Air, while Justin Pfister[^jjrpf] and Satya[^satchlj] are working on M2 and M3.
 
-On Neo, hardware video encoding is in and the thermal framework now follows macOS's policy. Deep sleep made it in just in time, more on that next. Ryan is working on a big Touch ID rework, starting with multi-user support. Fedora, Arch Linux ARM and NixOS are moving to one unified kernel. Fedora 45 packages are live, and Michal[^michal] is getting NixOS 26.11 ready.
+On Neo, hardware video encoding, AV1, and ProRes are in and the thermal framework follows macOS's policy. Deep sleep made it in just in time, more on that next. SEP and Touch ID work across the lineup (including multi-user support, LUKS disk unlock, and Passkeys), and Thunderbolt/USB4 PCIe tunneling and eGPUs are working too. Fedora, Arch Linux ARM, Debian, and NixOS (with Michal[^michal] maintaining NixOS, and Ubuntu on the way) all share our unified kernel and installer, with live binary packages. Beyond Linux, we've also started open-sourcing pieces like a Rust [APFS kernel driver](https://github.com/aurora-silicon/apfs) and [isim](https://github.com/aurora-silicon/isim) for running Apple's iOS Simulator natively on arm64 Linux.
 
 ## One more thing...
 
@@ -312,7 +312,7 @@ I was stuck there for some time until I realized one thing: when committing slee
 
 Essentially, most of the things which can be powered off, go off. What needs to stay awake are explicitly AON domains so we don't touch them. A lot of coprocessors like MTP (which can wake the AP), AOP, etc. are always on, and some USB domains with an `_AON` suffix stay on for purposes like wake from USB.
 
-Now clearly, macOS knows how to program its sleep. The only difference is the hypervisor here. It had something to do with Aura not power gating the boot core, and keeping the DebugUSB link on, which makes AON panic and think the system is in an inconsistent state. The sleep engine program which you can read from NUB SRAM is tiny and predictable. It has a couple of endless waits, and if the program doesn't end, that's what makes AON panic. That's the 5 second reset. Trapping too much to trace could make the 5 s timeout hit on macOS because the sleep commit was too slow, but it's possible to just not arm that watchdog entirely.
+Now clearly, macOS knows how to program its sleep. The only difference is the hypervisor here. It had something to do with Aura not power gating the boot core, and keeping the DebugUSB link on, which makes AON panic and think the system is in an inconsistent state. The sleep engine program which you can read from NUB SRAM is tiny and predictable. It has a couple of endless waits, and if the program doesn't end, that's what makes AON panic. That's the 5 s reset. Trapping too much to trace could make the 5 s timeout hit on macOS because the sleep commit was too slow, but it's possible to just not arm that watchdog entirely.
 
 After fixing those, macOS gets into sleep. But it doesn't wake up, great. Fortunately, it puts together some nice panic reports for us telling us what exactly broke! The very first one was a Secure Kernel state corruption, which turned out to be, again, the hypervisor just not saving the state of the register banks it maintains for each world, XNU / SPTM / TXM, so it caused some state loss. A couple more fixes like that later, and wow, macOS can sleep under the hypervisor! And when it wakes, Aura's debug link comes right back on letting us trace the wake sequence as well.
 
@@ -322,11 +322,11 @@ Now that we could trace what macOS does to commit sleep and to wake, we could im
 
 How did I automate most of this? `sudo pmset relative wake 10 && pmset sleepnow`! This lets you schedule a wakeup in X seconds (X = 10) and make the system sleep, on macOS. Under the hood, it writes to the PMIC, so by tracing the PMIC, I figured out how to replicate it on Linux as well. There are some other useful pmset options, like disabling Wi-Fi wake, to get clean, interruption-free measurements.
 
-There were some painful things when doing bring-up on the Linux side. At first the ANS (NVMe controller) firmware would not talk, but that was because of missing GPIO state save/restore across suspend. Then it wouldn't train PCIe links due to, again, state not being restored. Debugging the vague silent errors or errors that make no sense in firmware was tricky. Another interesting bit here is that sleeping PMP or `gfx`/`gfx1` is a one-shot thing and they never come back until a full SoC power reset that PMIC does on deep suspend. But I think this might be a way to improve GPU iteration times too, if GFX firmware crashes, could we just sleep and wake to fresh GFX? Not sure, maybe.
+There were some painful things when doing bring-up on the Linux side. At first the ANS (NVMe controller) firmware would not talk, but that was because of missing GPIO state save/restore across suspend. Then it wouldn't train PCIe links due to, again, state not being restored. Debugging the vague silent errors or errors that make no sense in firmware was tricky. Another interesting bit here is that sleeping PMP or `gfx`/`gfx1` is a one-shot thing and they never come back until a full SoC power reset that the PMIC does on deep suspend. But I think this might be a way to improve GPU iteration times too, if GFX firmware crashes, could we just sleep and wake to fresh GFX? Not sure, maybe.
 
 Neo now averages 0.05 W in sleep, down from 1.4 W, about 1/28 of the previous draw. Yeah, that's a pretty damn big difference and a huge deciding factor whether you would ever put Linux on your MacBook or not.
 
-Deep sleep ships on day one, in this release. It runs on Aura, since raw boot keeps the sysreg it needs locked (on M1–M3 it doesn't, so nothing ever stood in the way there). Thanks to Bartosz[^niteria] and Axxzy[^axxzy], it has been ported to the M4 series and verified to work on M4, M4 Pro and M4 Max. I've also managed to make it work across M5 Macs.
+Deep sleep ships on day one, in this release. It runs on Aura, since raw boot keeps the sysreg it needs locked (on M1–M3 it doesn't, so nothing ever stood in the way there). Thanks to Bartosz[^niteria] and Axxzy[^axxzy], it has been ported to the M4 series and verified to work on M4, M4 Pro and M4 Max, and it has since been brought up across M1, M2, M3, and M5 Macs as well.
 
 ## That's a wrap (for now)
 
@@ -376,4 +376,4 @@ More to come!
 [^michal]: Michal S., mchalunderscore.
 [^saku]: Saku, whose proof-of-concept scripts are the basis of our speaker tuning extraction.
 [^nick]: Nick Chan ([asdfugil](https://github.com/asdfugil) on GitHub), who shared Apple Silicon hardware facts (without looking at our code) around per-process page sizes, Rosetta CPU features, system registers, FEAT_LRCPC behavior, and virtualizing SPTM via nested virtualization.
-[^gpubench]: Benchmarks and results will be published in [aurora-silicon/gpubench](https://github.com/aurora-silicon/gpubench).
+[^gpubench]: Benchmarks and results are published in [aurora-silicon/gpubench](https://github.com/aurora-silicon/gpubench).

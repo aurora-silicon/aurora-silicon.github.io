@@ -35,7 +35,7 @@ Neo bring-up builds on work from these contributors and source lineages:
 - **Miyako Yakota:** Neo Linux payload and SMP work in [m1n1](https://github.com/MiyakoYakota/m1n1).
 - **Dhinak G:** AEA and WKMS reference work for modern IPSW disk images in [aeota](https://github.com/dhinakg/aeota).
 - **rafalh:** the [rust-fatfs](https://github.com/rafalh/rust-fatfs) filesystem crate carried in the m1n1 source lineage.
-- **Cody Ho:** SPTM and hypervisor research, including [Apple Silicon reverse-engineering notes](https://github.com/ADevWithAnIdea/apple-silicon-re) and [m1n1 work](https://github.com/AsahiLinux/m1n1/pull/622).
+- **Cody Ho:** SPTM and hypervisor research, including [Apple Silicon reverse-engineering notes](https://github.com/ADevWithAnIdea/apple-silicon-re) and m1n1 #622.
 
 The [MacBook Neo release article](/blog/hello-neo/) includes the bring-up story and individual contributor credits.
 
