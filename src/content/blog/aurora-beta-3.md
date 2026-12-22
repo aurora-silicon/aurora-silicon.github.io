@@ -14,7 +14,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 - **Ubuntu is on the Beta channel,** in GNOME and Minimal, next to Fedora, Arch Linux ARM, Debian and NixOS (each in KDE, GNOME and Minimal) and Omarchy.
 - **Graphics:** new Mesa on every distribution. It fixes the M6 Mac mini's texture corruption and a ray tracing crash on M3, and Flatpak apps now use the system's GPU driver. Our own GPU kernel driver, drm/aurora, runs M3 and newer. Its M1 and M2 support is merged too: it fails no conformance test the Asahi driver passes and is about twice as fast in our benchmarks. On M1 and M2 it is opt-in for now and becomes the default in a later update.
 - **Speakers:** speakerguardd v2 is the only speaker stack, everywhere. Debian and Ubuntu no longer carry the old Asahi speaker graphs. The switch to v2 now works on the second try, and sound no longer goes to an external monitor by default.
-- **MacBook Neo:** with the default driver, USB-C monitors no longer refuse the desktop's frames, and every Neo gets sound, microphone and a fast login, also when its light sensor calibration can't be read.
+- **MacBook Neo:** every Neo gets sound, microphone and a fast login, also when its light sensor calibration can't be read.
 - **Fixes:** older Electron apps no longer crash, the M1/M2 GPU no longer stalls under heavy compute, Hyprland no longer freezes on M4, Omarchy joins your saved Wi-Fi on first boot, an interrupted disk encryption resumes, and NixOS opens the firewall when you turn on SSH.
 - **Installer:** you can pick the release channel on the first page. Install statistics are optional and off unless you turn them on; you can see the report before it is sent.
 
