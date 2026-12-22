@@ -29,7 +29,7 @@ Our team has put in a huge amount of work, going from zero to 100% (and possibly
 
 This is only the beginning. Our vision is big and clear. All Macs must run the operating system of your choice, and with full support for the hardware it has, exceeding wherever possible the native experience. We're also doing work on making gaming on Apple Silicon hardware better. Want to try it right away? Back up your Mac, then grab the installer from [aurorasilicon.org](https://aurorasilicon.org). Otherwise, keep reading. You're in for a whole lot of fun!
 
-**Keep an eye out for our official beta announcement in the coming days.**
+**Keep an eye out for our official beta announcement in the coming days.** On M2 Pro, M2 Max and M2 Ultra, new installs are paused until then.
 
 ## Once upon a time...
 
