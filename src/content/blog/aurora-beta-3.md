@@ -16,7 +16,7 @@ Aurora Beta 3 is out. Download the installer from [aurorasilicon.org](https://au
 - **Speakers:** speakerguardd v2 is the only speaker stack, everywhere. Debian and Ubuntu no longer carry the old Asahi speaker graphs. The switch to v2 now works on the second try, and sound no longer goes to an external monitor by default.
 - **MacBook Neo:** every Neo gets sound, microphone and a fast login, also when its light sensor calibration can't be read.
 - **Fixes:** older Electron apps no longer crash, the M1/M2 GPU no longer stalls under heavy compute, Hyprland no longer freezes on M4, Omarchy joins your saved Wi-Fi on first boot, an interrupted disk encryption resumes, and NixOS opens the firewall when you turn on SSH.
-- **Installer:** you can pick the release channel on the first page, and an install continues after a restart. Install statistics are optional and off unless you turn them on; you can see the report before it is sent.
+- **Installer:** you can pick the release channel on the first page, and an install continues after a restart. Install statistics are optional and off unless you turn them on. Only the macOS installer sends them, and you can see the report first.
 
 ## Tested on
 
