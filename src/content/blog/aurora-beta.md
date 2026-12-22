@@ -1,0 +1,58 @@
+---
+title: "The Aurora Beta is here"
+description: Linux for Apple silicon Macs, from M1 to M6 and the MacBook Neo, with the distribution you like.
+date: 2026-12-22
+authors: [Ryan Murray]
+---
+
+**The Aurora Beta is open to everyone.** Aurora brings Linux to Apple silicon Macs, and today you can install it on yours. It sits next to macOS, so you keep both.
+
+## Your Mac
+
+Aurora runs on Macs with **M1, M2, M3, M4, M5 and M6** chips, and on the **MacBook Neo**. You need macOS 27.2 or later. The [hardware validation board](https://github.com/aurora-silicon/hardware-validation) shows what works on each model. Some models have hardly been tested yet, so check yours first.
+
+## What works
+
+- **Graphics:** our own Vulkan 1.4 and OpenGL 4.6 drivers, with hardware ray tracing and mesh shading on most Macs with M3 or newer.
+- **Games and x86 apps:** Steam, Proton and Windows games, sped up by the same processor features Rosetta uses. No virtual machine needed.
+- **Displays:** ProMotion on the MacBook Pros that have it, HDR on the built-in screen of MacBook Pros with M3 or newer, and external monitors over USB-C, Thunderbolt and HDMI, with sound.
+- **Video:** hardware decoding of H.264, HEVC, VP9, and AV1 where the chip has it, plus hardware encoding and ProRes.
+- **Sleep:** real deep sleep on most Macs, though not yet on M4 Pro and M4 Max. A MacBook Neo uses about 0.06 W with the lid closed.
+- **Sound and camera:** speakers with our own protection, microphones, headphones, and the webcam with an on-screen privacy indicator.
+- **Touch ID and the Secure Enclave,** side by side with macOS.
+- **Neural Engine,** for on-device machine learning.
+- **Thunderbolt and USB4:** docks, fast drives and, on some Macs, external graphics cards.
+- **The everyday things:** Wi-Fi, Bluetooth, USB, SD cards, charging, battery limits, keyboard backlight and the trackpad.
+
+## Pick your Linux
+
+| Distribution | Desktops |
+| --- | --- |
+| **Omarchy** | Hyprland |
+| **Fedora** | GNOME, KDE Plasma, minimal |
+| **Arch Linux ARM** | GNOME, KDE Plasma, minimal |
+| **Debian** | GNOME, KDE Plasma, minimal |
+| **NixOS** | GNOME, KDE Plasma, minimal |
+| **Ubuntu-based** | GNOME, minimal |
+
+They all share one kernel, so your Mac's hardware works nearly the same whichever you choose. **Omarchy** is our flagship, made together with the Omarchy team.
+
+## Get it
+
+- **New to Aurora:** back up your Mac, download the installer from [aurorasilicon.org](https://aurorasilicon.org/download) and open it in macOS.
+- **Coming from Asahi Linux:** you don't need to reinstall. [One command moves you to Aurora](https://aurorasilicon.org/download), and tells you if your boot loader needs one more step.
+- **Already on Aurora:** update your packages.
+
+**It's a beta, so save often, especially before you close the lid.** The [known issues](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3) list what to expect on each Mac. New builds will follow throughout the beta.
+
+## Join in
+
+Tell us how it runs on [Discord](https://discord.gg/DXmsSSc5aY) or [r/AuroraSilicon](https://www.reddit.com/r/AuroraSilicon), report bugs on [GitHub](https://github.com/aurora-silicon), and add your Mac to the [validation board](https://github.com/aurora-silicon/hardware-validation/blob/main/CONTRIBUTING.md). If you'd like to support the work, we're on [Open Collective](https://opencollective.com/aurora-silicon).
+
+Thank you to everyone who has written code, tested, and reported bugs, to David and the Omarchy team, and to the Asahi Linux project, whose work Aurora is built on.
+
+Want the story behind it? Read [Hello World, Hello Neo](https://aurorasilicon.org/blog/hello-neo).
+
+Ryan
+
+<sub>The Ubuntu-based edition is not provided or endorsed by Canonical. Ubuntu is a registered trademark of Canonical Ltd.</sub>
