@@ -1,9 +1,9 @@
 ---
 title: Troubleshooting
-description: Known Aurora Beta 2 problems, what you may notice, and what to do about them.
+description: Known Aurora Beta 3 problems, what you may notice, and what to do about them.
 ---
 
-These are known problems in Aurora Beta 2, with a workaround for each. The release notes list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
+These are known problems in Aurora Beta 3, with a workaround for each. The [Beta 3 release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3) list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
 
 ## The Mac starts the wrong installation or seems stuck at startup
 
@@ -33,29 +33,11 @@ These are known problems in Aurora Beta 2, with a workaround for each. The relea
 
 **What you may notice:** the battery shows "Not charging" and slowly runs down, although the monitor or dock is connected. This can happen after you plug it back in, and sometimes after a start. The Mac may then also ignore a charger in the other port.
 
-**What to do:** unplug the monitor or dock and use the charger alone. Check that the battery shows "Charging". Restarting with the dock attached sometimes helps, but not reliably.
+**What to do:** unplug the monitor or dock and use the charger alone. Check that the battery shows "Charging". If you only have the monitor, shut the Mac down and start it again. That works more often than a restart.
 
 macOS also failed to charge from the monitor we tested.
 
 **Tracker:** [linux#7091](https://github.com/aurora-silicon/linux/issues/7091)
-
-## Debian: "Disk Capacity: Unknown" in GNOME Settings
-
-**Affected:** Debian installations with GNOME. Other distributions are not affected.
-
-**What you may notice:** the About page in GNOME Settings shows "Disk Capacity: Unknown".
-
-**Why:** the UDisks version in the Debian images reports the size of the Mac's internal SSD as 0. Only the displayed value is wrong: the disk and your files are fine.
-
-**What to do:** nothing is needed. The fix is a rebuilt `udisks2` package (`2.11.2-1+aurora2`) that arrives with your normal updates once it is published. To see which version you have:
-
-```sh
-apt policy udisks2
-```
-
-Versions `2.11.2-1+aurora2` and `2.12.0` or later report the correct capacity.
-
-**Tracker:** [debian-aurora#259](https://github.com/aurora-silicon/debian-aurora/pull/259)
 
 ## External GPU: sleep and unplugging
 
