@@ -171,7 +171,7 @@ const iconNames = [...new Set(devices.flatMap(device => getGroups(device).flatMa
     const installer = document.querySelector<HTMLElement>('[data-installer-status]')!;
     installer.textContent = installerLabel(selected);
     installer.classList.toggle('is-tested', Boolean(selected.installerTested));
-    installer.title = selected.installerTested ? 'The Aurora installer has been tested on this Mac.' : 'The Aurora installer has not been tested on this Mac yet.';
+    installer.title = selected.installerTested ? 'The Aurora installer has been tested on this Mac.' : 'No installer test is recorded here for this Mac.';
     document.querySelector<HTMLAnchorElement>('[data-hardware-link]')!.href = getBoardUrl(selected);
     const summary = getSummary(selected);
     document.querySelector<HTMLElement>('[data-support-summary]')!.textContent = summary.recorded
