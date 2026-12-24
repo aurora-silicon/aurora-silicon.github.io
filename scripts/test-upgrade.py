@@ -534,7 +534,6 @@ class DetectSystemAndDryRun(unittest.TestCase):
 
         for label, extra in (
             ('plain-alarm', dict(pacman_pkgs=['base'], pacman_conf='[options]\n[core]\n', expect='Asahi Arch Linux ARM')),
-            ('aurora-image', dict(pacman_pkgs=['linux-aurora'], pacman_conf='[options]\n[aurora]\n[core]\n', extra_files={'image-layout': 'v1\n'}, expect='sudo pacman -Syu')),
             ('custom-pin', dict(pacman_pkgs=['asahi-meta', 'linux-asahi'], pacman_conf='[options]\n[asahi-alarm]\n[core]\n', extra_files={'update-m1n1.default': 'M1N1=/custom/m1n1.bin\n'}, expect='sets its own Stage 2')),
             ('pacman-lock', dict(pacman_pkgs=['asahi-meta', 'linux-asahi'], pacman_conf='[options]\n[asahi-alarm]\n[core]\n', extra_files={'db.lck': ''}, expect='pacman is running')),
         ):
@@ -1094,6 +1093,437 @@ class StubHandoffTests(unittest.TestCase):
     def test_wording_uses_upgrade_never_convert(self):
         text = SCRIPT.read_text()
         self.assertIsNone(re.search(r'\bconvert(?:s|ed|ing)?\b|\bconversion\b', text, re.IGNORECASE))
+
+
+def run_alarm_shell(tmp, body, *, pacman_script='', extra_bins=None, tools=()):
+    """Run upgrade.sh's functions with PATH doubles; return CompletedProcess."""
+    bin_dir = tmp / 'bin'
+    bin_dir.mkdir(exist_ok=True)
+    for tool in ('awk', 'cat', 'cp', 'cut', 'find', 'grep', 'mktemp', 'printf', 'rm', 'sed', 'test', 'tr') + tuple(tools):
+        found = subprocess.run(['which', tool], capture_output=True, text=True).stdout.strip()
+        if found and not (bin_dir / tool).exists():
+            (bin_dir / tool).symlink_to(found)
+    (tmp / 'calls.log').touch()
+    write_exec(bin_dir / 'pacman', pacman_script or 'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+    for name in ('pacman-key', 'mkinitcpio', 'grub-install', 'grub-mkconfig', 'limine-update', 'systemctl'):
+        write_exec(bin_dir / name, f'printf "{name} %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+    write_exec(bin_dir / 'curl', 'printf "FAKEKEY\\n" > "$3"\n')
+    for name, script in (extra_bins or {}).items():
+        write_exec(bin_dir / name, script)
+    env = {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp), 'HOME': str(tmp)}
+    return subprocess.run(['/bin/sh', '-c', script_body() + '\nSUDO=\n' + body], env=env, capture_output=True, text=True)
+
+
+class AuroraAlarmAndOmarchySources(unittest.TestCase):
+    """Older Aurora ALARM / Aurora Omarchy installs and Omarchy Mac take the upgrade path (G2, G3)."""
+
+    def detect(self, os_release, **kw):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        setup, env = make_system_fixture(
+            tmp, os_release=os_release, has_dnf=False, has_rpm=False, has_pacman=True,
+            chosen={'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2'}, **kw)
+        return subprocess.run(
+            ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+            env=env, capture_output=True, text=True)
+
+    def test_older_aurora_alarm_image_is_upgraded_not_refused(self):
+        r = self.detect(
+            'NAME="Arch Linux ARM"\nID=archarm\nPRETTY_NAME="Arch Linux ARM"\n',
+            pacman_pkgs=['linux-aurora', 'aura', 'base'],
+            pacman_conf='[options]\n\n[aurora]\nServer = https://aurorasilicon.org/alarm-aurora/testing/aarch64\n\n[core]\n',
+            extra_files={'image-layout': 'v1\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: aurora-alarm', r.stdout)
+        self.assertNotIn('sudo pacman -Syu', r.stdout + r.stderr)
+        self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+
+    def test_aurora_omarchy_and_omarchy_mac_are_detected(self):
+        omarchy = 'NAME="Omarchy"\nPRETTY_NAME="Omarchy"\nID=omarchy\nID_LIKE=arch\n'
+        r = self.detect(
+            omarchy, pacman_pkgs=['linux-aurora', 'omarchy'],
+            pacman_conf='[options]\n[aurora]\nServer = https://aurorasilicon.org/alarm-aurora/testing/aarch64\n[omarchy-aurora]\n[omarchy]\n[asahi-alarm]\n[core]\n',
+            extra_files={'image-layout': 'v1\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: aurora-omarchy (Omarchy)', r.stdout)
+
+        r = self.detect(
+            omarchy, pacman_pkgs=['linux-asahi', 'asahi-meta', 'omarchy', 'omarchy-mac'],
+            pacman_conf='[options]\n[omarchy]\n[asahi-alarm]\n[core]\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: asahi-omarchy (Omarchy)', r.stdout)
+
+        r = self.detect(omarchy, pacman_pkgs=['omarchy'], pacman_conf='[options]\n[omarchy]\n[core]\n')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('Asahi Arch Linux ARM', r.stderr)
+
+    def test_existing_aurora_section_moves_ahead_of_every_repository(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text(
+            '[options]\nHoldPkg = pacman glibc\nIgnorePkg = foo\n\n'
+            '[omarchy]\nSigLevel = Required DatabaseOptional\nServer = https://pkgs.omarchy.org/edge/aarch64\n\n'
+            '[asahi-alarm]\nServer = https://github.com/asahi-alarm/asahi-alarm/releases/download/$arch\n\n'
+            '[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n'
+            '[aurora]\nSigLevel = Required DatabaseRequired\nServer = https://aurorasilicon.org/alarm-aurora/testing/aarch64\n\n'
+            '# local comment\n#[custom]\n')
+        body = f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-omarchy\nadd_alarm_repository >/dev/null\ncp "{pconf}" "{tmp}/first"\nadd_alarm_repository >/dev/null\n'
+        r = run_alarm_shell(tmp, body)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = pconf.read_text()
+        self.assertEqual(text, (tmp / 'first').read_text(), 'second run must not change pacman.conf')
+        sections = re.findall(r'^\[([^\]]+)\]$', text, re.M)
+        self.assertEqual(sections, ['options', 'aurora', 'omarchy-aurora', 'omarchy', 'asahi-alarm', 'core', 'extra'])
+        self.assertEqual(text.count('Server = https://aurorasilicon.org/alarm-aurora/testing/aarch64'), 1)
+        self.assertIn('[omarchy-aurora]\nSigLevel = Required DatabaseRequired\nServer = https://aurorasilicon.org/omarchy-aurora/testing/aarch64\n', text)
+        self.assertIn('IgnorePkg = foo', text)
+        self.assertTrue(text.rstrip().endswith('# local comment\n#[custom]'))
+
+    def test_foreign_aurora_server_is_replaced_and_plain_alarm_gets_no_omarchy_repo(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n\n[core]\nInclude = m\n\n[aurora]\nServer = https://example.invalid/old\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-alarm\nadd_alarm_repository >/dev/null\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = pconf.read_text()
+        self.assertNotIn('example.invalid', text)
+        self.assertNotIn('omarchy', text)
+        self.assertLess(text.index('[aurora]'), text.index('[core]'))
+
+    def test_stock_builds_newer_than_aurora_forks_are_replaced(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n[aurora]\n[omarchy-aurora]\n[omarchy]\n[core]\n')
+        pacman = (
+            'case "$1 $2" in\n'
+            '"-Sl aurora") printf "aurora pipewire 1:1.4.9-1.1 [installed: 1:1.5.0-1]\\n'
+            'aurora mesa-aurora 26.0-1 [installed]\\naurora udisks2 2.11-1.2 [installed: 2.11.1-1]\\naurora aura 1.0-1\\n" ;;\n'
+            '"-Sl omarchy-aurora") printf "omarchy-aurora omarchy 4.6.1-1.182 [installed: 4.7.0-1]\\n" ;;\n'
+            '*) printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log" ;;\n'
+            'esac\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nreinstall_aurora_forks >/dev/null\n', pacman_script=pacman)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((tmp / 'calls.log').read_text().strip(),
+                         'pacman -S --noconfirm --ask=4 aurora/pipewire aurora/udisks2 omarchy-aurora/omarchy')
+
+    def test_asahi_metapackages_are_removed_before_the_swap(self):
+        # Real asahi-base 2026-12-18: asahi-meta requires asahi-fwextract, which
+        # Aurora's packages conflict with -> "could not satisfy dependencies".
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (tmp / 'installed').write_text('asahi-meta\nasahi-fwextract\nlinux-asahi\n')
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n[aurora]\n[asahi-alarm]\n[core]\n')
+        pacman = (
+            'if [ "$1" = -Q ]; then grep -qx "$2" "$TEST_ROOT/installed"; exit $?; fi\n'
+            'if [ "$1" = -Qlq ] || [ "$1" = -Sl ]; then exit 0; fi\n'
+            'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=asahi-alarm\nswitch_alarm_packages >/dev/null\n', pacman_script=pacman)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (tmp / 'calls.log').read_text().splitlines()
+        self.assertEqual(calls[0], 'pacman -R --noconfirm asahi-meta')
+        self.assertTrue(calls[1].startswith('pacman -Syu --noconfirm --needed --ask=4 '))
+
+    def test_foreign_stage2_is_replaced_once_with_allow_downgrade(self):
+        # Real asahi-base: update-aura holds Asahi's Stage 2 ("the U-Boot in
+        # m1n1/boot.bin (2026.07) is of unknown source ... --allow-downgrade").
+        # Shared Stage 2 path (Fedora, Debian and ALARM alike), decided from
+        # the bytes: live == *.pre-aurora and that copy has no ##aura_ver##.
+        asahi = b'm1n1 ##m1n1_ver##v1.4.21 u-boot 2026.07'
+        aura = b'aura ##aura_ver##v1.0.0b18 u-boot 2026.07'
+        for distro, origin, live, backup, expect in (
+            ('alarm', 'asahi-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('alarm', 'gravity-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('fedora', 'asahi-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('fedora', 'gravity-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('debian', 'asahi-debian', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('debian', 'gravity-debian', asahi, asahi, 'update-aura --allow-downgrade'),
+            # rerun after an interrupted run: [aurora] + linux-aurora already
+            # there, so the source reads aurora-*, but the Stage 2 is Asahi's
+            ('alarm', 'aurora-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('fedora', 'aurora-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('debian', 'aurora-debian', asahi, asahi, 'update-aura --allow-downgrade'),
+            # already moved: live is Aurora's
+            ('alarm', 'asahi-alarm', aura, asahi, 'update-aura'),
+            ('debian', 'asahi-debian', aura, asahi, 'update-aura'),
+            # an Aurora install's own Stage 2 is never forced
+            ('alarm', 'aurora-alarm', aura, aura, 'update-aura'),
+            ('fedora', 'aurora-fedora', aura, aura, 'update-aura'),
+            ('debian', 'aurora-debian', aura, aura, 'update-aura'),
+        ):
+            with self.subTest(origin=origin, live=live[:4], backup=backup[:4]):
+                tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+                (tmp / 'boot.bin').write_bytes(live)
+                (tmp / 'boot.bin.pre-aurora').write_bytes(backup)
+                origin_file = tmp / 'state' / 'upgrade-origin'
+                body = (f'UPGRADE_ORIGIN="{origin_file}"\nDISTRO={distro}\nSOURCE={origin}\nrecord_upgrade_origin\n'
+                        f'SOURCE=aurora-{distro}\nrecord_upgrade_origin\n'
+                        f'STAGE2="{tmp}/boot.bin"\nBACKUP="{tmp}/boot.bin.pre-aurora"\nrun_stage2_updater\n')
+                r = run_alarm_shell(tmp, body, extra_bins={'update-aura': 'printf "update-aura %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'},
+                                    tools=('cmp', 'mkdir', 'tee'))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((tmp / 'calls.log').read_text().strip(), expect)
+                self.assertEqual(origin_file.read_text(), origin + '\n', 'the first origin is never overwritten')
+
+    def test_aurora_section_using_include_keeps_its_mirrorlist(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n\n[core]\nInclude = m\n\n[aurora]\nSigLevel = Required DatabaseRequired\nInclude = /etc/pacman.d/aurora-mirrorlist\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-alarm\nadd_alarm_repository >/dev/null\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = pconf.read_text()
+        self.assertIn('[aurora]\nSigLevel = Required DatabaseRequired\nInclude = /etc/pacman.d/aurora-mirrorlist\n', text)
+        self.assertNotIn('testing/aarch64', text)
+        self.assertLess(text.index('[aurora]'), text.index('[core]'))
+    def test_omarchy_shadowing_packages_never_fight_aurora_ones(self):
+        # Real Aurora Omarchy 2026-11-18: omarchy/aurora-scripts and
+        # aurora/update-aura both replace asahi-scripts -> "unresolvable
+        # package conflicts". With [omarchy] configured it is ignored.
+        for conf, expect in (('[options]\n[aurora]\n[omarchy-aurora]\n[omarchy]\n[core]\n', True),
+                             ('[options]\n[aurora]\n[asahi-alarm]\n[core]\n', False)):
+            with self.subTest(omarchy=expect):
+                tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+                pconf = tmp / 'pacman.conf'
+                pconf.write_text(conf)
+                pacman = ('if [ "$1" = -Q ] || [ "$1" = -Qlq ] || [ "$1" = -Sl ]; then exit 1; fi\n'
+                          'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+                r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-omarchy\nswitch_alarm_packages >/dev/null\n', pacman_script=pacman)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                syu = [c for c in (tmp / 'calls.log').read_text().splitlines() if c.startswith('pacman -Syu')][0]
+                self.assertEqual('--ignore aurora-scripts,speakerguardd' in syu, expect, syu)
+
+    def test_legacy_speaker_daemons_are_removed_after_the_swap(self):
+        # Real Aurora Omarchy 2026-11-18: [omarchy] upgraded speakersafetyd to
+        # 3.0.0, which aurora-audio does not replace; SGV2 is the only stack.
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (tmp / 'installed').write_text('speakersafetyd\nspeakerguardd-v2\n')
+        pacman = ('if [ "$1" = -Q ]; then grep -qx "$2" "$TEST_ROOT/installed"; exit $?; fi\n'
+                  'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+        r = run_alarm_shell(tmp, 'remove_legacy_speaker_daemons >/dev/null\nremove_legacy_speaker_daemons >/dev/null\n', pacman_script=pacman)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (tmp / 'calls.log').read_text()
+        self.assertIn('systemctl disable --now speakersafetyd.service', calls)
+        self.assertIn('pacman -Rns --noconfirm speakersafetyd\n', calls)
+        self.assertNotIn('speakerguardd-v2', calls)
+
+    def boot_chain(self, *, source, esp_files, limine_update=False):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        esp = tmp / 'esp'
+        boot = tmp / 'boot'
+        (boot / 'grub').mkdir(parents=True)
+        (boot / 'grub' / 'grub.cfg').write_text('old\n')
+        (boot / 'vmlinuz-linux-aurora').write_text('k')
+        (boot / 'initramfs-linux-aurora.img').write_text('i')
+        for rel, content in esp_files.items():
+            f = esp / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(content)
+        upd = tmp / 'aurora-limine-update'
+        if limine_update:
+            write_exec(upd, 'printf "aurora-limine-update\\n" >> "$TEST_ROOT/calls.log"\n'
+                       f'printf "/Aurora/limine/linux-aurora/linux.efi\\n" > "{esp}/limine.conf"\n')
+        pacman = 'if [ "$1" = -Q ]; then [ "$2" = linux-aurora ] || exit 1; echo "linux-aurora 7.3.0-1"; exit 0; fi\n'
+        mkconfig = f'printf "grub-mkconfig %s\\n" "$*" >> "$TEST_ROOT/calls.log"\necho "linux /vmlinuz-linux-aurora" > "{boot}/grub/grub.cfg"\n'
+        body = (f'ESP="{esp}"\nBOOT="{boot}"\nGRUB_EFI="{esp}/EFI/BOOT/BOOTAA64.EFI"\nGRUB_CFG="{boot}/grub/grub.cfg"\n'
+                f'AURORA_LIMINE_UPDATE="{upd}"\nSOURCE={source}\n'
+                'stage2_hash() { :; }\nrun_stage2_updater() { :; }\nverify_stage2_written() { :; }\n'
+                'check_alarm_boot_chain >/dev/null\n')
+        r = run_alarm_shell(tmp, body, pacman_script=pacman, extra_bins={'grub-mkconfig': mkconfig})
+        return r, (tmp / 'calls.log').read_text()
+
+    def test_omarchy_on_grub_with_limine_hook_is_taken_over_to_limine(self):
+        # Real Aurora Omarchy 2026-11-18 (GRUB): omarchy-aurora 4.6 pulls in
+        # limine-mkinitcpio-hook, which drops the linux-aurora preset and the
+        # /boot kernel; GRUB would boot nothing. upgrade.sh runs Omarchy's own
+        # takeover, then refreshes and checks Limine.
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        esp, boot = tmp / 'esp', tmp / 'boot'
+        (esp / 'EFI' / 'BOOT').mkdir(parents=True)
+        (esp / 'EFI' / 'BOOT' / 'BOOTAA64.EFI').write_text('GRUB')
+        (boot / 'grub').mkdir(parents=True)
+        (boot / 'grub' / 'grub.cfg').write_text('old\n')
+        takeover = tmp / 'omarchy-boot'
+        write_exec(takeover, 'printf "omarchy-boot %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'
+                   f'printf "Limine bootloader" > "{esp}/EFI/BOOT/BOOTAA64.EFI"\n'
+                   f'printf "path: boot():/EFI/Linux/omarchy_linux-aurora.efi\\n" > "{esp}/limine.conf"\n')
+        pacman = 'if [ "$1" = -Q ]; then case "$2" in linux-aurora) echo "linux-aurora 7.3.0-82";; limine-mkinitcpio-hook) ;; *) exit 1;; esac; exit 0; fi\n'
+        body = (f'ESP="{esp}"\nBOOT="{boot}"\nGRUB_EFI="{esp}/EFI/BOOT/BOOTAA64.EFI"\nGRUB_CFG="{boot}/grub/grub.cfg"\n'
+                f'OMARCHY_BOOT="{takeover}"\nAURORA_LIMINE_UPDATE="{tmp}/none"\nSOURCE=aurora-omarchy\n'
+                'stage2_hash() { :; }\nrun_stage2_updater() { :; }\nverify_stage2_written() { :; }\n'
+                'check_alarm_boot_chain >/dev/null\n')
+        r = run_alarm_shell(tmp, body, pacman_script=pacman,
+                            extra_bins={'limine-mkinitcpio': 'printf "limine-mkinitcpio\\n" >> "$TEST_ROOT/calls.log"\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (tmp / 'calls.log').read_text().splitlines()
+        self.assertEqual(calls[0], 'omarchy-boot takeover')
+        self.assertIn('limine-mkinitcpio', calls)
+        self.assertNotIn('mkinitcpio -p linux-aurora', '\n'.join(calls))
+        self.assertFalse(any(c.startswith('grub-install') for c in calls))
+
+    def test_limine_loader_is_never_replaced_by_grub(self):
+        r, calls = self.boot_chain(
+            source='aurora-alarm', limine_update=True,
+            esp_files={'Aurora/limine/state': 'native\n', 'EFI/BOOT/BOOTAA64.EFI': 'LIMINE', 'limine.conf': 'old\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('grub-install', calls)
+        self.assertIn('aurora-limine-update', calls)
+
+        r, calls = self.boot_chain(
+            source='aurora-omarchy',
+            esp_files={'EFI/BOOT/BOOTAA64.EFI': 'Limine 9 bootloader', 'EFI/BOOT/limine.conf': '/EFI/Linux/omarchy_linux-aurora.efi\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('grub-install', calls)
+        self.assertIn('limine-update', calls)
+
+    def test_grub_reinstalled_only_for_asahi_and_gravity_sources(self):
+        grub = {'EFI/BOOT/BOOTAA64.EFI': 'GRUB'}
+        r, calls = self.boot_chain(source='aurora-alarm', esp_files=grub)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('grub-install', calls)
+        self.assertIn('grub-mkconfig -o', calls)
+        for source in ('asahi-alarm', 'gravity-alarm', 'asahi-omarchy'):
+            r, calls = self.boot_chain(source=source, esp_files=grub)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('grub-install --target=arm64-efi', calls)
+        r, calls = self.boot_chain(
+            source='aurora-alarm', esp_files={'Aurora/limine/state': 'pending\n', 'EFI/BOOT/BOOTAA64.EFI': 'GRUB', 'limine.conf': 'x'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('grub-mkconfig -o', calls)
+        self.assertNotIn('limine', calls)
+
+
+class FedoraSourceUpgrade(unittest.TestCase):
+    def check(self, os_release, rpms):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp,
+                os_release=os_release,
+                compatible=b'apple,j314s\x00apple,t6000\x00apple,arm-platform\x00',
+                chosen={'asahi,os-fw-version': '13.5', 'asahi,m1n1-stage1-version': 'v1.4.21'},
+                rpms=rpms,
+            )
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+                env=env, capture_output=True, text=True,
+            )
+            return r, (tmp / 'dnf.log').read_text()
+
+    def test_fedora_asahi_43_gets_the_release_upgrade_steps(self):
+        # The Asahi installer (alx.sh) still installs Fedora Asahi Remix 43.
+        r, dnf = self.check(
+            'ID=fedora\nVERSION_ID=43\nPRETTY_NAME="Fedora Linux 43 (Forty Three)"\n',
+            ['fedora-asahi-remix-release', 'asahi-repos', 'kernel-16k'],
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('upgrade to Fedora 44 first', r.stderr)
+        self.assertIn('dnf system-upgrade download --releasever=44', r.stderr)
+        self.assertIn('then run this script again', r.stderr)
+        self.assertEqual(dnf, '')
+
+    def test_fedora_asahi_remix_detected_by_package_with_plain_fedora_id(self):
+        # Fedora Asahi Remix 44 images ship ID=fedora; the release package identifies them.
+        r, dnf = self.check(
+            'ID=fedora\nVERSION_ID=44\nPRETTY_NAME="Fedora Linux Asahi Remix 44 (Forty Four)"\n',
+            ['fedora-asahi-remix-release', 'asahi-repos', 'kernel-16k'],
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: asahi-fedora', r.stdout)
+        self.assertIn('fedora-aurora/44/testing/aarch64', r.stdout)
+        self.assertEqual(dnf, '')
+
+
+    @staticmethod
+    def switch_rpmqa(installed, source_kind):
+        """switch_packages with an rpm double that also answers `rpm -qa --qf ... GLOB`."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            (tmp / 'installed').write_text(''.join(name + '\n' for name in installed))
+            (tmp / 'dnf.log').touch()
+            write_exec(tmp / 'rpm', '''
+if [ "$1" = -qa ]; then
+    pat=$4
+    while read -r n; do case $n in $pat) echo "$n" ;; esac; done < "$TEST_ROOT/installed"
+    exit 0
+fi
+[ "$1" = -q ] && grep -qx "$2" "$TEST_ROOT/installed"
+''')
+            write_exec(tmp / 'dnf', 'printf "%s\\n" "$*" >> "$TEST_ROOT/dnf.log"\n')
+            write_exec(tmp / 'systemctl', 'exit 0\n')
+            env = dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}', TEST_ROOT=str(tmp))
+            prefix = f'\nSUDO=\nSOURCE={source_kind!r}\nswitch_packages >/dev/null\n'
+            subprocess.run(['sh', '-c', script_body() + prefix], env=env, check=True)
+            return (tmp / 'dnf.log').read_text().splitlines()
+
+    def test_asahi_release_is_replaced_in_the_install_transaction_for_every_flavour(self):
+        # The identity packages own /usr/lib/os-release; installing aurora-release
+        # next to them failed in rpm with a file conflict (real F44 Minimal image).
+        flavours = {
+            'minimal': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                        'fedora-asahi-remix-release-identity-basic'],
+            'kde': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                    'fedora-asahi-remix-release-kde', 'fedora-asahi-remix-release-identity-kde'],
+            'gnome': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                      'fedora-asahi-remix-release-workstation', 'fedora-asahi-remix-release-identity-workstation'],
+            'server': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                       'fedora-asahi-remix-release-server', 'fedora-asahi-remix-release-identity-server'],
+        }
+        for flavour, release in flavours.items():
+            with self.subTest(flavour=flavour):
+                log = self.switch_rpmqa(['asahi-repos', 'kernel-16k', 'fedora-repos', *release], 'asahi-fedora')
+                swap = [line for line in log if ' do ' in f' {line} ']
+                self.assertEqual(len(swap), 1, log)
+                self.assertIn('--allowerasing --action=install', swap[0])
+                self.assertIn(' aurora-release ', f' {swap[0]} ')
+                removed = swap[0].split('--action=remove ', 1)[1].split()
+                self.assertEqual(sorted(removed), sorted(release))
+                self.assertNotIn('fedora-repos', removed)
+                self.assertNotIn('kernel-16k', removed)
+                self.assertFalse(any(line.startswith('-y --refresh install') for line in log), log)
+                self.assertIn('-y remove asahi-repos', log)
+                self.assertEqual(log[-1], '-y upgrade')
+
+    def test_aurora_fedora_rerun_keeps_the_plain_install(self):
+        log = switch(['aurora-release', 'aurora-repos', 'kernel-aurora'], 'aurora-fedora')
+        self.assertTrue(any(line.startswith('-y --refresh install --allowerasing') for line in log), log)
+        self.assertFalse(any(' do ' in f' {line} ' for line in log), log)
+
+
+    def run_default_kernel_type(self, content):
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = pathlib.Path(tmp) / 'kernel'
+            if content is not None:
+                conf.write_text(content)
+            subprocess.run(['sh', '-c', script_body() + f'\nSUDO=\nSYSCONFIG_KERNEL="{conf}"\nset_fedora_default_kernel_type\n'],
+                           check=True)
+            backup = pathlib.Path(str(conf) + '.pre-aurora')
+            return (conf.read_text() if conf.exists() else None,
+                    backup.read_text() if backup.exists() else None)
+
+    def test_asahi_default_kernel_type_moves_to_kernel_aurora(self):
+        # DEFAULTKERNEL=kernel-16k-core makes 20-grub.install keep GRUB on the old
+        # kernel for every kernel-aurora update (version lacks "16k").
+        asahi = '# UPDATEDEFAULT specifies ...\nUPDATEDEFAULT=yes\n\nDEFAULTKERNEL=kernel-16k-core\n'
+        new, backup = self.run_default_kernel_type(asahi)
+        self.assertIn('DEFAULTKERNEL=kernel-aurora-core\n', new)
+        self.assertIn('UPDATEDEFAULT=yes\n', new)
+        self.assertNotIn('kernel-16k', new)
+        self.assertEqual(backup, asahi)
+        # Idempotent: a rerun changes nothing and keeps the original backup.
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = pathlib.Path(tmp) / 'kernel'
+            conf.write_text(asahi)
+            for _ in range(2):
+                subprocess.run(['sh', '-c', script_body() + f'\nSUDO=\nSYSCONFIG_KERNEL="{conf}"\nset_fedora_default_kernel_type\n'],
+                               check=True)
+            self.assertEqual(pathlib.Path(str(conf) + '.pre-aurora').read_text(), asahi)
+
+    def test_aurora_and_stock_default_kernel_types_are_left_alone(self):
+        for value in ('kernel-core', 'kernel-aurora-core'):
+            with self.subTest(value=value):
+                text = f'UPDATEDEFAULT=yes\nDEFAULTKERNEL={value}\n'
+                new, backup = self.run_default_kernel_type(text)
+                self.assertEqual(new, text)
+                self.assertIsNone(backup)
+        self.assertEqual(self.run_default_kernel_type(None), (None, None))
 
 
 if __name__ == '__main__':

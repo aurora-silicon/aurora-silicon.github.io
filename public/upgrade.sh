@@ -29,6 +29,7 @@ FEED=https://aurorasilicon.org/fedora-aurora
 ALARM_FEED=https://aurorasilicon.org/alarm-aurora
 ALARM_REPO=$ALARM_FEED/testing/aarch64
 ALARM_KEY=A33623FB30665BEFAA0FFB6DE35EC749219B20F7
+OMARCHY_REPO=https://aurorasilicon.org/omarchy-aurora/testing/aarch64
 DEBIAN_FEED=https://aurorasilicon.org/debian-aurora
 DEBIAN_REPO=$DEBIAN_FEED/testing
 DEBIAN_SUITE=aurora
@@ -50,6 +51,10 @@ PACMAN_LOCK=/var/lib/pacman/db.lck
 UPDATE_M1N1_DEFAULT=/etc/default/update-m1n1
 UPDATE_AURA_DEFAULT=/etc/default/update-aura
 AURORA_IMAGE_LAYOUT=/etc/aurora/image-layout
+SYSCONFIG_KERNEL=/etc/sysconfig/kernel
+AURORA_LIMINE_UPDATE=/usr/lib/aurora/aurora-limine-update
+UPGRADE_ORIGIN=/var/lib/aurora/upgrade-origin
+OMARCHY_BOOT=/usr/lib/omarchy-aurora/boot
 APT_SOURCES_LIST=/etc/apt/sources.list
 APT_SOURCES_D=/etc/apt/sources.list.d
 APT_PREF_D=/etc/apt/preferences.d
@@ -123,6 +128,17 @@ ALARM_PACKAGES="
     aurora-panel-nits aurora-camera-denoise aurora-kbd-light
     aurora-secboot aurora-fido aurora-sep-sk aurora-sep-luks
 "
+
+# Packages in Omarchy's repository that fight Aurora's own (comma list for
+# pacman --ignore): aurora-scripts (replaces asahi-scripts like update-aura)
+# and speakerguardd 0.1 (aurora-audio replaces it; speakerguardd-v2 only).
+OMARCHY_SHADOWED=aurora-scripts,speakerguardd
+
+# Speaker daemons replaced by speakerguardd-v2, removed if still installed after the swap.
+LEGACY_SPEAKER_DAEMONS="speakersafetyd speakersafetyd-aurora-profiles speakerguardd"
+
+# Asahi ALARM metapackages removed before the swap (they depend on replaced packages).
+ASAHI_ALARM_META="asahi-meta asahi-desktop-meta"
 
 # Gravity packages removed on Arch Linux ARM if a Gravity-on-Arch install is present.
 GRAVITY_ALARM_REMOVE_CANDIDATES="
@@ -311,10 +327,41 @@ pick_stage2() {
     printf '%s\n' "$best"
 }
 
+foreign_stage2_still_live() {
+    # Shared by Fedora, Debian and ALARM. Decided from the bytes, so a rerun
+    # after an interrupted run (which already looks like an Aurora install)
+    # still moves the Stage 2: the live image is byte-identical to the
+    # *.pre-aurora copy this script saved, and that copy is not an Aura build
+    # (no ##aura_ver## marker; Aurora images, old and new, carry it). Asahi's
+    # and Gravity's m1n1 never do, so an Aurora install's Stage 2 is never
+    # forced.
+    [ -n "$STAGE2" ] && [ -n "$BACKUP" ] || return 1
+    $SUDO test -s "$BACKUP" || return 1
+    $SUDO cmp -s "$STAGE2" "$BACKUP" || return 1
+    ! $SUDO grep -aq '##aura_ver##' "$BACKUP"
+}
+
+record_upgrade_origin() {
+    # The install this script first found, so a rerun after an interrupted
+    # run (which already sees [aurora] and linux-aurora) still knows the
+    # Stage 2 on the ESP came from Asahi or Gravity.
+    $SUDO test -s "$UPGRADE_ORIGIN" && return 0
+    $SUDO mkdir -p "${UPGRADE_ORIGIN%/*}"
+    printf '%s\n' "$SOURCE" | $SUDO tee "$UPGRADE_ORIGIN" >/dev/null
+}
+
 run_stage2_updater() {
     if command -v update-aura >/dev/null 2>&1; then
         STAGE2_UPDATER=update-aura
-        $SUDO update-aura
+        if foreign_stage2_still_live; then
+            # The live Stage 2 is still the Asahi or Gravity one this script
+            # found: its U-Boot has no Aurora source key, so update-aura holds
+            # the swap as a possible downgrade. This is the one-time move to
+            # Aurora's Stage 2 (the old one is saved as *.pre-aurora).
+            $SUDO update-aura --allow-downgrade
+        else
+            $SUDO update-aura
+        fi
     else
         STAGE2_UPDATER=update-m1n1
         $SUDO update-m1n1
@@ -660,36 +707,71 @@ check_fedora() {
     FEDORA=${VERSION_ID:-}
     case $FEDORA in
     44 | 45) ;;
+    4[0-3])
+        # The Asahi installer still offers Fedora Asahi Remix 43; move it to 44
+        # with Fedora's own release upgrade first (one reboot), then rerun.
+        die "this script supports Fedora Asahi Remix 44 and 45 (found: $FEDORA); upgrade to Fedora 44 first:
+  sudo dnf upgrade --refresh
+  sudo dnf system-upgrade download --releasever=44
+  sudo dnf offline reboot
+then run this script again"
+        ;;
     *) die "this script supports Fedora Asahi Remix 44 and 45 (found: ${FEDORA:-unknown})" ;;
     esac
     REPO_CHECK=$FEED/$FEDORA/testing/aarch64/repodata/repomd.xml
 }
 
+is_arch_family() {
+    command -v pacman >/dev/null 2>&1 || return 1
+    case ${ID:-} in
+    archarm | arch | omarchy) return 0 ;;
+    esac
+    case " ${ID_LIKE:-} " in
+    *" arch "* | *" archarm "*) return 0 ;;
+    esac
+    return 1
+}
+
+is_aurora_alarm() {
+    [ -e "$AURORA_IMAGE_LAYOUT" ] && return 0
+    grep -q '^\[aurora\]' "$PACMAN_CONF" 2>/dev/null && pacman -Q linux-aurora >/dev/null 2>&1
+}
+
+is_omarchy_install() {
+    [ "${ID:-}" = omarchy ] && return 0
+    grep -Eq '^\[(omarchy|omarchy-aurora)\]' "$PACMAN_CONF" 2>/dev/null && return 0
+    has_pacman_any omarchy omarchy-aurora omarchy-mac omarchy-settings
+}
+
 check_alarm() {
     DISTRO=alarm
     SOURCE=${1:-asahi-alarm}
-    [ ! -e "$AURORA_IMAGE_LAYOUT" ] ||
-        die "this is already an Aurora Linux install; update it with: sudo pacman -Syu"
     command -v pacman >/dev/null 2>&1 ||
         die "pacman not found; cannot upgrade Arch Linux ARM"
 
     if [ "$SOURCE" = asahi-alarm ]; then
-        has_asahi_pkg=0
-        has_pacman_any asahi-meta asahi-desktop-meta linux-asahi asahi-scripts && has_asahi_pkg=1
-        has_asahi_repo=0
-        grep -q '^\[asahi-alarm\]' "$PACMAN_CONF" 2>/dev/null && has_asahi_repo=1
-        has_aurora_rerun=0
-        if grep -q '^\[aurora\]' "$PACMAN_CONF" 2>/dev/null && pacman -Q linux-aurora >/dev/null 2>&1; then
-            has_aurora_rerun=1
-        fi
-
-        if [ "$has_aurora_rerun" != 1 ]; then
+        if is_aurora_alarm; then
+            # An Aurora ALARM or Aurora Omarchy install (an image, or an earlier
+            # run of this script) takes the same path, so the repository order,
+            # the package set, Stage 2 and the stub offer are brought current.
+            SOURCE=aurora-alarm
+        else
+            has_asahi_pkg=0
+            has_pacman_any asahi-meta asahi-desktop-meta linux-asahi asahi-scripts && has_asahi_pkg=1
+            has_asahi_repo=0
+            grep -q '^\[asahi-alarm\]' "$PACMAN_CONF" 2>/dev/null && has_asahi_repo=1
             if [ "$has_asahi_repo" != 1 ] && [ "$has_asahi_pkg" != 1 ]; then
                 die "this script is for Asahi Arch Linux ARM, but neither [asahi-alarm] in $PACMAN_CONF nor Asahi packages (asahi-meta, asahi-desktop-meta, linux-asahi) were found"
             fi
             if [ "$has_asahi_pkg" != 1 ]; then
                 die "this script is for Asahi Arch Linux ARM, but no Asahi meta or kernel package (asahi-meta, asahi-desktop-meta, linux-asahi, linux-aurora) is installed"
             fi
+        fi
+        if is_omarchy_install; then
+            case $SOURCE in
+            aurora-alarm) SOURCE=aurora-omarchy ;;
+            *) SOURCE=asahi-omarchy ;;
+            esac
         fi
     fi
 
@@ -805,7 +887,7 @@ check_system() {
         check_nixos
     elif [ "${ID:-}" = debian ] || { case " ${ID_LIKE:-} " in *" debian "*) true ;; *) false ;; esac; }; then
         check_debian asahi-debian
-    elif [ "${ID:-}" = archarm ] || { [ "${ID:-}" = arch ] && { has_pacman_any asahi-meta asahi-desktop-meta linux-asahi asahi-scripts || grep -q '^\[asahi-alarm\]' "$PACMAN_CONF" 2>/dev/null; }; }; then
+    elif is_arch_family; then
         check_alarm asahi-alarm
     elif [ "${ID:-}" = fedora-asahi-remix ] || has_rpm_any aurora-release asahi-platform-metapackage asahi-repos fedora-asahi-remix-release; then
         check_fedora
@@ -918,7 +1000,7 @@ dry_run_summary() {
         printf '[3/4] Target repository: %s\n' "$ALARM_REPO"
         printf '[4/4] Packages to install: %s\n' "$(echo "$ALARM_PACKAGES" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')"
         printf '      Boot recovery: back up existing Stage 2 (*.pre-aurora), GRUB EFI, and prior kernel under %s/pre-aurora\n' "$BOOT"
-        printf '      Boot chain: mkinitcpio -p linux-aurora, grub-install, grub-mkconfig, update-aura\n'
+        printf '      Boot chain: mkinitcpio -p linux-aurora, %s, update-aura\n' "$(case $SOURCE in aurora-*) echo 'keep the current loader (GRUB: grub-mkconfig; Limine: refresh its menu)' ;; *) echo 'grub-install, grub-mkconfig' ;; esac)"
         ;;
     debian)
         printf '[3/4] Target repository: %s (suite=%s, key=%s)\n' "$DEBIAN_REPO" "$DEBIAN_SUITE" "$DEBIAN_KEY"
@@ -942,6 +1024,10 @@ dry_run_summary() {
             [ -z "$rem" ] || printf '      Gravity packages to remove: %s\n' "$rem"
         elif has_rpm_any asahi-repos; then
             printf '      Asahi repositories to remove: asahi-repos\n'
+        fi
+        if [ "$SOURCE" != gravity-fedora ]; then
+            ids=$(installed_asahi_release)
+            [ -z "$ids" ] || printf '      Release identity replaced by aurora-release: %s\n' "$ids"
         fi
         printf '      Boot recovery: keep existing Stage 2 (*.pre-aurora) and prior kernel entries in GRUB\n'
         printf '      Boot chain: dracut --no-hostonly, grubby default, /boot/dtb link, update-aura\n'
@@ -1066,6 +1152,14 @@ installed_rpms() {
     printf '%s' "$out"
 }
 
+# Fedora Asahi Remix release packages in every flavour (fedora-asahi-remix-release,
+# -common, -kde, -workstation, -identity-basic/-kde/-workstation/-server, ...).
+# The identity packages own /usr/lib/os-release, which aurora-release replaces
+# in the same transaction (an rpm file conflict otherwise).
+installed_asahi_release() {
+    rpm -qa --qf '%{NAME}\n' 'fedora-asahi-remix-release*' 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ *$//'
+}
+
 installed_pacman() {
     out=
     for pkg in "$@"; do
@@ -1109,23 +1203,63 @@ add_alarm_repository() {
     conf=$(mktemp)
     $SUDO test -e "$PACMAN_CONF.pre-aurora" || $SUDO cp -p "$PACMAN_CONF" "$PACMAN_CONF.pre-aurora"
 
-    # Strip any [gravity] / [gravity-experimental] sections so Gravity repos
-    # cannot shadow Aurora, and prepend [aurora] before the first repository.
-    has_aurora=0
-    grep -q '^\[aurora\]' "$PACMAN_CONF" && has_aurora=1
-    awk -v server="$ALARM_REPO" -v has_aurora="$has_aurora" '
-        /^\[gravity(-experimental)?\]$/ { skip = 1; next }
-        /^\[/ { skip = 0 }
-        skip { next }
-        !has_aurora && !done && /^\[/ && $0 != "[options]" {
-            print "[aurora]"
-            print "SigLevel = Required DatabaseRequired"
-            print "Server = " server
-            print ""
-            done = 1
+    # pacman takes a package from the FIRST repository that carries its name,
+    # whatever the version, so [aurora] (and [omarchy-aurora] on Omarchy) must
+    # come before every other repository or a later `pacman -Syu` puts the
+    # stock package back over Aurora's fork. Strip [gravity] /
+    # [gravity-experimental], take out any existing [aurora] / [omarchy-aurora]
+    # section wherever it is (keeping its body if it points at
+    # aurorasilicon.org or uses an Include) and put them back in front of
+    # the first repository.
+    omarchy=0
+    case ${SOURCE:-} in *omarchy*) omarchy=1 ;; esac
+    grep -q '^\[omarchy-aurora\]' "$PACMAN_CONF" && omarchy=1
+    awk -v server="$ALARM_REPO" -v om_server="$OMARCHY_REPO" -v omarchy="$omarchy" '
+        function flush_held() {
+            if (held == "") return
+            if (held_ok) body[held] = held_body "\n"
+            held = ""
+            # Comments and blank lines after the section stay where they were.
+            for (j = 1; j <= npend; j++) if (pend[j] !~ /^[[:space:]]*$/) keep[++n] = pend[j]
+            npend = 0
         }
-        { print }
-        END { if (!has_aurora && !done) exit 1 }' "$PACMAN_CONF" >"$conf" || {
+        function emit(name, srv,    b) {
+            print "[" name "]"
+            if (name in body) { printf "%s", body[name]; return }
+            print "SigLevel = Required DatabaseRequired"
+            print "Server = " srv
+            print ""
+        }
+        /^\[/ { flush_held(); skip = 0 }
+        /^\[gravity(-experimental)?\]$/ { skip = 1; next }
+        /^\[(aurora|omarchy-aurora)\]$/ {
+            held = substr($0, 2, length($0) - 2); held_body = ""; held_ok = 0; skip = 2; next
+        }
+        skip == 2 && /^[[:space:]]*(#|$)/ { pend[++npend] = $0; next }
+        skip == 2 {
+            for (j = 1; j <= npend; j++) if (pend[j] !~ /^[[:space:]]*$/) held_body = held_body pend[j] "\n"
+            npend = 0
+            held_body = held_body $0 "\n"
+            if ($0 ~ /^[[:space:]]*Server[[:space:]]*=[[:space:]]*https:\/\/aurorasilicon\.org\//) held_ok = 1
+            # A mirrorlist the owner chose (channel or mirror) stays.
+            if ($0 ~ /^[[:space:]]*Include[[:space:]]*=/) held_ok = 1
+            next
+        }
+        skip { next }
+        { keep[++n] = $0 }
+        END {
+            flush_held()
+            for (i = 1; i <= n; i++) {
+                line = keep[i]
+                if (!done && line ~ /^\[/ && line != "[options]") {
+                    emit("aurora", server)
+                    if (omarchy) emit("omarchy-aurora", om_server)
+                    done = 1
+                }
+                print line
+            }
+            if (!done) exit 1
+        }' "$PACMAN_CONF" >"$conf" || {
         rm -f "${conf:?}"
         die "$PACMAN_CONF lists no repositories"
     }
@@ -1249,8 +1383,16 @@ switch_packages() {
         return
     fi
 
-    # shellcheck disable=SC2086
-    $SUDO dnf -y --refresh install --allowerasing --allow-vendor-change $PACKAGES $extra
+    asahi_identity=$(installed_asahi_release)
+    if [ -n "$asahi_identity" ]; then
+        # One transaction: aurora-release takes over /usr/lib/os-release.
+        # shellcheck disable=SC2086
+        $SUDO dnf -y --refresh --allow-vendor-change \
+            do --allowerasing --action=install $PACKAGES $extra --action=remove $asahi_identity
+    else
+        # shellcheck disable=SC2086
+        $SUDO dnf -y --refresh install --allowerasing --allow-vendor-change $PACKAGES $extra
+    fi
 
     if rpm -q asahi-repos >/dev/null 2>&1; then
         say "Removing the Asahi repositories"
@@ -1283,8 +1425,35 @@ switch_alarm_packages() {
         fi
     fi
 
+    # Asahi's metapackages depend on the Asahi packages Aurora's replace
+    # (asahi-meta needs asahi-fwextract, which aurora-firmware conflicts with),
+    # so pacman cannot resolve the swap while they are installed. They only
+    # pull packages in; drop them first.
     # shellcheck disable=SC2086
-    $SUDO pacman -Syu --noconfirm --needed --ask=4 $ALARM_PACKAGES $extra
+    asahi_meta=$(installed_pacman $ASAHI_ALARM_META)
+    if [ -n "$asahi_meta" ]; then
+        # shellcheck disable=SC2086
+        $SUDO pacman -R --noconfirm $asahi_meta || $SUDO pacman -Rdd --noconfirm $asahi_meta
+    fi
+
+    # Omarchy's own repository carries aurora-scripts (Omarchy Mac's
+    # asahi-scripts fork, which replaces asahi-scripts like Aurora's
+    # update-aura) and speakerguardd 0.1 (which aurora-audio replaces). Offered
+    # an upgrade of either, pacman finds "unresolvable package conflicts"
+    # (real Aurora Omarchy 2026-11-18 image). Aurora's packages win.
+    ignore=
+    grep -q '^\[omarchy\]' "$PACMAN_CONF" 2>/dev/null && ignore="--ignore $OMARCHY_SHADOWED"
+
+    # One retry: a dropped download fails the whole transaction, and pacman
+    # keeps what it already fetched in its cache.
+    # shellcheck disable=SC2086
+    $SUDO pacman -Syu --noconfirm --needed --ask=4 $ignore $ALARM_PACKAGES $extra || {
+        say "pacman failed; trying once more"
+        # shellcheck disable=SC2086
+        $SUDO pacman -Syu --noconfirm --needed --ask=4 $ignore $ALARM_PACKAGES $extra
+    }
+    reinstall_aurora_forks
+    remove_legacy_speaker_daemons
 
     # shellcheck disable=SC2086
     units=$(pacman -Qlq $ALARM_PACKAGES |
@@ -1294,6 +1463,40 @@ switch_alarm_packages() {
     if $SUDO test -f /usr/lib/systemd/system/aurora-fex-mesa.service; then
         $SUDO systemctl enable aurora-fex-mesa.service
     fi
+}
+
+remove_legacy_speaker_daemons() {
+    # Aurora's speakers are speakerguardd-v2 only. aurora-audio replaces
+    # only some speakersafetyd builds, and Omarchy's repository upgrades
+    # speakersafetyd to 3.x in the same transaction (real Aurora Omarchy
+    # 2026-11-18 image: speakersafetyd 3.0.0 ended up installed next to
+    # speakerguardd-v2), so remove whatever is left.
+    # shellcheck disable=SC2086
+    legacy=$(installed_pacman $LEGACY_SPEAKER_DAEMONS)
+    [ -n "$legacy" ] || return 0
+    say "Removing the old speaker daemons: $legacy"
+    for svc in speakersafetyd.service speakerguardd.service; do
+        $SUDO systemctl disable --now "$svc" >/dev/null 2>&1 || true
+    done
+    # shellcheck disable=SC2086
+    $SUDO pacman -Rns --noconfirm $legacy || $SUDO pacman -Rdd --noconfirm $legacy
+}
+
+reinstall_aurora_forks() {
+    # pacman -Syu never downgrades: a stock package installed before [aurora]
+    # was first (pipewire, udisks2, firefox, ffmpeg, omarchy...) and newer than
+    # Aurora's fork of it stays. Put Aurora's build of every such package in.
+    forks=
+    for repo in aurora omarchy-aurora; do
+        grep -q "^\\[$repo\\]" "$PACMAN_CONF" 2>/dev/null || continue
+        forks="$forks $(pacman -Sl "$repo" 2>/dev/null | awk '$4 == "[installed:" { printf "%s/%s ", $1, $2 }')"
+    done
+    # shellcheck disable=SC2086
+    set -- $forks
+    [ $# -gt 0 ] || return 0
+    say "Replacing stock builds of Aurora's forks: $*"
+    $SUDO pacman -S --noconfirm --ask=4 "$@" ||
+        echo "warning: pacman could not put Aurora's builds of $* in; run: sudo pacman -S $*" >&2
 }
 
 switch_debian_packages() {
@@ -1542,8 +1745,23 @@ verify_stage2_written() {
     STAGE2_JUST_UPDATED=1
 }
 
+set_fedora_default_kernel_type() {
+    # Fedora Asahi Remix sets DEFAULTKERNEL=kernel-16k-core. GRUB's
+    # kernel-install hook (20-grub.install) then only makes a new kernel the
+    # default if its version contains "16k", so every later kernel-aurora
+    # update would leave GRUB on the previous kernel. Point it at Aurora's.
+    $SUDO test -f "$SYSCONFIG_KERNEL" || return 0
+    cur=$($SUDO sed -n 's/^DEFAULTKERNEL=//p' "$SYSCONFIG_KERNEL" | tail -n 1)
+    case $cur in
+    kernel-aurora-core | kernel-aurora | kernel-core | kernel | '') return 0 ;;
+    esac
+    $SUDO test -e "$SYSCONFIG_KERNEL.pre-aurora" || $SUDO cp -p "$SYSCONFIG_KERNEL" "$SYSCONFIG_KERNEL.pre-aurora"
+    $SUDO sed -i 's/^DEFAULTKERNEL=.*/DEFAULTKERNEL=kernel-aurora-core/' "$SYSCONFIG_KERNEL"
+}
+
 check_boot_chain() {
     say "Checking the boot chain"
+    set_fedora_default_kernel_type
     kernel=$(rpm -q kernel-aurora-core --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' | sort -V | tail -n 1)
     $SUDO dracut -f --no-hostonly --kver "$kernel"
     $SUDO test -s "$BOOT/vmlinuz-$kernel" || die "$BOOT/vmlinuz-$kernel is missing"
@@ -1567,13 +1785,53 @@ check_boot_chain() {
 check_alarm_boot_chain() {
     say "Checking the boot chain"
     kernel=$(pacman -Q linux-aurora | cut -d' ' -f2)
-    $SUDO mkinitcpio -p linux-aurora
-    $SUDO test -s "$BOOT/vmlinuz-linux-aurora" || die "$BOOT/vmlinuz-linux-aurora is missing"
-    $SUDO test -s "$BOOT/initramfs-linux-aurora.img" || die "$BOOT/initramfs-linux-aurora.img is missing"
+    if pacman -Q limine-mkinitcpio-hook >/dev/null 2>&1; then
+        # Omarchy: limine-mkinitcpio-hook (an omarchy-aurora dependency)
+        # replaces mkinitcpio's install hook and preset and builds UKIs on the
+        # ESP; /boot gets no kernel. GRUB would then boot nothing (real Aurora
+        # Omarchy 2026-11-18 install, still on GRUB), so switch this install to
+        # Omarchy's Limine the way its owner would. The takeover keeps the
+        # previous loader under /var/lib/omarchy-aurora/pre-limine.
+        if [ "$(alarm_boot_loader)" = grub ]; then
+            [ -x "$OMARCHY_BOOT" ] ||
+                die "limine-mkinitcpio-hook is installed but GRUB is the boot loader and $OMARCHY_BOOT is missing; install omarchy-aurora and run: sudo $OMARCHY_BOOT takeover"
+            say "Moving this Omarchy install from GRUB to Omarchy's Limine (its kernels are now UKIs on the ESP)"
+            $SUDO "$OMARCHY_BOOT" takeover
+        fi
+        $SUDO limine-mkinitcpio
+    else
+        $SUDO mkinitcpio -p linux-aurora
+        $SUDO test -s "$BOOT/vmlinuz-linux-aurora" || die "$BOOT/vmlinuz-linux-aurora is missing"
+        $SUDO test -s "$BOOT/initramfs-linux-aurora.img" || die "$BOOT/initramfs-linux-aurora.img is missing"
+    fi
 
-    $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram
-    $SUDO grub-mkconfig -o "$GRUB_CFG"
-    $SUDO grep -q 'vmlinuz-linux-aurora' "$GRUB_CFG" || die "$GRUB_CFG has no entry for linux-aurora"
+    case $(alarm_boot_loader) in
+    limine)
+        # Limine is the loader (Aurora's aurora-limine-migrate or Omarchy's
+        # takeover). Never put GRUB back in U-Boot's loader slot: refresh
+        # Limine's ESP copies and menu, and keep grub.cfg current if present.
+        if $SUDO test -f "$GRUB_CFG" && command -v grub-mkconfig >/dev/null 2>&1; then
+            $SUDO grub-mkconfig -o "$GRUB_CFG"
+        fi
+        if $SUDO test -s "$ESP/Aurora/limine/state" && [ -x "$AURORA_LIMINE_UPDATE" ]; then
+            $SUDO "$AURORA_LIMINE_UPDATE"
+        elif command -v limine-update >/dev/null 2>&1; then
+            $SUDO limine-update
+        fi
+        limine_conf=$(find_limine_conf) || die "Limine is the boot loader but no limine.conf was found"
+        $SUDO grep -q 'linux-aurora' "$limine_conf" || die "$limine_conf has no entry for linux-aurora"
+        ;;
+    *)
+        # An Aurora image's GRUB is built by the image (disk-scoped search for
+        # its own /boot); only an Asahi or Gravity install gets a new GRUB.
+        case $SOURCE in
+        aurora-*) ;;
+        *) $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram ;;
+        esac
+        $SUDO grub-mkconfig -o "$GRUB_CFG"
+        $SUDO grep -q 'vmlinuz-linux-aurora' "$GRUB_CFG" || die "$GRUB_CFG has no entry for linux-aurora"
+        ;;
+    esac
 
     pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
     pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
@@ -1581,6 +1839,39 @@ check_alarm_boot_chain() {
     pre_mc=$(stage2_hash "$ESP/m1n1/boot-ctxr.bin")
     run_stage2_updater
     verify_stage2_written "$pre_a" "$pre_m" "$pre_ac" "$pre_mc"
+}
+
+find_limine_conf() {
+    for f in "$ESP/limine.conf" "$ESP/EFI/BOOT/limine.conf" "$ESP/EFI/limine/limine.conf" "$ESP/limine/limine.conf" "$BOOT/limine.conf" "$BOOT/limine/limine.conf"; do
+        if $SUDO test -s "$f"; then
+            printf '%s\n' "$f"
+            return 0
+        fi
+    done
+    return 1
+}
+
+alarm_boot_loader() {
+    # Which loader U-Boot starts from its slot: limine or grub.
+    state=
+    if $SUDO test -s "$ESP/Aurora/limine/state"; then
+        state=$($SUDO cat "$ESP/Aurora/limine/state" | tr -d '[:space:]')
+    fi
+    case $state in
+    switched | native)
+        echo limine
+        return 0
+        ;;
+    pending)
+        echo grub
+        return 0
+        ;;
+    esac
+    if find_limine_conf >/dev/null && $SUDO test -s "$GRUB_EFI" && $SUDO grep -aqi 'limine' "$GRUB_EFI"; then
+        echo limine
+    else
+        echo grub
+    fi
 }
 
 check_debian_boot_chain() {
@@ -1629,9 +1920,12 @@ EOF
 If the Mac doesn't boot Linux after this, boot macOS or recoveryOS, mount this
 install's EFI system partition and copy ${backup_rel:-m1n1/boot.bin.pre-aurora} over
 ${stage2_rel:-m1n1/boot.bin} and EFI/BOOT/BOOTAA64.EFI.pre-aurora over EFI/BOOT/BOOTAA64.EFI.
-The previous kernel is saved in the GRUB menu for recovery.
-
+Running this script again after that moves to Aurora's Stage 2 again.
 EOF
+        if $SUDO test -s "$GRUB_D/41_aurora_previous_kernel" && $SUDO find "$BOOT/pre-aurora" -name 'vmlinuz-*' 2>/dev/null | grep -q .; then
+            echo "The previous kernel is saved in the GRUB menu for recovery."
+        fi
+        echo
         ;;
     debian)
         cat <<EOF
@@ -1744,6 +2038,7 @@ main() {
     # sh reads this script from a pipe; keep child processes off it.
     exec </dev/null
     back_up_stage2
+    record_upgrade_origin
     case $DISTRO in
     alarm)
         back_up_grub
