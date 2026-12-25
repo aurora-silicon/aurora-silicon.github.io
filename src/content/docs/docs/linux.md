@@ -39,6 +39,13 @@ mount ext4; this helper uses `debugfs` on the unmounted boot partition instead.
 It refuses mounted partitions and filesystems that fail a read-only check.
 It never repairs a filesystem or changes the partition table.
 
+This helper is only for installations that start with GRUB. Aurora Arch Linux
+ARM images built since December 2026 and Omarchy start with Limine, which does
+not read `grub.cfg`, so the helper finds no GRUB configuration there or edits one
+that is not used. On such an Arch installation, change
+`GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` from Linux, run
+`sudo /usr/lib/aurora/aurora-limine-update` and reboot.
+
 The helper automatically detects the boot partition: it checks unmounted Linux
 partitions for GRUB files and Aurora identifiers (the `AURORA_BOOT` label, an
 Aurora configuration, or the Fedora Aurora boot marker). It does not choose by
@@ -95,7 +102,7 @@ if you prefer nano. These editors run with root permissions.
 
 For Fedora's BLS configuration, the helper edits `loader/entries/*.conf`.
 It resolves `$kernelopts` from that installation's `grubenv` when needed. For
-ordinary GRUB configurations (including ALARM, Debian and NixOS), it edits `linux` /
+ordinary GRUB configurations (Debian, NixOS and older ALARM installations), it edits `linux` /
 `linuxefi` lines. Presets apply to **all discovered entries**, including recovery
 or older kernels. Complex quoted lines require `edit`; the helper does not
 execute configuration text. Manual edits are not validated by a GRUB parser.
