@@ -3685,6 +3685,18 @@
       "JPEG encoding": {
         "state": "works",
         "note": "Hardware JPEG encoding. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Camera noise filter": {
+        "state": "works",
+        "note": "camera denoise runs its temporal filter on the CPU"
+      },
+      "Passkeys": {
+        "state": "works",
+        "note": "opt in; a passkey registers and signs in with Touch ID in Firefox (aurora-fido, 2026-12-26)"
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "opt in; the Secure Enclave opens an enrolled LUKS2 test volume (aurora-sep-luks, 2026-12-26); not tested on the root disk"
       }
     },
     "j414c": {
