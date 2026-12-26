@@ -763,6 +763,10 @@
       "Passkeys": {
         "state": "works",
         "note": "opt in; aurora-fido (0.2.0-7) Touch ID security key: a passkey registered on webauthn.io in Firefox 162 and used to sign in with Touch ID in Firefox and Chromium 159 on J704, also after deep sleep, firmware 27.2 (2026-12-26). Touch ID only, no password fallback"
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "opt in; T8142 apple_sep trusted key source and aurora-sep-luks (0.3.0-3) verified on J704 with hw-loop-test.sh from aurora-sep-userspace, firmware 27.2 (2026-12-26): the Secure Enclave opened an aes-xts-plain64 LUKS2 test volume without a passphrase, before and after a reboot, and tampered or foreign blobs were refused. Unlocking the root disk was not tested"
       }
     },
     "j714s": {
