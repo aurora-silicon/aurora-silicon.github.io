@@ -759,6 +759,10 @@
       "Wake-on-WLAN": {
         "state": "works",
         "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
+      },
+      "Passkeys": {
+        "state": "works",
+        "note": "opt in; aurora-fido (0.2.0-7) Touch ID security key: a passkey registered on webauthn.io in Firefox 162 and used to sign in with Touch ID in Firefox and Chromium 159 on J704, also after deep sleep, firmware 27.2 (2026-12-26). Touch ID only, no password fallback"
       }
     },
     "j714s": {
