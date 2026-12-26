@@ -6,6 +6,9 @@
 //   node scripts/parity-check.mjs --hv <path>             # use explicit status.json
 //   node scripts/parity-check.mjs --markdown              # emit markdown tables for PR body
 //   node scripts/parity-check.mjs --prune-baseline        # remove HV-covered rows from src/data/support.json
+//
+// Run `node scripts/fetch-hv.mjs --update-snapshot` before --prune-baseline: the build uses the
+// snapshot when the live fetch fails, so the snapshot has to cover the removed rows too.
 
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';

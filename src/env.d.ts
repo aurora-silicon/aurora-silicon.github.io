@@ -13,7 +13,6 @@ declare module 'virtual:support-data' {
     features: string[];
   }
   export interface VirtualSupportData {
-    source?: Record<string, string>;
     profiles: Record<string, VirtualFeatureGroup[]>;
     boardPages?: Record<string, string>;
     featureUrls?: Record<string, Record<string, string>>;
