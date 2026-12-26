@@ -3295,6 +3295,14 @@
       "Camera noise filter": {
         "state": "works",
         "note": "camera denoise runs its temporal filter on the CPU"
+      },
+      "Passkeys": {
+        "state": "works",
+        "note": "opt in; aurora-fido (0.2.0-6) Touch ID security key backed by /dev/sep-key (T8112/J413, 12 endpoints, keystore=open) and aurora-fido-seal (473 B seal/129 B unseal round-trip) verified live on J413 (linux-image-7.3.0-12-aurora, 2026-12-26): Aurora Touch ID Security Key on /dev/hidraw4 exposing U2F_V2, FIDO_2_0, FIDO_2_1, credProtect, hmac-secret and es256"
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "opt in; T8112 apple_sep trusted key source (keystore=open, xART enabled, 12 endpoints) and aurora-sep-luks (0.3.0-3) verified end-to-end on J413 (linux-image-7.3.0-12-aurora, 2026-12-26): aurora-sep-cryptenroll sealed keyslot 1 (113-byte SEP blob, aes-256-ccm), --test passed, and cryptsetup open --token-only unlocked an aes-xts-plain64 LUKS2 volume with verified read/write"
       }
     },
     "j415": {
