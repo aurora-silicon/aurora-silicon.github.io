@@ -1474,7 +1474,7 @@ switch_debian_packages() {
 
     # Keep prior kernels installed for GRUB recovery.
     prior_debs=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*' 2>/dev/null |
-        awk -F'\t' '$1 == "install ok installed" && $2 !~ /^linux-image-(.*-)?aurora$/ { print $2 }' | tr '\n' ' ')
+        awk -F'\t' '$1 == "install ok installed" && $2 !~ /^linux-image-(.*-)?aurora[0-9]*$/ { print $2 }' | tr '\n' ' ')
     if [ -n "$prior_debs" ] && command -v apt-mark >/dev/null 2>&1; then
         # shellcheck disable=SC2086
         $SUDO apt-mark manual $prior_debs
@@ -1717,7 +1717,11 @@ verify_stage2_written() {
 
 check_boot_chain() {
     say "Checking the boot chain"
-    kernel=$(rpm -q kernel-aurora-core --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' | sort -V | tail -n 1)
+    # The kernel's name comes from its files: from 7.4 on it is no longer the
+    # package's version, release and architecture.
+    kernel=$(rpm -ql kernel-aurora-core 2>/dev/null |
+        sed -n 's#^/usr/lib/modules/\([^/]*\)/vmlinuz$#\1#p' | sort -V | tail -n 1)
+    [ -n "$kernel" ] || die "no installed kernel found in kernel-aurora-core"
     $SUDO dracut -f --no-hostonly --kver "$kernel"
     $SUDO test -s "$BOOT/vmlinuz-$kernel" || die "$BOOT/vmlinuz-$kernel is missing"
     $SUDO test -s "$BOOT/initramfs-$kernel.img" || die "$BOOT/initramfs-$kernel.img is missing"
@@ -1831,9 +1835,11 @@ alarm_boot_loader() {
 
 check_debian_boot_chain() {
     say "Checking the boot chain"
-    kernel=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*-aurora' 2>/dev/null |
-        awk -F'\t' '$1 == "install ok installed" { sub(/^linux-image-/, "", $2); print $2 }' | sort -V | tail -n 1)
-    [ -n "$kernel" ] || die "installed linux-image-*-aurora package not found"
+    # linux-image-7.3.0-10-aurora, and linux-image-7.4.0-aurora2 from 7.4 on.
+    kernel=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*' 2>/dev/null |
+        awk -F'\t' '$1 == "install ok installed" && $2 ~ /^linux-image-[0-9].*-aurora[0-9]*$/ {
+            sub(/^linux-image-/, "", $2); print $2 }' | sort -V | tail -n 1)
+    [ -n "$kernel" ] || die "installed Aurora linux-image package not found"
     if command -v dracut >/dev/null 2>&1; then
         $SUDO dracut --force --no-hostonly "$BOOT/initrd.img-$kernel" "$kernel"
     elif command -v update-initramfs >/dev/null 2>&1; then
