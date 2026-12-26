@@ -890,76 +890,6 @@ class DebianUpgradeFlow(unittest.TestCase):
 
 
 class NixosUpgradeFlow(unittest.TestCase):
-    def test_switch_nixos_flake_rewrites_apple_silicon_to_aurora_hardware_idempotently(self):
-        orig = (
-            '{\n'
-            '  inputs = {\n'
-            '    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";\n'
-            '    apple-silicon.url = "github:nix-community/nixos-apple-silicon";\n'
-            '  };\n'
-            '  outputs = { nixpkgs, apple-silicon, ... }: {\n'
-            '    nixosConfigurations.macbook = nixpkgs.lib.nixosSystem {\n'
-            '      system = "aarch64-linux";\n'
-            '      modules = [\n'
-            '        apple-silicon.nixosModules.apple-silicon-support\n'
-            '        { nixpkgs.overlays = [ apple-silicon.overlays.default ]; }\n'
-            '        ./configuration.nix\n'
-            '      ];\n'
-            '    };\n'
-            '  };\n'
-            '}\n'
-        )
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = pathlib.Path(tmp)
-            nixdir = tmp / 'nixos'
-            nixdir.mkdir()
-            (nixdir / 'flake.nix').write_text(orig)
-            (nixdir / 'flake.lock').write_text('{}\n')
-            bin_dir = tmp / 'bin'
-            bin_dir.mkdir()
-            for tool in ('cp', 'mktemp', 'python3', 'rm', 'test'):
-                (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
-            (tmp / 'nix.log').touch()
-            (tmp / 'rebuild.log').touch()
-            write_exec(bin_dir / 'nix', 'printf "%s\\n" "$*" >> "$TEST_ROOT/nix.log"\n')
-            write_exec(bin_dir / 'nixos-rebuild', 'printf "%s\\n" "$*" >> "$TEST_ROOT/rebuild.log"\n')
-            env = {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp)}
-            cmd = (
-                script_body()
-                + f'\nSUDO=\nNIXOS_DIR="{nixdir}"\nNIXOS_HOST=macbook\nSOURCE=asahi-nixos\n'
-                + 'switch_nixos_sources\nSOURCE=aurora-nixos\nswitch_nixos_sources\nupgrade_nixos_system\n'
-            )
-            subprocess.run(['/bin/sh', '-c', cmd], env=env, check=True)
-            rewritten = (nixdir / 'flake.nix').read_text()
-            self.assertEqual(rewritten.count('github:aurora-silicon/nixos-aurora/channel-testing'), 1)
-            self.assertIn('aurora.nixosModules.hardware', rewritten)
-            self.assertNotIn('apple-silicon.nixosModules', rewritten)
-            self.assertNotIn('apple-silicon.overlays.default', rewritten)
-            self.assertEqual((nixdir / 'flake.nix.pre-aurora').read_text(), orig)
-            self.assertTrue((nixdir / 'flake.lock.pre-aurora').is_file())
-            self.assertIn('flake update aurora', (tmp / 'nix.log').read_text())
-            rebuild = (tmp / 'rebuild.log').read_text()
-            self.assertIn(f'switch --flake {nixdir}#macbook', rebuild)
-            self.assertIn('https://pkgs.aurorasilicon.org/nixos-aurora/cache', rebuild)
-
-    def test_switch_nixos_legacy_configuration_generates_thin_flake(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = pathlib.Path(tmp)
-            nixdir = tmp / 'nixos'
-            nixdir.mkdir()
-            (nixdir / 'configuration.nix').write_text('{ ... }: { imports = [ ./apple-silicon-support ]; }\n')
-            cmd = (
-                script_body()
-                + f'\nSUDO=\nNIXOS_DIR="{nixdir}"\nNIXOS_HOST=macbook\nSOURCE=asahi-nixos\n'
-                + 'switch_nixos_sources\n'
-            )
-            subprocess.run(['/bin/sh', '-c', cmd], check=True)
-            generated = (nixdir / 'flake.nix').read_text()
-            self.assertIn('github:aurora-silicon/nixos-aurora/channel-testing', generated)
-            self.assertIn('aurora.nixosModules.hardware', generated)
-            self.assertIn('./configuration.nix', generated)
-            self.assertTrue((nixdir / 'configuration.nix.pre-aurora').is_file())
-
     def test_switch_nixos_custom_unrewritable_flake_refuses_safely(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
@@ -974,6 +904,303 @@ class NixosUpgradeFlow(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn('could not safely rewrite custom', r.stderr)
             self.assertEqual((nixdir / 'flake.nix').read_text(), custom)
+
+
+NIXOS_COMMUNITY_FLAKE = (
+    '{\n'
+    '  description = "NixOS on Apple Silicon";\n'
+    '\n'
+    '  inputs = {\n'
+    '    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";\n'
+    '    apple-silicon = {\n'
+    '      url = "github:nix-community/nixos-apple-silicon";\n'
+    '      inputs.nixpkgs.follows = "nixpkgs";\n'
+    '    };\n'
+    '  };\n'
+    '\n'
+    '  outputs = { self, nixpkgs, apple-silicon, ... }: {\n'
+    '    nixosConfigurations.macbook = nixpkgs.lib.nixosSystem {\n'
+    '      system = "aarch64-linux";\n'
+    '      modules = [\n'
+    '        apple-silicon.nixosModules.apple-silicon-support\n'
+    '        { nixpkgs.overlays = [ apple-silicon.overlays.apple-silicon-overlay ]; }\n'
+    '        ./configuration.nix\n'
+    '      ];\n'
+    '    };\n'
+    '  };\n'
+    '}\n'
+)
+
+
+def nixos_env(tmp, rebuild_body='', nix_body=''):
+    """PATH doubles for nix, nixos-rebuild and git; logs land in tmp."""
+    bin_dir = tmp / 'bin'
+    bin_dir.mkdir()
+    for tool in ('awk', 'cat', 'cmp', 'cp', 'grep', 'install', 'mktemp', 'python3', 'rm', 'sed', 'sha256sum', 'stat', 'test', 'tr'):
+        (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
+    for log in ('nix.log', 'rebuild.log', 'git.log'):
+        (tmp / log).touch()
+    write_exec(bin_dir / 'nix', 'printf "%s\\n" "$*" >> "$TEST_ROOT/nix.log"\n' + nix_body)
+    write_exec(bin_dir / 'nixos-rebuild', 'printf "%s\\n" "$*" >> "$TEST_ROOT/rebuild.log"\n' + rebuild_body)
+    write_exec(bin_dir / 'git', 'printf "%s\\n" "$*" >> "$TEST_ROOT/git.log"\n'
+               'case "$*" in *rev-parse*) [ -n "$GIT_REPO" ] ;; esac\n')
+    return {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp), 'GIT_REPO': ''}
+
+
+def nixos_run(tmp, nixdir, steps, env, source='asahi-nixos', extra=''):
+    cmd = (script_body() + f'\nSUDO=\nNIXOS_DIR="{nixdir}"\nNIXOS_HOST=macbook\nSOURCE={source}\n'
+           + extra + steps + '\n')
+    return subprocess.run(['/bin/sh', '-c', cmd], env=env, capture_output=True, text=True)
+
+
+class NixosAppleSiliconUpgrade(unittest.TestCase):
+    """nixos-apple-silicon installs move onto Aurora's documented existing-system stack."""
+
+    def test_community_flake_switches_modules_overlays_and_nixpkgs_and_reruns_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            (nixdir / 'flake.nix').write_text(NIXOS_COMMUNITY_FLAKE)
+            (nixdir / 'flake.lock').write_text('{}\n')
+            env = nixos_env(tmp)
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources', env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = (nixdir / 'flake.nix').read_text()
+            self.assertEqual(out.count('aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";'), 1)
+            # Aurora's binary cache only matches Aurora's nixpkgs.
+            self.assertIn('nixpkgs.follows = "aurora/nixpkgs";', out)
+            self.assertNotIn('nixpkgs.url', out)
+            self.assertIn('outputs = { aurora, self, nixpkgs, apple-silicon, ... }:', out)
+            for module in ('aurora.inputs.apple-silicon.nixosModules.default', 'aurora.nixosModules.default',
+                           'aurora.nixosModules.installed'):
+                self.assertEqual(out.count(module), 1, module)
+            self.assertIn('nixpkgs.overlays = [ aurora.inputs.apple-silicon.overlays.default aurora.overlays.default ];', out)
+            self.assertIn('boot.loader.systemd-boot.enable = lib.mkForce false;', out)
+            self.assertIn('aurora.desktop = lib.mkDefault "minimal";', out)
+            self.assertIn(f'aurora.update.flake = lib.mkDefault "{nixdir}#macbook";', out)
+            self.assertNotIn('apple-silicon.nixosModules.apple-silicon-support', out)
+            self.assertNotIn('apple-silicon.overlays.apple-silicon-overlay', out)
+            self.assertEqual((nixdir / 'flake.nix.pre-aurora').read_text(), NIXOS_COMMUNITY_FLAKE)
+            self.assertEqual((nixdir / 'flake.lock.pre-aurora').read_text(), '{}\n')
+            self.assertIn(f'flake lock {nixdir}', (tmp / 'nix.log').read_text())
+
+            # The rewritten flake is detected as Aurora NixOS and re-runs as an update.
+            r = nixos_run(tmp, nixdir, 'check_nixos >/dev/null; echo "SOURCE=$SOURCE"; switch_nixos_sources', env,
+                          source='')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('SOURCE=aurora-nixos', r.stdout)
+            self.assertEqual((nixdir / 'flake.nix').read_text(), out)
+            self.assertEqual((nixdir / 'flake.nix.pre-aurora').read_text(), NIXOS_COMMUNITY_FLAKE)
+            self.assertIn(f'flake update aurora --flake {nixdir}', (tmp / 'nix.log').read_text())
+
+    def test_url_form_with_inputs_pattern_and_registry_nixpkgs(self):
+        flake = (
+            '{\n'
+            '  inputs.apple-silicon.url = "github:tpwrules/nixos-apple-silicon";\n'
+            '  outputs = { self, nixpkgs, ... }@inputs: {\n'
+            '    nixosConfigurations.macbook = nixpkgs.lib.nixosSystem {\n'
+            '      modules = [ inputs.apple-silicon.nixosModules.default ./configuration.nix\n'
+            '        { nixpkgs.overlays = [ inputs.apple-silicon.overlays.default ]; } ];\n'
+            '    };\n'
+            '  };\n'
+            '}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            (nixdir / 'flake.nix').write_text(flake)
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources', nixos_env(tmp))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = (nixdir / 'flake.nix').read_text()
+            self.assertIn('  inputs.aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";\n', out)
+            # nixpkgs came from the registry: it now follows Aurora's.
+            self.assertIn('  inputs.nixpkgs.follows = "aurora/nixpkgs";\n', out)
+            self.assertIn('outputs = { aurora, self, nixpkgs, ... }@inputs:', out)
+            self.assertIn('[ aurora.inputs.apple-silicon.nixosModules.default aurora.nixosModules.default', out)
+            self.assertIsNone(re.search(r'(?<!aurora\.)inputs\.apple-silicon\.(?:nixosModules|overlays)', out))
+
+    def test_configuration_nix_local_copy_and_channel_import_get_a_flake(self):
+        for imp in ('./apple-silicon-support', '<apple-silicon-support/apple-silicon-support>'):
+            with self.subTest(imp=imp), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                nixdir = tmp / 'nixos'
+                nixdir.mkdir()
+                conf = ('{ config, lib, pkgs, ... }:\n{\n  imports =\n    [ ./hardware-configuration.nix\n'
+                        f'      {imp}\n    ];\n  hardware.asahi.enable = true;\n'
+                        '  boot.loader.systemd-boot.enable = true;\n}\n')
+                (nixdir / 'configuration.nix').write_text(conf)
+                env = nixos_env(tmp)
+                env['GIT_REPO'] = '1'
+                r = nixos_run(tmp, nixdir, 'switch_nixos_sources\nupgrade_nixos_system', env,
+                              extra='nixos_stage2_dir() { return 1; }\n')
+                # The rebuild ran; the Stage 2 check is covered elsewhere.
+                self.assertIn("could not find Aurora's Stage 2", r.stderr)
+                new_conf = (nixdir / 'configuration.nix').read_text()
+                self.assertNotIn(imp, new_conf)
+                self.assertIn('./hardware-configuration.nix', new_conf)
+                self.assertIn('hardware.asahi.enable = true;', new_conf)
+                self.assertEqual((nixdir / 'configuration.nix.pre-aurora').read_text(), conf)
+                flake = (nixdir / 'flake.nix').read_text()
+                self.assertIn('aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";', flake)
+                self.assertIn('nixpkgs.follows = "aurora/nixpkgs";', flake)
+                self.assertIn('nixosConfigurations."macbook"', flake)
+                for module in ('aurora.inputs.apple-silicon.nixosModules.default', 'aurora.nixosModules.installed',
+                               './configuration.nix', 'boot.loader.systemd-boot.enable = lib.mkForce false;'):
+                    self.assertIn(module, flake)
+                self.assertNotIn('--impure', flake)
+                self.assertIn('add --intent-to-add -- flake.nix', (tmp / 'git.log').read_text())
+                rebuild = (tmp / 'rebuild.log').read_text()
+                self.assertIn(f'switch --flake {nixdir}#macbook --option extra-substituters', rebuild)
+                self.assertNotIn('--impure', rebuild)
+                # nixos-rebuild-ng (NixOS 25.11+) rejects unknown flags and adds the flake features itself.
+                self.assertNotIn('--extra-experimental-features', rebuild)
+
+    def test_configuration_nix_with_nix_path_lookups_rebuilds_impure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            (nixdir / 'configuration.nix').write_text(
+                '{ ... }: { imports = [ ./apple-silicon-support <home-manager/nixos> ]; }\n')
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources\nupgrade_nixos_system', nixos_env(tmp),
+                          extra='nixos_stage2_dir() { return 1; }\n')
+            self.assertIn('aurora-upgrade: --impure', (nixdir / 'flake.nix').read_text())
+            self.assertIn('<home-manager/nixos>', (nixdir / 'configuration.nix').read_text())
+            self.assertIn(f'switch --flake {nixdir}#macbook --impure', (tmp / 'rebuild.log').read_text())
+            self.assertIn('rebuild with: sudo nixos-rebuild switch --impure', r.stdout)
+
+    def test_unknown_apple_silicon_import_refuses_without_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            conf = '{ ... }: { imports = [ /opt/asahi/module.nix ]; hardware.asahi.enable = true; }\n'
+            (nixdir / 'configuration.nix').write_text(conf)
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources', nixos_env(tmp))
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn('could not find the apple-silicon-support import', r.stderr)
+            self.assertEqual((nixdir / 'configuration.nix').read_text(), conf)
+            self.assertFalse((nixdir / 'flake.nix').exists())
+
+
+class NixosAuroraUpgrade(unittest.TestCase):
+    """Older Aurora NixOS installs move onto the Beta channel."""
+
+    def image_flake(self, url):
+        return ('{\n  inputs.aurora.url = "' + url + '";\n'
+                '  outputs = { aurora, ... }: { };\n}\n')
+
+    def test_pinned_or_main_aurora_input_moves_to_channel_testing_and_channels_stay(self):
+        cases = {
+            'github:aurora-silicon/nixos-aurora/fd6219cd121d77ac0e23dbfe52299d712df90dc1':
+                'github:aurora-silicon/nixos-aurora/channel-testing',
+            'github:aurora-silicon/nixos-aurora': 'github:aurora-silicon/nixos-aurora/channel-testing',
+            'github:aurora-silicon/nixos-aurora/main': 'github:aurora-silicon/nixos-aurora/channel-testing',
+            'github:aurora-silicon/nixos-aurora/channel-testing': 'github:aurora-silicon/nixos-aurora/channel-testing',
+            'github:aurora-silicon/nixos-aurora/channel-edge': 'github:aurora-silicon/nixos-aurora/channel-edge',
+        }
+        for before, after in cases.items():
+            with self.subTest(before=before), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                nixdir = tmp / 'nixos'
+                nixdir.mkdir()
+                (nixdir / 'flake.nix').write_text(self.image_flake(before))
+                r = nixos_run(tmp, nixdir, 'switch_nixos_sources', nixos_env(tmp), source='aurora-nixos')
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((nixdir / 'flake.nix').read_text(), self.image_flake(after))
+                self.assertIn(f'flake update aurora --flake {nixdir}', (tmp / 'nix.log').read_text())
+
+
+class NixosWithoutPython(unittest.TestCase):
+    def test_no_python3_on_path_uses_python_from_the_nixpkgs_registry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            flake = '{\n  inputs.aurora.url = "github:aurora-silicon/nixos-aurora/fd6219cd121d77ac0e23dbfe52299d712df90dc1";\n}\n'
+            (nixdir / 'flake.nix').write_text(flake)
+            real_python = subprocess.check_output(['which', 'python3'], text=True).strip()
+            env = nixos_env(tmp, nix_body=(
+                'if [ "$3" = shell ] && [ "$4" = nixpkgs#python3 ] && [ "$5" = -c ]; then\n'
+                f'  shift 6; exec {real_python} "$@"\nfi\n'))
+            (pathlib.Path(env['PATH']) / 'python3').unlink()
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources', env, source='aurora-nixos')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('nixos-aurora/channel-testing', (nixdir / 'flake.nix').read_text())
+            self.assertIn('shell nixpkgs#python3 -c python3 -', (tmp / 'nix.log').read_text())
+
+
+class NixosRewriteNeverTruncates(unittest.TestCase):
+    def test_python_that_prints_nothing_leaves_flake_and_configuration_unchanged(self):
+        """A python3 that exits 0 without output (a broken helper) must never empty the user's files."""
+        cases = (
+            ('aurora-nixos', 'flake.nix', '{ inputs.aurora.url = "github:aurora-silicon/nixos-aurora/main"; }\n',
+             'could not update the aurora input'),
+            ('asahi-nixos', 'flake.nix', NIXOS_COMMUNITY_FLAKE, 'could not safely rewrite custom'),
+            ('asahi-nixos', 'configuration.nix', '{ ... }: { imports = [ ./apple-silicon-support ]; }\n',
+             'could not find the apple-silicon-support import'),
+        )
+        for source, name, text, message in cases:
+            with self.subTest(source=source, name=name), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                nixdir = tmp / 'nixos'
+                nixdir.mkdir()
+                (nixdir / name).write_text(text)
+                env = nixos_env(tmp)
+                (pathlib.Path(env['PATH']) / 'python3').unlink()
+                write_exec(pathlib.Path(env['PATH']) / 'python3', 'cat >/dev/null\nexit 0\n')
+                r = nixos_run(tmp, nixdir, 'switch_nixos_sources', env, source=source)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(message, r.stderr)
+                self.assertEqual((nixdir / name).read_text(), text)
+                self.assertFalse((nixdir / 'flake.nix').exists() and name == 'configuration.nix')
+
+
+class NixosEspAndStage2(unittest.TestCase):
+    def test_nixos_apple_silicon_esp_at_boot_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp, os_release='ID=nixos\n', has_dnf=False, has_rpm=False, has_nixos=True,
+                extra_files={'nixos/configuration.nix': '{ ... }: { imports = [ ./apple-silicon-support ]; }\n'},
+            )
+            write_exec(pathlib.Path(env['PATH']) / 'findmnt',
+                       'case "$*" in "-n /boot/efi") exit 1 ;; "-n -o FSTYPE /boot") echo vfat ;; esac\nexit 0\n')
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup
+                 + 'ESP=/boot/efi\nBOOT=/boot\ncheck_system\necho "ESP=$ESP GRUB_EFI=$GRUB_EFI"\n'],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('ESP=/boot GRUB_EFI=/boot/EFI/BOOT/BOOTAA64.EFI', r.stdout)
+
+    def test_upgrade_verifies_aurora_stage2_from_the_new_generation(self):
+        for writes, ok in ((True, True), (False, False)):
+            with self.subTest(writes=writes), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                nixdir = tmp / 'nixos'
+                nixdir.mkdir()
+                (nixdir / 'flake.nix').write_text('{ }\n')
+                esp = tmp / 'esp'
+                (esp / 'm1n1').mkdir(parents=True)
+                (esp / 'm1n1' / 'boot.bin').write_bytes(b'ASAHI-M1N1+UBOOT')
+                stage2 = tmp / 'stage2'
+                stage2.mkdir()
+                (stage2 / 'aura.bin').write_bytes(b'AURA')
+                body = (f'printf "AURA-DTBS-UBOOT" > "{esp}/m1n1/boot.bin"\n' if writes else '')
+                env = nixos_env(tmp, rebuild_body=body, nix_body=f'echo "{stage2}"\n')
+                r = nixos_run(tmp, nixdir, 'upgrade_nixos_system\necho "S2=$STAGE2 JUST=$STAGE2_JUST_UPDATED"',
+                              env, source='aurora-nixos', extra=f'ESP="{esp}"\n')
+                if ok:
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertIn(f'S2={esp}/m1n1/boot.bin JUST=1', r.stdout)
+                    self.assertIn('build --no-link --print-out-paths', (tmp / 'nix.log').read_text())
+                    self.assertIn('config.system.build.auroraStage2', (tmp / 'nix.log').read_text())
+                else:
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertIn("is not Aurora's Stage 2", r.stderr)
 
 
 class StubHandoffTests(unittest.TestCase):
