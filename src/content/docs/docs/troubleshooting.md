@@ -11,7 +11,7 @@ These are known problems in Aurora Beta 4, with a workaround for each. The [Beta
 
 **What you may notice:**
 
-- An older Aurora installation on some MacBook Neo units can stop at the Aurora logo after a macOS update. New installations use the fixed images again (with software video encoding on affected units for now).
+- An older Aurora installation on some MacBook Neo units can stop at the Aurora logo after a macOS update. New installations from the Aurora installer use the fixed images again (with software video encoding on affected units for now). Omarchy images from omarchy.org do not have this fix yet, so MacBook Neo owners should wait before installing Omarchy from omarchy.org.
 - On one MacBook Neo so far, Wi-Fi can disconnect during downloads. The cause has been found and a fix is being prepared.
 
 **What to do:**
