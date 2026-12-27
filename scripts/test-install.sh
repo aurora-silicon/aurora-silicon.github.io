@@ -158,6 +158,8 @@ export user_id=0
 check ok normal stable
 logged 'mount_tmpfs'
 logged 'AuroraInstaller --channel stable'
+grep -Fq 'EXPERIMENTAL. If no window opens' "$root/out"
+grep -Fq 'Installing from Recovery is not possible yet' "$root/out"
 logged 'umount '
 absent 'open -n'
 for value in mBoot-20457.41.2 iBoot-20457.9.90 invalid '' mBoot-20457.41.3x; do
@@ -165,7 +167,11 @@ for value in mBoot-20457.41.2 iBoot-20457.9.90 invalid '' mBoot-20457.41.3x; do
   absent 'curl '
 done
 boot=mBoot-20457.100.1 check ok newer
-mock_os=27.1 check fail old
+for value in 15.7 26.7 27.1 27.2.invalid; do
+  mock_os="$value" check fail old
+  grep -Fq 'SwiftUI' "$root/out"
+  absent 'curl '
+done
 check fail ram
 check fail stop_ram
 logged 'umount '
@@ -173,6 +179,7 @@ check fail stop_mount
 logged 'hdiutil detach'
 logged 'umount '
 check fail launch
+grep -Fq 'SwiftUI' "$root/out"
 logged 'umount '
 rm "$root/bin/spctl"
 check ok codesign_only

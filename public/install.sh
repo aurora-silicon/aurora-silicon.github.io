@@ -37,14 +37,6 @@ aurora_install() (
   if [ -d /System/Installation/CDIS ]; then
     recovery=yes
     [ "$uid" = 0 ] || fail 'Open Terminal from the Utilities menu in Recovery.'
-    # Use the 27.2 system firmware floor in NativeInspectionPolicySource.
-    # The app still checks the selected release and this Mac.
-    firmware=$(ioreg -p IODeviceTree -r -n chosen -d 1 -l -w 0 2>/dev/null |
-      awk -F'"' '$2 == "system-firmware-version" { print $4 }')
-    case "$firmware" in
-      iBoot-*|mBoot-*) firmware=${firmware#*-} ;;
-      *) fail 'Cannot confirm system firmware. Restart in macOS and check Software Update.' ;;
-    esac
     at_least() {
       awk -v actual="$1" -v minimum="$2" 'BEGIN {
         if (actual !~ /^[0-9]+([.][0-9]+)*$/) exit 1
@@ -54,9 +46,20 @@ aurora_install() (
           if (a[i]+0 != b[i]+0) exit (a[i]+0 < b[i]+0)
       }' </dev/null
     }
-    at_least "$firmware" 20457.41.3 && at_least "$os" 27.2 ||
+    at_least "$os" 27.2 ||
+      fail 'This Recovery may lack SwiftUI. Open the installer in macOS or use Recovery 27.2 or later.'
+    # Use the 27.2 system firmware floor in NativeInspectionPolicySource.
+    # The app still checks the selected release and this Mac.
+    firmware=$(ioreg -p IODeviceTree -r -n chosen -d 1 -l -w 0 2>/dev/null |
+      awk -F'"' '$2 == "system-firmware-version" { print $4 }')
+    case "$firmware" in
+      iBoot-*|mBoot-*) firmware=${firmware#*-} ;;
+      *) fail 'Cannot confirm system firmware. Restart in macOS and check Software Update.' ;;
+    esac
+    at_least "$firmware" 20457.41.3 ||
       fail 'Aurora needs macOS 27.2 firmware and Recovery or later. Update macOS in Software Update, then restart into Recovery.'
-    printf '%s\n' 'Recovery launch is experimental. Start in macOS to install. Keep macOS and do not erase the disk.' \
+    printf '%s\n' 'Recovery: EXPERIMENTAL. If no window opens, install from macOS instead.' \
+      'Installing from Recovery is not possible yet. You can only look around. Keep macOS on the disk.' \
       'For FileVault or Activation Lock, follow Apple’s prompts. Only a volume owner can authorize installation.'
   else
     [ "$uid" != 0 ] || fail 'Run this in Terminal as your usual Mac user without sudo.'
@@ -179,7 +182,7 @@ aurora_install() (
   # Inherit the system language and keep the read-only image mounted until quit.
   if [ "$recovery" = yes ]; then
     "$executable" --channel "$channel" </dev/null >/dev/null 2>&1 ||
-      fail 'The installer could not run in Recovery. Restart in macOS and try again.'
+      fail 'This Recovery may lack SwiftUI or other required services. Restart in macOS to install.'
   else
     open -n -W "$app" --args --channel "$channel" </dev/null ||
       fail 'Could not open Aurora Installer. Try the download from the website.'
