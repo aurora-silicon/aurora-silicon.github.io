@@ -130,7 +130,11 @@ aurora_install() (
     if [ "$attached" = yes ]; then
       release_mount hdiutil detach -quiet "$point" || fail 'Could not eject Aurora Installer. Quit the app and eject its disk image.'
     fi
-    [ ! -d "$point" ] || rmdir "$point" || result=1
+    # A failed attach can leave the mount point occupied. Keep the backing
+    # file and its RAM disk until we know the mount point is gone.
+    if [ -d "$point" ] && ! release_mount rmdir "$point" 2>/dev/null; then
+      fail 'Could not release the installer mount point. The download was kept. Quit the app and eject Aurora Installer.'
+    fi
     rm -f "$image" "$stage/key.pem" "$stage/image.sig" || result=1
     if [ "$ram" = yes ]; then
       release_mount umount "$stage" || fail 'Could not release the temporary RAM disk. Restart Recovery.'
@@ -176,7 +180,14 @@ aurora_install() (
     ram=yes
   fi
   resume_interrupts
-  df -Pk "$stage" | awk 'NR == 2 && $4+0 >= 32768 { ok=1 } END { exit !ok }' ||
+  # Check df itself before accepting a number from its output.
+  report=$(LC_ALL=C df -Pk "$stage" 2>/dev/null) ||
+    fail 'Cannot check free space for the download. Restart in macOS and try again.'
+  available=$(printf '%s\n' "$report" | LC_ALL=C awk '
+    NR == 2 && NF >= 6 && $4 ~ /^-?[0-9]+$/ && $5 ~ /^[0-9]+%$/ { blocks = $4 }
+    END { if (NR != 2 || blocks == "") exit 1; print blocks }') ||
+    fail 'Cannot read the free space for the download. Restart in macOS and try again.'
+  [ "$available" -ge 32768 ] ||
     fail 'Free at least 32 MB for the download. If macOS fills the disk, free space in macOS and keep its volume.'
 
   printf 'Downloading Aurora Installer (%s)…\n' "$channel"

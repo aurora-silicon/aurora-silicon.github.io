@@ -60,7 +60,14 @@ case "$cmd" in
       kill -TERM "$PPID"
     fi ;;
   sleep) [ "$1" = 1 ] ;;
-  df) printf 'header\ndisk 50000 0 %s 0%% /\n' "${space:-50000}" ;;
+  df)
+    case "$fault" in
+      short_space) printf 'header\ndisk 50000 0 50000' ;;
+      bad_space) printf 'header\ndisk 50000 0 50000KiB 0%% /\n' ;;
+      extra_space) printf 'header\ndisk 50000 0 50000 0%% /\ndisk 50000 49999 1 99%% /other\n' ;;
+      *) printf 'header\ndisk 50000 0 %s 0%% /dir with spaces\n' "${space:-50000}" ;;
+    esac
+    if [ "$fault" = failed_space ]; then exit 1; fi ;;
   mount_tmpfs)
     [ "$1 $2" = '-s 64m' ] && [ "$fault" != ram ] || exit 1
     if [ "$fault" = stop_ram ]; then kill -TERM "$PPID" "$$"; fi ;;
@@ -107,10 +114,12 @@ case "$cmd" in
         dir="$7/Aurora Installer.app/Contents/MacOS"
         mkdir -p "$dir"
         if [ "$fault" != incomplete ]; then /bin/cp "$root/mock" "$dir/AuroraInstaller"; fi
+        if [ "$fault" = late_attach ]; then exit 1; fi
         if [ "$fault" = stop_mount ]; then kill -TERM "$PPID" "$$"; fi ;;
       detach)
         [ "$#" = 3 ] && [ "$2" = -quiet ] && [ "$3" = "$root/downloads/private dir/installer" ] || exit 1
         [ "$fault" != held ] || exit 1
+        if [ "$fault" = late_detach ]; then exit 0; fi
         if [ "$fault" = busy_image ] && [ ! -e "$root/image-retry" ]; then
           : >"$root/image-retry"
           exit 1
@@ -185,6 +194,10 @@ arm=0 check fail unsupported
 user_id=0 check fail root
 mock_os=14.9 check fail old
 space=10 check fail full
+absent 'curl '
+space=32768 check ok normal
+check fail failed_space
+grep -Fq 'free space' "$root/out"
 absent 'curl '
 for problem in network corrupt dmg; do
   check fail "$problem"
@@ -264,20 +277,38 @@ for value in 14.7 27.2.invalid; do
   grep -Fq 'SwiftUI' "$root/out"
   absent 'curl '
 done
+for problem in failed_space short_space bad_space extra_space; do
+  check fail "$problem"
+  grep -Fq 'free space' "$root/out"
+  logged 'umount '
+  absent 'curl '
+  absent 'hdiutil attach'
+done
 check ok busy_ram
 test "$(grep -c '^umount ' "$root/log")" -eq 2
 logged 'sleep 1'
-# A persistent eject failure must keep the mounted image and RAM disk intact.
-fault=held
-export fault
-: >"$root/log"
-if "$shell" -s <"$root/run" >"$root/out" 2>&1; then exit 1; fi
-grep -q 'Could not eject' "$root/out"
-test "$(grep -c '^hdiutil detach ' "$root/log")" -eq 2
-absent 'umount '
-test -f "$root/downloads/private dir/download/installer.dmg"
-rm -rf "$root/downloads/private dir"
-count=$((count+1))
+# Keep the image and RAM disk if eject fails or the mount point stays occupied.
+for fault in held late_attach late_detach; do
+  export fault
+  : >"$root/log"
+  if "$shell" -s <"$root/run" >"$root/out" 2>&1; then exit 1; fi
+  case "$fault" in
+    held)
+      grep -q 'Could not eject' "$root/out"
+      test "$(grep -c '^hdiutil detach ' "$root/log")" -eq 2 ;;
+    late_attach)
+      grep -q 'mount point' "$root/out"
+      absent 'hdiutil detach'
+      absent 'AuroraInstaller --channel' ;;
+    late_detach)
+      grep -q 'mount point' "$root/out"
+      logged 'hdiutil detach' ;;
+  esac
+  absent 'umount '
+  test -f "$root/downloads/private dir/download/installer.dmg"
+  rm -rf "$root/downloads/private dir"
+  count=$((count+1))
+done
 check fail ram
 check fail stop_ram
 logged 'umount '
