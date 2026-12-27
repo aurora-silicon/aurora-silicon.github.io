@@ -828,7 +828,7 @@
       },
       "HDMI": {
         "state": "none",
-        "note": "does not work in Beta 3; use USB-C or Thunderbolt (linux#5545)"
+        "note": "does not work in Beta 4; use USB-C or Thunderbolt (linux#5545)"
       },
       "Battery / charging": {
         "state": "works",
@@ -4158,7 +4158,7 @@
       },
       "Speaker": {
         "state": "none",
-        "note": "does not work yet in Beta 3; HDMI, headphones and USB or Bluetooth audio are not affected"
+        "note": "does not work yet in Beta 4; HDMI, headphones and USB or Bluetooth audio are not affected"
       },
       "Headset jack": {
         "state": "works",
