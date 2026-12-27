@@ -11,7 +11,7 @@ These are known problems in Aurora Beta 4, with a workaround for each. The [Beta
 
 **What you may notice:** on one MacBook Neo, new installations of both Omarchy and Fedora stopped at the Aurora logo and did not start. macOS is not affected.
 
-**What to do:** please do not install Aurora on a MacBook Neo for now. If a new installation stops at the Aurora logo, hold the power button until the Mac turns off, hold it again until the startup options appear, and choose macOS. If Aurora already starts on your MacBook Neo, keep it and do not reinstall; if it stays at the Aurora logo after an update, hold the power button until it switches off and start it again so it falls back to the previous start files.
+**What to do:** please do not install Aurora on a MacBook Neo for now. If a new installation stops at the Aurora logo, hold the power button until the Mac turns off, hold it again until the startup options appear, and choose macOS. If Aurora already starts on your MacBook Neo, keep it, do not reinstall, and do not update macOS until the fix is out; if it stays at the Aurora logo after an Aurora update, hold the power button until it switches off and start it again so it falls back to the previous start files.
 
 ## The Mac starts the wrong installation or seems stuck at startup
 
