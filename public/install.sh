@@ -59,8 +59,13 @@ aurora_install() (
     at_least "$firmware" 20457.41.3 ||
       fail 'Aurora needs macOS 27.2 firmware and Recovery or later. Update macOS in Software Update, then restart into Recovery.'
     printf '%s\n' 'Recovery: EXPERIMENTAL. If no window opens, install from macOS instead.' \
-      'Installing from Recovery is not possible yet. You can only look around. Keep macOS on the disk.' \
+      "Installing from Recovery isn't possible yet. Restart into macOS and open the installer there." \
       'For FileVault or Activation Lock, follow Apple’s prompts. Only a volume owner can authorize installation.'
+    printf '%s' 'Open the installer just to look around? [y/N] ' >&2
+    if ! IFS= read -r reply </dev/tty; then
+      fail 'Open Terminal in Recovery to confirm the preview.'
+    fi
+    case "$reply" in [yY]|[yY][eE][sS]) ;; *) exit 0 ;; esac
   else
     [ "$uid" != 0 ] || fail 'Run this in Terminal as your usual Mac user without sudo.'
     [ "$major" -ge 15 ] || fail 'Update to macOS 15 or later to open Aurora Installer.'

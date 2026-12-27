@@ -21,6 +21,7 @@ openssl pkey -in "$root/test-key" -pubout >"$root/test-pub"
 openssl pkeyutl -sign -inkey "$root/test-key" -rawin -in "$root/fixture" -out "$root/signature"
 pub=$(sed -n '2p' "$root/test-pub")
 sed -e 's|^  PATH=.*|  PATH="$root/bin"|' \
+    -e 's|/dev/tty|"$root/tty"|' \
     -e 's|/System/Installation/CDIS|"$root/recovery"|' \
     -e "s/^  sha=.*/  sha=$digest/" \
     -e "s|MCowBQYDK2VwAyEA[^']*|$pub|" public/install.sh >"$root/run"
@@ -103,6 +104,7 @@ check() {
   shift 2
   : >"$root/log"
   if "$shell" -s -- "$@" <"$root/run" >"$root/out" 2>&1; then got=ok; else got=fail; fi
+  if [ "$want" = cancel ] && [ "$got" = ok ]; then got=cancel; fi
   if [ "$got" != "$want" ] || [ -n "$(ls -A "$root/downloads")" ]; then
     cat "$root/log" "$root/out" >&2
     echo "Expected $want for $fault $*" >&2
@@ -155,11 +157,23 @@ arch=arm64 check ok normal beta
 logged 'shasum -a 256'
 mkdir "$root/recovery"
 export user_id=0
+: >"$root/tty"
+check fail eof
+absent 'curl '
+for answer in '' n anything; do
+  printf '%s\n' "$answer" >"$root/tty"
+  check cancel decline
+  absent 'curl '
+  absent 'mount_tmpfs'
+done
+printf 'YES\n' >"$root/tty"
 check ok normal stable
 logged 'mount_tmpfs'
 logged 'AuroraInstaller --channel stable'
 grep -Fq 'EXPERIMENTAL. If no window opens' "$root/out"
-grep -Fq 'Installing from Recovery is not possible yet' "$root/out"
+grep -Fq "Installing from Recovery isn't possible yet. Restart into macOS and open the installer there." "$root/out"
+grep -Fq 'just to look around? [y/N]' "$root/out"
+printf 'y\n' >"$root/tty"
 logged 'umount '
 absent 'open -n'
 for value in mBoot-20457.41.2 iBoot-20457.9.90 invalid '' mBoot-20457.41.3x; do
