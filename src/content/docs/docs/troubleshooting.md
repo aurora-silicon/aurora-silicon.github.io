@@ -28,6 +28,14 @@ These are known problems in Aurora Beta 4, with a workaround for each. The [Beta
 
 **What to do:** with a drive on a dock, eject it before you put the Mac to sleep or unplug the screen, until the fix is out.
 
+## Recovery user missing after choosing Startup Disk
+
+**Affected:** Installations where Aurora was chosen in macOS Startup Disk and the Mac restarted without going back to macOS Recovery.
+
+**What you may notice:** the Aurora recovery user may not appear in macOS Recovery. This is harmless as long as macOS stays installed.
+
+**What to do:** nothing is needed right away. Installer `v0.2.0-beta.4.2` finishes setting up the recovery user directly from macOS, without needing to return to Recovery.
+
 ## The Mac starts the wrong installation or seems stuck at startup
 
 **What you may notice:** after an install, the Mac starts macOS, another Linux installation, or an installation that never finishes starting, instead of the Aurora installation you just made.
