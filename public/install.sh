@@ -46,8 +46,9 @@ aurora_install() (
           if (a[i]+0 != b[i]+0) exit (a[i]+0 < b[i]+0)
       }' </dev/null
     }
-    at_least "$os" 27.2 ||
-      fail 'This Recovery may lack SwiftUI. Open the installer in macOS or use Recovery 27.2 or later.'
+    # The GUI targets macOS 15. Firmware comes from the machine, not sw_vers.
+    at_least "$os" 15 ||
+      fail 'This installer requires macOS 15 frameworks or later, including SwiftUI. Restart in macOS.'
     # Use the 27.2 system firmware floor in NativeInspectionPolicySource.
     # The app still checks the selected release and this Mac.
     firmware=$(ioreg -p IODeviceTree -r -n chosen -d 1 -l -w 0 2>/dev/null |
@@ -57,7 +58,7 @@ aurora_install() (
       *) fail 'Cannot confirm system firmware. Restart in macOS and check Software Update.' ;;
     esac
     at_least "$firmware" 20457.41.3 ||
-      fail 'Aurora needs macOS 27.2 firmware and Recovery or later. Update macOS in Software Update, then restart into Recovery.'
+      fail 'Aurora needs macOS 27.2 system firmware or later. Update macOS in Software Update, then restart into Recovery.'
     printf '%s\n' 'Recovery: EXPERIMENTAL. If no window opens, install from macOS instead.' \
       "Installing from Recovery isn't possible yet. Restart into macOS and open the installer there." \
       'For FileVault or Activation Lock, follow Apple’s prompts. Only a volume owner can authorize installation.'

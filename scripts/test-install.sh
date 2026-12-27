@@ -181,7 +181,15 @@ for value in mBoot-20457.41.2 iBoot-20457.9.90 invalid '' mBoot-20457.41.3x; do
   absent 'curl '
 done
 boot=mBoot-20457.100.1 check ok newer
-for value in 15.7 26.7 27.1 27.2.invalid; do
+for value in 15.7 26.7.5 27.1; do
+  mock_os="$value" boot=mBoot-20457.41.3 check ok previous
+  logged 'AuroraInstaller --channel beta'
+done
+mock_os=27.2 boot=mBoot-20457.41.2 check fail firmware
+absent 'curl '
+mock_os=26.7.5 boot=unknown check fail firmware
+absent 'curl '
+for value in 14.7 27.2.invalid; do
   mock_os="$value" check fail old
   grep -Fq 'SwiftUI' "$root/out"
   absent 'curl '
