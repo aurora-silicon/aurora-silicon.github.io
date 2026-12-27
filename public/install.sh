@@ -125,6 +125,15 @@ aurora_install() (
     exit "$result"
   }
 
+  # A missing cleanup tool would otherwise surface only after the app quits.
+  require_cleanup_tool() {
+    tool_path=$(command -v "$1" 2>/dev/null) && [ -f "$tool_path" ] && [ -x "$tool_path" ] ||
+      fail "Cannot clean up temporary files without $1. Download the app from the website in macOS."
+  }
+  require_cleanup_tool rm
+  require_cleanup_tool rmdir
+  if [ "$recovery" = yes ]; then require_cleanup_tool umount; fi
+
   # Record cancellation until the private directory has a cleanup trap.
   interrupted=no
   trap 'interrupted=yes' HUP INT TERM

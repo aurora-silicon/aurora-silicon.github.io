@@ -143,7 +143,23 @@ check() {
 logged() { grep -Fq -- "$1" "$root/log" || { cat "$root/log" >&2; exit 1; }; }
 absent() { if grep -Fq -- "$1" "$root/log"; then cat "$root/log" >&2; exit 1; fi; }
 
+# Check the cleanup tools before staging any files or mounting a RAM disk.
+missing_cleanup() {
+  for tool do
+    mv "$root/bin/$tool" "$root/disabled"
+    check fail missing_cleanup
+    grep -Fq "without $tool" "$root/out"
+    absent 'mktemp '
+    absent 'mount_tmpfs '
+    absent 'curl '
+    mv "$root/disabled" "$root/bin/$tool"
+  done
+}
+
+missing_cleanup rm rmdir
+mv "$root/bin/umount" "$root/disabled"
 check ok normal
+mv "$root/disabled" "$root/bin/umount"
 logged 'open -n -W'
 logged '--args --channel beta'
 logged 'hdiutil detach'
@@ -197,6 +213,7 @@ for answer in '' n anything; do
   absent 'mount_tmpfs'
 done
 printf 'YES\n' >"$root/tty"
+missing_cleanup rm rmdir umount
 check ok normal stable
 logged 'mount_tmpfs'
 logged 'AuroraInstaller --channel stable'
