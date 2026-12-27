@@ -12,13 +12,13 @@ These are known problems in Aurora Beta 4, with a workaround for each. The [Beta
 **What you may notice:**
 
 - An older Aurora installation on some MacBook Neo units can stop at the Aurora logo after a macOS update. New installations from the Aurora installer use the fixed images again (with software video encoding on affected units for now). Omarchy images from omarchy.org do not have this fix yet, so MacBook Neo owners should wait before installing Omarchy from omarchy.org.
-- On one MacBook Neo so far, Wi-Fi can disconnect during downloads. The cause has been found and a fix is being prepared.
+- Wi-Fi can disconnect during large downloads. The system update of 27 December repairs this for Fedora 45, Arch Linux ARM, Debian and Ubuntu; NixOS follows separately.
 
 **What to do:**
 
 - If Aurora already runs on your MacBook Neo, install all Aurora updates and restart **before** updating macOS.
 - If an earlier installation stopped at the Aurora logo, hold the power button until the Mac turns off, hold it again until the startup options appear, choose macOS, and install with the current installer (`v0.2.0-beta.4.1`).
-- If Wi-Fi drops during downloads, use a USB-C network adapter or a phone connected by USB until the Wi-Fi update is out.
+- After a new installation, install all updates first and restart; until then, a USB-C network adapter or a phone connected by USB helps if Wi-Fi drops during downloads.
 
 ## External drives on a USB-C dock or hub
 
@@ -30,11 +30,11 @@ These are known problems in Aurora Beta 4, with a workaround for each. The [Beta
 
 ## Recovery user missing after choosing Startup Disk
 
-**Affected:** Installations where Aurora was chosen in macOS Startup Disk and the Mac restarted without going back to macOS Recovery.
+**Affected:** Installations where Aurora was chosen in macOS Startup Disk and the Mac restarted before the installer's last step in Recovery was finished.
 
-**What you may notice:** the Aurora recovery user may not appear in macOS Recovery. This is harmless as long as macOS stays installed.
+**What you may notice:** macOS Recovery may not list your Aurora account, or may ask to activate the Mac. Aurora itself still starts.
 
-**What to do:** nothing is needed right away. Installer `v0.2.0-beta.4.2` finishes setting up the recovery user directly from macOS, without needing to return to Recovery.
+**What to do:** Keep macOS on the disk. The next installer version is planned to finish setting up the recovery user from macOS, without needing to return to Recovery.
 
 ## The Mac starts the wrong installation or seems stuck at startup
 
