@@ -1,132 +1,188 @@
 #!/bin/sh
-# Opens the Aurora Installer on an Apple Silicon Mac, in macOS or in Recovery.
-#
-#   curl -fsSL https://aurorasilicon.org/install.sh | sh
-#
-# It downloads the installer, checks it, and opens it. The script itself
-# changes nothing on your disk layout: every step happens in the installer's
-# window, after you agree to it there.
-#
-# In macOS it puts "Aurora Installer" into your Applications folder.
-# In Recovery (open Terminal from the Utilities menu) it runs the installer
-# from memory. That part is EXPERIMENTAL: the installer may not open there.
+# Download the same Aurora Installer as the website. Keep all work inside
+# this function and the completion marker at the very end of the stream.
+aurora_install() (
+  PATH=/usr/bin:/bin:/usr/sbin:/sbin
+  export PATH
+  umask 077
+  fail() { printf 'Aurora Installer: %s\n' "$1" >&2; exit 1; }
+  case $# in
+    1) [ "$1" = end-of-script ] || exit 1; channel=beta ;;
+    2) [ "$2" = end-of-script ] || exit 1; channel=$1 ;;
+    *) fail 'Choose beta or stable.' ;;
+  esac
+  case "$channel" in beta|stable) ;; *) fail 'Choose beta or stable.' ;; esac
 
-main() {
-	set -eu
+  # Keep version, file and sha in sync with the download button. The app
+  # chooses among its signed catalogs. The channel never changes this URL.
+  version="0.2.0-beta.4.1"
+  file="Aurora-Installer-0.2.0.dmg"
+  sha="779f7b70425622aa6b0bb738fb2a32bef5fc92c7b797439105b151bbaafd4f0e"
+  team="B55DTZ6VSU"
+  url="https://github.com/aurora-silicon/aurora-installer/releases/download/v$version/$file"
+  bundle=org.aurorasilicon.installer
 
-	name="Aurora Installer"
-	version="0.2.0-beta.4.1"
-	file="Aurora-Installer-0.2.0.dmg"
-	sha="779f7b70425622aa6b0bb738fb2a32bef5fc92c7b797439105b151bbaafd4f0e"
-	team="B55DTZ6VSU"
-	url="https://github.com/aurora-silicon/aurora-installer/releases/download/v$version/$file"
+  [ "$(uname -s)" = Darwin ] ||
+    fail 'Run this on macOS. To upgrade an existing Linux installation, see https://aurorasilicon.org/docs/download/'
+  [ "$(uname -m)" = arm64 ] || [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] ||
+    fail 'Run this on an Apple silicon Mac in macOS or macOS Recovery.'
+  os=$(sw_vers -productVersion) || fail 'Cannot read the system version.'
+  major=${os%%.*}
+  case "$major" in ''|*[!0-9]*) fail 'Cannot read the system version.' ;; esac
+  if pgrep -x AuroraInstaller >/dev/null 2>&1; then
+    fail 'Quit the running Aurora Installer before opening another copy.'
+  fi
+  uid=$(id -u) || fail 'Cannot check the current user.'
+  recovery=no
+  if [ -d /System/Installation/CDIS ]; then
+    recovery=yes
+    [ "$uid" = 0 ] || fail 'Open Terminal from the Utilities menu in Recovery.'
+    # Use the 27.2 system firmware floor in NativeInspectionPolicySource.
+    # The app still checks the selected release and this Mac.
+    firmware=$(ioreg -p IODeviceTree -r -n chosen -d 1 -l -w 0 2>/dev/null |
+      awk -F'"' '$2 == "system-firmware-version" { print $4 }')
+    case "$firmware" in
+      iBoot-*|mBoot-*) firmware=${firmware#*-} ;;
+      *) fail 'Cannot confirm system firmware. Restart in macOS and check Software Update.' ;;
+    esac
+    at_least() {
+      awk -v actual="$1" -v minimum="$2" 'BEGIN {
+        if (actual !~ /^[0-9]+([.][0-9]+)*$/) exit 1
+        split(actual, a, "[.]")
+        n = split(minimum, b, "[.]")
+        for (i = 1; i <= n; i++)
+          if (a[i]+0 != b[i]+0) exit (a[i]+0 < b[i]+0)
+      }' </dev/null
+    }
+    at_least "$firmware" 20457.41.3 && at_least "$os" 27.2 ||
+      fail 'Aurora needs macOS 27.2 firmware and Recovery or later. Update macOS in Software Update, then restart into Recovery.'
+    printf '%s\n' 'Recovery launch is experimental. Start in macOS to install. Keep macOS and do not erase the disk.' \
+      'For FileVault or Activation Lock, follow Apple’s prompts. Only a volume owner can authorize installation.'
+  else
+    [ "$uid" != 0 ] || fail 'Run this in Terminal as your usual Mac user without sudo.'
+    [ "$major" -ge 15 ] || fail 'Update to macOS 15 or later to open Aurora Installer.'
+  fi
 
-	say() { printf '%s\n' "$*"; }
-	die() {
-		printf '\nStopped: %s\n' "$*" >&2
-		exit 1
-	}
+  fetch() {
+    curl -q --fail --silent --show-error --location --max-redirs 5 \
+      --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 300 \
+      --max-filesize "$3" --output "$2" "$1" ||
+      fail "$4"
+  }
 
-	[ "$(uname -s)" = Darwin ] ||
-		die "run this in macOS or in Recovery. To move an existing Linux on a Mac to Aurora, see https://aurorasilicon.org/upgrade.sh"
-	# A Terminal under Rosetta reports x86_64 on Apple Silicon.
-	[ "$(uname -m)" = arm64 ] || [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ] ||
-		die "Aurora needs a Mac with Apple Silicon."
+  # Only use a detached signature if codesign is absent. A failed native
+  # check always stops the launch.
+  verify_signature() {
+    # Aurora installer Release/trust-root.ed25519.pub, encoded as SPKI.
+    command -v openssl >/dev/null 2>&1 ||
+      fail 'Signature verification is unavailable. Restart in macOS and try again.'
+    printf '%s\n' '-----BEGIN PUBLIC KEY-----' \
+      'MCowBQYDK2VwAyEAeG2M8p2eUqsWH4xrfF+sPHuZplMfiPeHmOoCo++F9MM=' \
+      '-----END PUBLIC KEY-----' >"$stage/key.pem" || fail 'Cannot write verification key.'
+    fetch "$url.sig" "$stage/image.sig" 64 'No release signature could be downloaded. Restart in macOS and try again.'
+    openssl pkeyutl -verify -pubin -inkey "$stage/key.pem" -rawin \
+      -in "$image" -sigfile "$stage/image.sig" >/dev/null 2>&1 ||
+      fail 'Cannot verify Aurora’s release signature. Restart in macOS and try again.'
+  }
 
-	recovery=no
-	[ -e "${AURORA_CDIS:-/System/Installation/CDIS}" ] && recovery=yes
+  verify_code() {
+    # Same Developer ID requirements as Packaging/notarize-app.sh, plus
+    # explicit notarization for both the disk image and the app.
+    requirement="anchor apple generic and identifier \"$2\" and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"$team\" and notarized"
+    codesign --verify --strict -R="$requirement" "$1" >/dev/null 2>&1 ||
+      fail 'Developer ID or notarization could not be verified. Check the date and time or restart in macOS.'
+  }
 
-	if [ "$recovery" = no ]; then
-		os=$(sw_vers -productVersion)
-		[ "${os%%.*}" -ge 15 ] ||
-			die "the installer needs macOS 15 or later. This Mac has macOS $os. Update it in System Settings first."
-	else
-		say "Recovery: EXPERIMENTAL. If no window opens, install from macOS instead."
-		# mBoot-20457 is the system firmware of macOS 27.
-		fw=$(ioreg -p IODeviceTree -r -d 1 -n chosen 2>/dev/null |
-			sed -n 's/.*"system-firmware-version" = <"\{0,1\}[A-Za-z]*-\([0-9]*\).*/\1/p' | sed -n 1p)
-		if [ -z "$fw" ]; then
-			say "Note: this Mac's firmware version could not be read here."
-		elif [ "$fw" -lt 20457 ]; then
-			say "Note: this Mac's firmware is older than macOS 27. Keep macOS and update it before you install Aurora."
-		fi
-	fi
+  cleanup() {
+    result=$?
+    trap - 0
+    trap '' HUP INT TERM
+    if [ "$attached" = yes ]; then
+      hdiutil detach -quiet "$point" || fail 'Could not eject Aurora Installer. Quit the app and eject its disk image.'
+    fi
+    [ ! -d "$point" ] || rmdir "$point" || result=1
+    rm -f "$image" "$stage/key.pem" "$stage/image.sig" || result=1
+    if [ "$ram" = yes ]; then
+      umount "$stage" || fail 'Could not release the temporary RAM disk. Restart Recovery.'
+    fi
+    rmdir "$stage" "$work" || fail 'Could not remove the temporary download folder.'
+    exit "$result"
+  }
 
-	dir=$(mktemp -d "${TMPDIR:-/tmp}/aurora-install.XXXXXX") || die "there is no room for temporary files."
-	mnt="$dir/dmg"
-	cleanup() {
-		hdiutil detach "$mnt" -quiet >/dev/null 2>&1 || true
-		rm -f "${dir:?}/$file"
-		rm -rf "${dir:?}/app"
-		rmdir "$mnt" "$dir" 2>/dev/null || true
-	}
-	trap cleanup EXIT
-	trap 'exit 1' HUP INT TERM
+  work=$(mktemp -d -t aurora-installer) || fail 'Cannot create a private download folder. Check free space.'
+  stage=$work/download
+  point=$work/installer
+  image=$stage/installer.dmg
+  attached=no
+  ram=no
+  mkdir "$stage" || { rmdir "$work"; fail 'Cannot create the download folder.'; }
+  # A signal can arrive between a successful mount and recording it.
+  # Defer cancellation across those two operations so cleanup sees it.
+  trap cleanup 0
+  interrupted=no
+  resume_interrupts() {
+    trap 'exit 1' HUP INT TERM
+    [ "$interrupted" = no ] || exit 1
+  }
+  trap 'interrupted=yes' HUP INT TERM
+  if [ "$recovery" = yes ]; then
+    mount_tmpfs -s 64m "$stage" || fail 'Cannot create a RAM disk. Restart in macOS and try again.'
+    ram=yes
+  fi
+  resume_interrupts
+  df -Pk "$stage" | awk 'NR == 2 && $4+0 >= 32768 { ok=1 } END { exit !ok }' ||
+    fail 'Free at least 32 MB for the download. If macOS fills the disk, free space in macOS and keep its volume.'
 
-	say "Downloading $name $version (17 MB) ..."
-	curl -fL --proto '=https' --retry 3 --progress-bar -o "$dir/$file" "$url" ||
-		die "the download failed. Check the internet connection, and in Recovery the date too (type: date)."
+  printf 'Downloading Aurora Installer (%s)…\n' "$channel"
+  fetch "$url" "$image" 33554432 'Download failed. Connect to the internet, check the date and time, and try again.'
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(sha256sum "$image") || fail 'Cannot read the download.'
+  elif command -v sha256 >/dev/null 2>&1; then
+    digest=$(sha256 -q "$image") || fail 'Cannot read the download.'
+  elif command -v shasum >/dev/null 2>&1; then
+    digest=$(shasum -a 256 "$image") || fail 'Cannot read the download.'
+  elif command -v openssl >/dev/null 2>&1; then
+    digest=$(openssl dgst -sha256 -r "$image") || fail 'Cannot read the download.'
+  else
+    fail 'SHA-256 is unavailable. Restart in macOS and try again.'
+  fi
+  [ "${digest%% *}" = "$sha" ] || fail 'The download does not match this release. Nothing was opened.'
+  native=no
+  if command -v codesign >/dev/null 2>&1; then
+    native=yes
+    verify_code "$image" "$bundle.diskimage"
+  else
+    verify_signature
+  fi
 
-	if command -v shasum >/dev/null 2>&1; then
-		got=$(shasum -a 256 "$dir/$file")
-	elif command -v sha256sum >/dev/null 2>&1; then
-		got=$(sha256sum "$dir/$file")
-	elif command -v openssl >/dev/null 2>&1; then
-		got=$(openssl dgst -sha256 -r "$dir/$file")
-	else
-		got=
-	fi
-	got=${got%% *}
-	if [ -n "$got" ]; then
-		[ "$got" = "$sha" ] ||
-			die "the download is damaged or was changed. Nothing was opened. Please try again."
-		say "Checksum is right."
-	fi
+  mkdir "$point" || fail 'Cannot create a private mount point.'
+  trap 'interrupted=yes' HUP INT TERM
+  hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$point" "$image" ||
+    fail 'Cannot mount the verified installer image.'
+  attached=yes
+  resume_interrupts
+  app="$point/Aurora Installer.app"
+  executable="$app/Contents/MacOS/AuroraInstaller"
+  [ -d "$app" ] && [ ! -L "$app" ] && [ -x "$executable" ] && [ ! -L "$executable" ] ||
+    fail 'The installer app is missing or incomplete.'
+  if [ "$native" = yes ]; then
+    verify_code "$app" "$bundle"
+    codesign --verify --deep --strict "$app" >/dev/null 2>&1 ||
+      fail 'The installer contains invalid signed components.'
+  fi
+  if command -v spctl >/dev/null 2>&1; then
+    spctl --assess --type execute "$app" >/dev/null 2>&1 ||
+      fail 'macOS could not approve the installer. Check the date and time or restart in macOS.'
+  fi
 
-	mkdir "$mnt"
-	hdiutil attach "$dir/$file" -nobrowse -readonly -mountpoint "$mnt" -quiet ||
-		die "the installer image could not be opened."
-	[ -d "$mnt/$name.app" ] || die "the installer image has no \"$name\" in it."
-
-	signed=no
-	if command -v codesign >/dev/null 2>&1; then
-		codesign --verify --deep --strict \
-			-R "=anchor apple generic and certificate leaf[subject.OU] = \"$team\"" "$mnt/$name.app" ||
-			die "the installer's signature is not ours. Nothing was opened."
-		signed=yes
-		say "Signature is right."
-	fi
-	[ -n "$got" ] || [ "$signed" = yes ] ||
-		die "neither the checksum nor the signature can be checked here. Nothing was opened."
-
-	mkdir "$dir/app"
-	cp -R "$mnt/$name.app" "$dir/app/" || die "there is not enough room to unpack the installer."
-
-	if [ "$recovery" = yes ]; then
-		say "Opening the installer. Leave this Terminal window open."
-		rc=0
-		"$dir/app/$name.app/Contents/MacOS/AuroraInstaller" </dev/null || rc=$?
-		[ "$rc" = 0 ] ||
-			die "the installer closed with error $rc. If the lines above name a missing library, this Recovery can't run it. Please send us a photo of this window."
-		return 0
-	fi
-
-	if pgrep -x AuroraInstaller >/dev/null 2>&1; then
-		die "\"$name\" is already open. Quit it, then run this again."
-	fi
-	apps=${AURORA_APPS:-/Applications}
-	dest="$apps/$name.app"
-	[ -w "$apps" ] || die "this account may not add apps. Sign in with an administrator account."
-	if [ -e "$dest" ]; then
-		old="$HOME/.Trash/$name $(date +%Y%m%d-%H%M%S).app"
-		mv "$dest" "$old" ||
-			die "the older \"$name\" in Applications could not be moved to the Trash. Move it there yourself, then run this again."
-		say "Moved the older \"$name\" to the Trash."
-	fi
-	mv "$dir/app/$name.app" "$dest" || die "\"$name\" could not be put into Applications."
-	open "$dest"
-	say "Opened \"$name\". You'll find it in Applications."
-}
-
-# On the last line, so that a download that breaks off runs nothing.
-main "$@"
+  printf '%s\n' 'Opening Aurora Installer. Leave Terminal open until you quit the app.'
+  # Inherit the system language and keep the read-only image mounted until quit.
+  if [ "$recovery" = yes ]; then
+    "$executable" --channel "$channel" </dev/null >/dev/null 2>&1 ||
+      fail 'The installer could not run in Recovery. Restart in macOS and try again.'
+  else
+    open -n -W "$app" --args --channel "$channel" </dev/null ||
+      fail 'Could not open Aurora Installer. Try the download from the website.'
+  fi
+)
+aurora_install "$@" 'end-of-script'

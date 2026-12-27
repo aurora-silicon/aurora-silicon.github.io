@@ -56,6 +56,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: sh scripts/test-install.sh
       - run: npm run test:hv
       - run: npm run test:stats
       - run: npm run check

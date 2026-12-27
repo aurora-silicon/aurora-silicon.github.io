@@ -1,0 +1,206 @@
+#!/bin/sh
+# Exercise the real launcher via stdin. Only fixtures see the mock PATH.
+set -eu
+cd "$(dirname "$0")/.."
+shell=${TEST_SH:-/bin/sh}
+"$shell" -n public/install.sh
+root=$(mktemp -d "${TMPDIR:-.}/aurora-test.XXXXXXXX")
+root=$(cd "$root" && pwd)
+trap 'rm -rf "$root"' EXIT
+digest_tool=$(command -v openssl)
+export root digest_tool
+mkdir "$root/bin" "$root/downloads"
+for tool in awk mkdir rmdir rm openssl; do
+  ln -s "$(command -v "$tool")" "$root/bin/$tool"
+done
+printf 'sample installer' >"$root/fixture"
+digest=$(openssl dgst -sha256 -r "$root/fixture" | awk '{print $1}')
+# Generate a throwaway signing pair. No publishing key is needed for tests.
+openssl genpkey -algorithm Ed25519 -out "$root/test-key"
+openssl pkey -in "$root/test-key" -pubout >"$root/test-pub"
+openssl pkeyutl -sign -inkey "$root/test-key" -rawin -in "$root/fixture" -out "$root/signature"
+pub=$(sed -n '2p' "$root/test-pub")
+sed -e 's|^  PATH=.*|  PATH="$root/bin"|' \
+    -e 's|/System/Installation/CDIS|"$root/recovery"|' \
+    -e "s/^  sha=.*/  sha=$digest/" \
+    -e "s|MCowBQYDK2VwAyEA[^']*|$pub|" public/install.sh >"$root/run"
+
+cat >"$root/mock" <<'MOCK'
+#!/bin/sh
+set -eu
+cmd=${0##*/}
+printf '%s %s\n' "$cmd" "$*" >>"$root/log"
+case "$cmd" in
+  uname) if [ "$1" = -s ]; then echo Darwin; else echo "${arch:-x86_64}"; fi ;;
+  pgrep) [ "$fault" = busy ] ;;
+  sysctl) echo "${arm:-1}" ;;
+  id) echo "${user_id:-501}" ;;
+  sw_vers) echo "${mock_os:-27.2}" ;;
+  ioreg) case "$*" in *" -l "*) ;; *) exit 1 ;; esac
+         printf '    "system-firmware-version" = <"%s">\n' "${boot-mBoot-20457.41.3}" ;;
+  mktemp) mkdir "$root/downloads/private dir"; echo "$root/downloads/private dir" ;;
+  df) printf 'header\ndisk 50000 0 %s 0%% /\n' "${space:-50000}" ;;
+  mount_tmpfs)
+    [ "$1 $2" = '-s 64m' ] && [ "$fault" != ram ] || exit 1
+    if [ "$fault" = stop_ram ]; then kill -TERM "$PPID"; fi ;;
+  umount) : ;;
+  curl)
+    if [ "$fault" = interrupted ]; then kill -TERM "$PPID"; exit 1; fi
+    case "$*" in '-q '*'--proto =https --proto-redir =https '*'https://github.com/aurora-silicon/'*) ;; *) exit 1 ;; esac
+    [ "$fault" != network ] || exit 1
+    while [ "$1" != --output ]; do shift; done
+    case "$3" in
+      *.sig) [ "$fault" != nosig ] || exit 22
+             /bin/cat "$root/signature" >"$2"
+             if [ "$fault" = badsig ]; then printf x >"$2"; fi ;;
+      *) /bin/cat "$root/fixture" >"$2"
+         if [ "$fault" = corrupt ]; then printf x >>"$2"; fi ;;
+    esac ;;
+  sha256|sha256sum|shasum)
+    case "$cmd" in
+      sha256) [ "$1" = -q ]; shift ;;
+      shasum) [ "$1 $2" = '-a 256' ]; shift 2 ;;
+    esac
+    "$digest_tool" dgst -sha256 -r "$1" ;;
+  codesign)
+    case "$*" in
+      *--deep*) [ "$fault" != deep ] || exit 1 ;;
+      *'anchor apple generic'*'1.2.840.113635.100.6.2.6'*'1.2.840.113635.100.6.1.13'*'subject.OU] = "B55DTZ6VSU" and notarized'*)
+        case "$*" in
+          *'identifier "org.aurorasilicon.installer.diskimage"'*installer.dmg) [ "$fault" != dmg ] || exit 1 ;;
+          *'identifier "org.aurorasilicon.installer"'*Installer.app) [ "$fault" != app ] || exit 1 ;;
+          *) exit 1 ;;
+        esac ;;
+      *) exit 1 ;;
+    esac ;;
+  spctl) [ "$1 $2 $3" = '--assess --type execute' ] && [ "$fault" != policy ] || exit 1 ;;
+  hdiutil)
+    case "$1" in
+      attach)
+        [ "$2 $3 $4 $5 $6" = '-quiet -readonly -nobrowse -noautoopen -mountpoint' ]
+        [ "$fault" != mount ] || exit 1
+        dir="$7/Aurora Installer.app/Contents/MacOS"
+        mkdir -p "$dir"
+        if [ "$fault" != incomplete ]; then /bin/cp "$root/mock" "$dir/AuroraInstaller"; fi
+        if [ "$fault" = stop_mount ]; then kill -TERM "$PPID"; fi ;;
+      detach) [ "$3" = "$root/downloads/private dir/installer" ]; rm -rf "$3/Aurora Installer.app" ;;
+    esac ;;
+  open) [ "$1 $2" = '-n -W' ] && [ "$4" = --args ] && [ "$fault" != launch ] || exit 1 ;;
+  AuroraInstaller) [ "$1" = --channel ] && [ "$fault" != launch ] || exit 1 ;;
+  *) exit 1 ;;
+esac
+MOCK
+chmod +x "$root/mock"
+for tool in pgrep uname sysctl id sw_vers ioreg mktemp df mount_tmpfs umount curl sha256 codesign spctl hdiutil open; do
+  ln -s "$root/mock" "$root/bin/$tool"
+done
+
+count=0
+check() {
+  want=$1
+  fault=$2
+  export fault
+  shift 2
+  : >"$root/log"
+  if "$shell" -s -- "$@" <"$root/run" >"$root/out" 2>&1; then got=ok; else got=fail; fi
+  if [ "$got" != "$want" ] || [ -n "$(ls -A "$root/downloads")" ]; then
+    cat "$root/log" "$root/out" >&2
+    echo "Expected $want for $fault $*" >&2
+    exit 1
+  fi
+  if [ "$want" = ok ]; then
+    grep -Eq '^(open|AuroraInstaller) ' "$root/log"
+    grep -q '^hdiutil detach ' "$root/log"
+  elif [ "$fault" != launch ]; then
+    if grep -Eq '^(open|AuroraInstaller) ' "$root/log"; then exit 1; fi
+  fi
+  count=$((count+1))
+}
+logged() { grep -Fq -- "$1" "$root/log" || { cat "$root/log" >&2; exit 1; }; }
+absent() { if grep -Fq -- "$1" "$root/log"; then cat "$root/log" >&2; exit 1; fi; }
+
+check ok normal
+logged 'open -n -W'
+logged '--args --channel beta'
+logged 'hdiutil detach'
+absent 'mount_tmpfs'
+check ok normal stable
+logged '--args --channel stable'
+check fail busy
+absent 'curl '
+check fail invalid edge
+check fail invalid beta --wipe
+arm=0 check fail unsupported
+user_id=0 check fail root
+mock_os=14.9 check fail old
+space=10 check fail full
+absent 'curl '
+for problem in network corrupt dmg; do
+  check fail "$problem"
+  absent 'hdiutil attach'
+  absent '.dmg.sig'
+done
+check fail mount
+check fail interrupted
+for problem in incomplete app deep policy launch; do
+  check fail "$problem"
+  logged 'hdiutil detach'
+  absent '.dmg.sig'
+done
+mv "$root/bin/sha256" "$root/bin/sha256sum"
+check ok normal
+logged 'sha256sum '
+mv "$root/bin/sha256sum" "$root/bin/shasum"
+arch=arm64 check ok normal beta
+logged 'shasum -a 256'
+mkdir "$root/recovery"
+export user_id=0
+check ok normal stable
+logged 'mount_tmpfs'
+logged 'AuroraInstaller --channel stable'
+logged 'umount '
+absent 'open -n'
+for value in mBoot-20457.41.2 iBoot-20457.9.90 invalid '' mBoot-20457.41.3x; do
+  boot="$value" check fail firmware
+  absent 'curl '
+done
+boot=mBoot-20457.100.1 check ok newer
+mock_os=27.1 check fail old
+check fail ram
+check fail stop_ram
+logged 'umount '
+check fail stop_mount
+logged 'hdiutil detach'
+logged 'umount '
+check fail launch
+logged 'umount '
+rm "$root/bin/spctl"
+check ok codesign_only
+logged 'and notarized'
+rm "$root/bin/codesign"
+check ok signature
+logged '.dmg.sig'
+check fail nosig
+check fail badsig
+absent 'hdiutil attach'
+mv "$root/bin/shasum" "$root/disabled"
+check ok openssl_hash
+mv "$root/disabled" "$root/bin/shasum"
+rm "$root/bin/openssl"
+check fail missing
+grep -q "Signature verification is unavailable" "$root/out"
+absent 'hdiutil attach'
+rm "$root/bin/shasum"
+check fail nohash
+grep -q 'SHA-256 is unavailable' "$root/out"
+
+# Every proper prefix of the final call, including a cut just after its name.
+sed '$d' "$root/run" >"$root/prefix"
+call=$(tail -n 1 "$root/run")
+: >"$root/log"
+while [ -n "$call" ]; do
+  call=${call%?}
+  { cat "$root/prefix"; printf '%s' "$call"; } | "$shell" -s -- stable >/dev/null 2>&1 || :
+  test ! -s "$root/log"
+done
+echo "$count scenarios and truncated input passed with $shell"
