@@ -3,15 +3,30 @@ title: Troubleshooting
 description: Known Aurora Beta 4 problems, what you may notice, and what to do about them.
 ---
 
-These are known problems in Aurora Beta 4, with a workaround for each. The [Beta 4 release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.4) list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
+These are known problems in Aurora Beta 4, with a workaround for each. The [Beta 4 release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.4.1) list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
 
-## MacBook Neo: new installations are paused
+## MacBook Neo: updating macOS and Wi-Fi during downloads
 
 **Affected:** MacBook Neo (J700), all distributions.
 
-**What you may notice:** on one MacBook Neo, new installations of both Omarchy and Fedora stopped at the Aurora logo and did not start. macOS is not affected.
+**What you may notice:**
 
-**What to do:** please do not install Aurora on a MacBook Neo for now. If a new installation stops at the Aurora logo, hold the power button until the Mac turns off, hold it again until the startup options appear, and choose macOS. If Aurora already starts on your MacBook Neo, keep it, do not reinstall, and do not update macOS until the fix is out; if it stays at the Aurora logo after an Aurora update, hold the power button until it switches off and start it again so it falls back to the previous start files.
+- An older Aurora installation on some MacBook Neo units can stop at the Aurora logo after a macOS update. New installations use the fixed images again (with software video encoding on affected units for now).
+- On one MacBook Neo so far, Wi-Fi can disconnect during downloads. The cause has been found and a fix is being prepared.
+
+**What to do:**
+
+- If Aurora already runs on your MacBook Neo, install all Aurora updates and restart **before** updating macOS.
+- If an earlier installation stopped at the Aurora logo, hold the power button until the Mac turns off, hold it again until the startup options appear, choose macOS, and install with the current installer (`v0.2.0-beta.4.1`).
+- If Wi-Fi drops during downloads, use a USB-C network adapter or a phone connected by USB until the Wi-Fi update is out.
+
+## External drives on a USB-C dock or hub
+
+**Affected:** All Macs with a drive connected through a USB-C dock or hub.
+
+**What you may notice:** after waking from sleep, replugging, or unplugging or turning off a monitor on the dock, a drive on the dock may disconnect once more after a few seconds. This was found in the driver code; no data loss has been reported.
+
+**What to do:** with a drive on a dock, eject it before you put the Mac to sleep or unplug the screen, until the fix is out.
 
 ## The Mac starts the wrong installation or seems stuck at startup
 
