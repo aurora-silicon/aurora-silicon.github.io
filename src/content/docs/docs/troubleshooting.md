@@ -7,9 +7,9 @@ These are known problems in Aurora Beta 3, with a workaround for each. The [Beta
 
 ## The Mac starts the wrong installation or seems stuck at startup
 
-**What you may notice:** after an install, the Mac starts macOS, another Linux installation, or an installation that never finishes starting, instead of the Aurora installation you just made.
+**What you may notice:** after an install, or after a macOS update, the Mac starts macOS, another Linux installation, or an installation that never finishes starting, instead of your Aurora installation.
 
-**Why:** the Mac starts its default startup volume. With more than one installation on the Mac, the default can be a different volume from the one you expect.
+**Why:** the Mac starts its default startup volume. With more than one installation on the Mac, the default can be a different volume from the one you expect. A macOS update can also make macOS the default startup disk again. If your next start into Aurora is a one-time start (for example, choosing Aurora in Startup Options without **Always Use**), the change only shows up on a later restart, which can look as if an Aurora update caused it.
 
 **What to do:** set the Aurora volume as the default. It is named "Aurora", or "Aurora" followed by the distribution name.
 
