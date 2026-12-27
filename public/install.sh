@@ -51,13 +51,28 @@ aurora_install() (
       fail 'This installer requires macOS 15 frameworks or later, including SwiftUI. Restart in macOS.'
     # Use the 27.2 system firmware floor in NativeInspectionPolicySource.
     # The app still checks the selected release and this Mac.
-    firmware=$(ioreg -p IODeviceTree -r -n chosen -d 1 -l -w 0 2>/dev/null |
-      awk -F'"' '$2 == "system-firmware-version" { print $4 }')
-    case "$firmware" in
-      iBoot-*|mBoot-*) firmware=${firmware#*-} ;;
-      *) fail 'Cannot confirm system firmware. Restart in macOS and check Software Update.' ;;
-    esac
-    at_least "$firmware" 20457.41.3 ||
+    # Pass the exit status down the pipe so a partial read cannot qualify.
+    firmware=$(
+      { ioreg -p IODeviceTree -r -n chosen -d 1 -l -w 0 2>/dev/null; printf '\nioreg=%s\n' "$?"; } |
+        LC_ALL=C awk -F'"' '
+          $2 == "system-firmware-version" {
+            count++
+            data = ($3 ~ /^[[:space:]]*=[[:space:]]*<$/ && $5 ~ /^>[[:space:]]*$/)
+            string = ($3 ~ /^[[:space:]]*=[[:space:]]*$/ && $5 ~ /^[[:space:]]*$/)
+            if (NF != 5 || !(data || string) || $4 !~ /^[im]Boot-[0-9]+([.][0-9]+)*$/) next
+            # Match the numeric limits in NativeInspectionPolicy.Version.
+            version = $4
+            sub(/^[im]Boot-/, "", version)
+            n = split(version, parts, "[.]")
+            for (i = 1; i <= n; i++) if (length(parts[i]) > 9) next
+            if (length(version) <= 128) value = $4
+          }
+          END {
+            if ($0 != "ioreg=0" || count != 1 || value == "") exit 1
+            print value
+          }'
+    ) || fail 'Cannot confirm system firmware. Restart in macOS and check Software Update.'
+    at_least "${firmware#*-}" 20457.41.3 ||
       fail 'Aurora needs macOS 27.2 system firmware or later. Update macOS in Software Update, then restart into Recovery.'
     printf '%s\n' 'Recovery: EXPERIMENTAL. If no window opens, install from macOS instead.' \
       "Installing from Recovery isn't possible yet. Restart into macOS and open the installer there." \

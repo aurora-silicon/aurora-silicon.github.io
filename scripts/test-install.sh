@@ -37,8 +37,19 @@ case "$cmd" in
   sysctl) echo "${arm:-1}" ;;
   id) echo "${user_id:-501}" ;;
   sw_vers) echo "${mock_os:-27.2}" ;;
-  ioreg) case "$*" in *" -l "*) ;; *) exit 1 ;; esac
-         printf '    "system-firmware-version" = <"%s">\n' "${boot-mBoot-20457.41.3}" ;;
+  ioreg)
+    case "$*" in *" -l "*) ;; *) exit 1 ;; esac
+    value=${boot-mBoot-20457.41.3}
+    case "$fault" in
+      cut) printf '    "system-firmware-version" = <"%s' "$value" ;;
+      string) printf '    "system-firmware-version" = "%s"\n' "$value" ;;
+      *)
+        printf '    "system-firmware-version" = <"%s">\n' "$value"
+        case "$fault" in
+          partial) exit 1 ;;
+          duplicate) printf '    "system-firmware-version" = <>\n' ;;
+        esac ;;
+    esac ;;
   mktemp)
     /bin/mkdir "$root/downloads/private dir"
     if [ "$fault" = stop_work ]; then kill -TERM "$PPID"; fi
@@ -227,6 +238,18 @@ for value in mBoot-20457.41.2 iBoot-20457.9.90 invalid '' mBoot-20457.41.3x; do
   boot="$value" check fail firmware
   absent 'curl '
 done
+for problem in partial cut duplicate; do
+  check fail "$problem"
+  grep -Fq 'Cannot confirm system firmware' "$root/out"
+  absent 'mktemp '
+  absent 'curl '
+done
+for value in 'mBoot-20457.41\0563' iBoot-1000000000.1 mBoot-20457.41.3.0000000001; do
+  boot="$value" check fail firmware
+  grep -Fq 'Cannot confirm system firmware' "$root/out"
+  absent 'mktemp '
+done
+boot=iBoot-20457.41.3 check ok string
 boot=mBoot-20457.100.1 check ok newer
 for value in 15.7 26.7.5 27.1; do
   mock_os="$value" boot=mBoot-20457.41.3 check ok previous
