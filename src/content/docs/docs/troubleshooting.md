@@ -5,6 +5,14 @@ description: Known Aurora Beta 4 problems, what you may notice, and what to do a
 
 These are known problems in Aurora Beta 4, with a workaround for each. The [Beta 4 release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.4) list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
 
+## MacBook Neo: new installations are paused
+
+**Affected:** MacBook Neo (J700), all distributions.
+
+**What you may notice:** on one MacBook Neo, new installations of both Omarchy and Fedora stopped at the Aurora logo and did not start. macOS is not affected.
+
+**What to do:** please do not install Aurora on a MacBook Neo for now. If a new installation stops at the Aurora logo, hold the power button until the Mac turns off, hold it again until the startup options appear, and choose macOS. If Aurora already starts on your MacBook Neo, keep it and do not reinstall; if it stays at the Aurora logo after an update, hold the power button until it switches off and start it again so it falls back to the previous start files.
+
 ## The Mac starts the wrong installation or seems stuck at startup
 
 **What you may notice:** after an install, the Mac starts macOS, another Linux installation, or an installation that never finishes starting, instead of the Aurora installation you just made.
