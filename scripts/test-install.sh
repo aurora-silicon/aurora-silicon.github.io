@@ -10,7 +10,7 @@ trap 'rm -rf "$root"' EXIT
 digest_tool=$(command -v openssl)
 export root digest_tool
 mkdir "$root/bin" "$root/downloads"
-for tool in awk mkdir rmdir rm openssl; do
+for tool in awk rmdir rm openssl; do
   ln -s "$(command -v "$tool")" "$root/bin/$tool"
 done
 printf 'sample installer' >"$root/fixture"
@@ -39,12 +39,25 @@ case "$cmd" in
   sw_vers) echo "${mock_os:-27.2}" ;;
   ioreg) case "$*" in *" -l "*) ;; *) exit 1 ;; esac
          printf '    "system-firmware-version" = <"%s">\n' "${boot-mBoot-20457.41.3}" ;;
-  mktemp) mkdir "$root/downloads/private dir"; echo "$root/downloads/private dir" ;;
+  mktemp)
+    /bin/mkdir "$root/downloads/private dir"
+    if [ "$fault" = stop_work ]; then kill -TERM "$PPID"; fi
+    echo "$root/downloads/private dir" ;;
+  mkdir)
+    /bin/mkdir "$@"
+    if [ "$fault" = stop_stage ] && [ "$1" = "$root/downloads/private dir/download" ]; then
+      kill -TERM "$PPID"
+    fi ;;
+  sleep) [ "$1" = 1 ] ;;
   df) printf 'header\ndisk 50000 0 %s 0%% /\n' "${space:-50000}" ;;
   mount_tmpfs)
     [ "$1 $2" = '-s 64m' ] && [ "$fault" != ram ] || exit 1
-    if [ "$fault" = stop_ram ]; then kill -TERM "$PPID"; fi ;;
-  umount) : ;;
+    if [ "$fault" = stop_ram ]; then kill -TERM "$PPID" "$$"; fi ;;
+  umount)
+    if [ "$fault" = busy_ram ] && [ ! -e "$root/ram-retry" ]; then
+      : >"$root/ram-retry"
+      exit 1
+    fi ;;
   curl)
     if [ "$fault" = interrupted ]; then kill -TERM "$PPID"; exit 1; fi
     case "$*" in '-q '*'--proto =https --proto-redir =https '*'https://github.com/aurora-silicon/'*) ;; *) exit 1 ;; esac
@@ -83,16 +96,25 @@ case "$cmd" in
         dir="$7/Aurora Installer.app/Contents/MacOS"
         mkdir -p "$dir"
         if [ "$fault" != incomplete ]; then /bin/cp "$root/mock" "$dir/AuroraInstaller"; fi
-        if [ "$fault" = stop_mount ]; then kill -TERM "$PPID"; fi ;;
-      detach) [ "$3" = "$root/downloads/private dir/installer" ]; rm -rf "$3/Aurora Installer.app" ;;
+        if [ "$fault" = stop_mount ]; then kill -TERM "$PPID" "$$"; fi ;;
+      detach)
+        [ "$#" = 3 ] && [ "$2" = -quiet ] && [ "$3" = "$root/downloads/private dir/installer" ] || exit 1
+        [ "$fault" != held ] || exit 1
+        if [ "$fault" = busy_image ] && [ ! -e "$root/image-retry" ]; then
+          : >"$root/image-retry"
+          exit 1
+        fi
+        rm -rf "$3/Aurora Installer.app" ;;
     esac ;;
-  open) [ "$1 $2" = '-n -W' ] && [ "$4" = --args ] && [ "$fault" != launch ] || exit 1 ;;
+  open)
+    [ "$1 $2" = '-n -W' ] && [ "$4" = --args ] && [ "$fault" != launch ] || exit 1
+    if [ "$fault" = terminal_closed ]; then kill -HUP "$PPID"; fi ;;
   AuroraInstaller) [ "$1" = --channel ] && [ "$fault" != launch ] || exit 1 ;;
   *) exit 1 ;;
 esac
 MOCK
 chmod +x "$root/mock"
-for tool in pgrep uname sysctl id sw_vers ioreg mktemp df mount_tmpfs umount curl sha256 codesign spctl hdiutil open; do
+for tool in mkdir sleep pgrep uname sysctl id sw_vers ioreg mktemp df mount_tmpfs umount curl sha256 codesign spctl hdiutil open; do
   ln -s "$root/mock" "$root/bin/$tool"
 done
 
@@ -142,6 +164,14 @@ for problem in network corrupt dmg; do
   absent 'hdiutil attach'
   absent '.dmg.sig'
 done
+check fail stop_work
+absent 'curl '
+check fail stop_stage
+absent 'curl '
+check ok terminal_closed
+check ok busy_image
+test "$(grep -c '^hdiutil detach ' "$root/log")" -eq 2
+logged 'sleep 1'
 check fail mount
 check fail interrupted
 for problem in incomplete app deep policy launch; do
@@ -194,6 +224,20 @@ for value in 14.7 27.2.invalid; do
   grep -Fq 'SwiftUI' "$root/out"
   absent 'curl '
 done
+check ok busy_ram
+test "$(grep -c '^umount ' "$root/log")" -eq 2
+logged 'sleep 1'
+# A persistent eject failure must keep the mounted image and RAM disk intact.
+fault=held
+export fault
+: >"$root/log"
+if "$shell" -s <"$root/run" >"$root/out" 2>&1; then exit 1; fi
+grep -q 'Could not eject' "$root/out"
+test "$(grep -c '^hdiutil detach ' "$root/log")" -eq 2
+absent 'umount '
+test -f "$root/downloads/private dir/download/installer.dmg"
+rm -rf "$root/downloads/private dir"
+count=$((count+1))
 check fail ram
 check fail stop_ram
 logged 'umount '

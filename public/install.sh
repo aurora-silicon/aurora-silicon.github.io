@@ -102,40 +102,53 @@ aurora_install() (
       fail 'Developer ID or notarization could not be verified. Check the date and time or restart in macOS.'
   }
 
+  # Finder or the app may briefly keep a file open after the window closes.
+  # Retry once. Never force an eject or remove a mounted image's backing file.
+  release_mount() {
+    "$@" 2>/dev/null || { sleep 1 && "$@"; }
+  }
+
   cleanup() {
     result=$?
     trap - 0
     trap '' HUP INT TERM
     if [ "$attached" = yes ]; then
-      hdiutil detach -quiet "$point" || fail 'Could not eject Aurora Installer. Quit the app and eject its disk image.'
+      release_mount hdiutil detach -quiet "$point" || fail 'Could not eject Aurora Installer. Quit the app and eject its disk image.'
     fi
     [ ! -d "$point" ] || rmdir "$point" || result=1
     rm -f "$image" "$stage/key.pem" "$stage/image.sig" || result=1
     if [ "$ram" = yes ]; then
-      umount "$stage" || fail 'Could not release the temporary RAM disk. Restart Recovery.'
+      release_mount umount "$stage" || fail 'Could not release the temporary RAM disk. Restart Recovery.'
     fi
-    rmdir "$stage" "$work" || fail 'Could not remove the temporary download folder.'
+    [ ! -d "$stage" ] || rmdir "$stage" || result=1
+    rmdir "$work" || fail 'Could not remove the temporary download folder.'
     exit "$result"
   }
 
-  work=$(mktemp -d -t aurora-installer) || fail 'Cannot create a private download folder. Check free space.'
+  # Record cancellation until the private directory has a cleanup trap.
+  interrupted=no
+  trap 'interrupted=yes' HUP INT TERM
+  work=$(trap '' HUP INT TERM; exec mktemp -d -t aurora-installer) || fail 'Cannot create a private download folder. Check free space.'
   stage=$work/download
   point=$work/installer
   image=$stage/installer.dmg
   attached=no
   ram=no
-  mkdir "$stage" || { rmdir "$work"; fail 'Cannot create the download folder.'; }
-  # A signal can arrive between a successful mount and recording it.
-  # Defer cancellation across those two operations so cleanup sees it.
   trap cleanup 0
-  interrupted=no
+  mkdir "$stage" || fail 'Cannot create the download folder.'
+  # A terminal signal also reaches the mount tool. Let it report whether
+  # it mounted anything before acting on the parent's pending cancellation.
+  finish_mount() (
+    trap '' HUP INT TERM
+    exec "$@"
+  )
   resume_interrupts() {
     trap 'exit 1' HUP INT TERM
     [ "$interrupted" = no ] || exit 1
   }
-  trap 'interrupted=yes' HUP INT TERM
+  [ "$interrupted" = no ] || exit 1
   if [ "$recovery" = yes ]; then
-    mount_tmpfs -s 64m "$stage" || fail 'Cannot create a RAM disk. Restart in macOS and try again.'
+    finish_mount mount_tmpfs -s 64m "$stage" || fail 'Cannot create a RAM disk. Restart in macOS and try again.'
     ram=yes
   fi
   resume_interrupts
@@ -166,7 +179,7 @@ aurora_install() (
 
   mkdir "$point" || fail 'Cannot create a private mount point.'
   trap 'interrupted=yes' HUP INT TERM
-  hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$point" "$image" ||
+  finish_mount hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$point" "$image" ||
     fail 'Cannot mount the verified installer image.'
   attached=yes
   resume_interrupts
@@ -185,7 +198,8 @@ aurora_install() (
   fi
 
   printf '%s\n' 'Opening Aurora Installer. Leave Terminal open until you quit the app.'
-  # Inherit the system language and keep the read-only image mounted until quit.
+  # Keep the waiting process alive until the GUI quits, even if Terminal closes.
+  trap '' HUP INT TERM
   if [ "$recovery" = yes ]; then
     "$executable" --channel "$channel" </dev/null >/dev/null 2>&1 ||
       fail 'This Recovery may lack SwiftUI or other required services. Restart in macOS to install.'
