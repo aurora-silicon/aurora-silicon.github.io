@@ -1,9 +1,9 @@
 ---
 title: Troubleshooting
-description: Known Aurora Beta 3 problems, what you may notice, and what to do about them.
+description: Known Aurora Beta 4 problems, what you may notice, and what to do about them.
 ---
 
-These are known problems in Aurora Beta 3, with a workaround for each. The [Beta 3 release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.3) list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
+These are known problems in Aurora Beta 4, with a workaround for each. The [Beta 4 release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.4) list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
 
 ## The Mac starts the wrong installation or seems stuck at startup
 
