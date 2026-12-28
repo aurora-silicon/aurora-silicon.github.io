@@ -27,6 +27,8 @@ const { title, description = 'Linux on Apple Silicon. Aurora Silicon downloads a
     </script>
     <title>{title}</title>
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="alternate" type="application/atom+xml" title="Aurora Silicon Blog (Atom)" href="/atom.xml" />
+    <link rel="alternate" type="application/rss+xml" title="Aurora Silicon Blog (RSS)" href="/rss.xml" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
