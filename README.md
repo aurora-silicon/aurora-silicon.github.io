@@ -84,7 +84,7 @@ The first blog entry is imported from the supplied `neo_release.md`, with its re
 
 ## Alternate website import
 
-Reviewed both `aurora-site-source.zip` and `aurora-site-built.zip` from Downloads. Carried over the latest-device summary, Linux device catalog/status data, profile-specific feature grouping, feature icon concept, and attribution notices. The pure black/white theme, current layout, Linux-only scope, blog, policy text, and Omarchy screenshot remain in place. Source snapshot provenance is recorded in `support.json`; the supplied file did not provide test dates for the current status entries.
+Reviewed both `aurora-site-source.zip` and `aurora-site-built.zip` from Downloads. Carried over the latest-device summary, Linux device catalog/status data, profile-specific feature grouping, feature icon concept, and attribution notices. The pure black/white theme, current layout, Linux-only scope, blog, policy text, and Omarchy screenshot remain in place. `support.json` started as the archive’s `_data/support.yml`, imported on October 19, 2026, which had no test dates.
 
 M1/M2 Thunderbolt/USB4, USB-C display output, VRR, Touch ID where fitted, and Secure Enclave statuses include the project owner’s confirmation. These corrections are recorded in `support.json`; other per-device states and earlier dated observations remain separate.
 

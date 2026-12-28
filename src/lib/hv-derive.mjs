@@ -275,10 +275,6 @@ export function deriveSupport(baseSupport, hvStatus, devices, historyData) {
   }
 
   return {
-    source: {
-      ...baseSupport.source,
-      hardwareValidation: hvStatus?.source ?? HV_REPO_URL,
-    },
     series: [...baseSupport.series],
     profiles: baseSupport.profiles,
     boardPages,
@@ -314,15 +310,7 @@ export function pruneBaselineResults(baseSupport, hvStatus, devices) {
   }
 
   return {
-    pruned: {
-      source: {
-        ...baseSupport.source,
-        hardwareValidation: 'Live feature status derived at build time from aurora-silicon/hardware-validation data/status.json (fallback snapshot: src/data/hv-status-snapshot.json); entries remaining below cover boards or site-only features not yet recorded there.',
-      },
-      series: [...baseSupport.series],
-      profiles: baseSupport.profiles,
-      results: keptResults,
-    },
+    pruned: { ...baseSupport, results: keptResults },
     removed,
     kept,
   };
