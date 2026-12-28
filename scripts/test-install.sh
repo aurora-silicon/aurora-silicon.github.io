@@ -37,7 +37,9 @@ cmd=${0##*/}
 printf '%s %s\n' "$cmd" "$*" >>"$root/log"
 case "$cmd" in
   uname) if [ "$1" = -s ]; then echo Darwin; else echo "${arch:-x86_64}"; fi ;;
-  pgrep) [ "$fault" = busy ] ;;
+  pgrep)
+    [ "$fault" = busy ] ||
+      { [ "$fault" = late_busy ] && [ -d "$root/downloads/private dir/installer/Aurora Installer.app" ]; } ;;
   sysctl) echo "${arm:-1}" ;;
   id) echo "${user_id:-501}" ;;
   sw_vers) echo "${mock_os:-27.2}" ;;
@@ -172,6 +174,15 @@ check() {
 logged() { grep -Fq -- "$1" "$root/log" || { cat "$root/log" >&2; exit 1; }; }
 absent() { if grep -Fq -- "$1" "$root/log"; then cat "$root/log" >&2; exit 1; fi; }
 
+# Another copy can start while this one downloads or verifies the app.
+late_launch() {
+  check fail late_busy stable
+  logged 'spctl '
+  logged 'hdiutil detach'
+  grep -Fq 'Quit the running Aurora Installer' "$root/out"
+  if grep -Fq 'Opening Aurora Installer.' "$root/out"; then exit 1; fi
+}
+
 # Check the cleanup tools before staging any files or mounting a RAM disk.
 missing_cleanup() {
   for tool do
@@ -197,6 +208,7 @@ check ok normal stable
 logged '--args --channel stable'
 check fail busy
 absent 'curl '
+late_launch
 check fail invalid edge
 check fail invalid beta --wipe
 arm=0 check fail unsupported
@@ -250,6 +262,8 @@ for answer in '' n anything; do
 done
 printf 'YES\n' >"$root/tty"
 missing_cleanup rm rmdir umount
+late_launch
+logged 'umount '
 check ok normal stable
 logged 'mount_tmpfs'
 logged 'AuroraInstaller --channel stable'

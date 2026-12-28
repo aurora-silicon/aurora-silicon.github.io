@@ -29,9 +29,12 @@ aurora_install() (
   os=$(sw_vers -productVersion) || fail 'Cannot read the system version.'
   major=${os%%.*}
   case "$major" in ''|*[!0-9]*) fail 'Cannot read the system version.' ;; esac
-  if pgrep -x AuroraInstaller >/dev/null 2>&1; then
-    fail 'Quit the running Aurora Installer before opening another copy.'
-  fi
+  check_running() {
+    if pgrep -x AuroraInstaller >/dev/null 2>&1; then
+      fail 'Quit the running Aurora Installer before opening another copy.'
+    fi
+  }
+  check_running
   uid=$(id -u) || fail 'Cannot check the current user.'
   recovery=no
   if [ -d /System/Installation/CDIS ]; then
@@ -233,6 +236,9 @@ aurora_install() (
       fail 'macOS could not approve the installer. Check the date and time or restart in macOS.'
   fi
 
+  # A copy started during the download may be on a different channel.
+  # The app still holds the instance lock for simultaneous launches.
+  check_running
   printf '%s\n' 'Opening Aurora Installer. Leave Terminal open until you quit the app.'
   # Keep the waiting process alive until the GUI quits, even if Terminal closes.
   trap '' HUP INT TERM
