@@ -75,7 +75,17 @@ aurora_install() (
             print value
           }'
     ) || fail 'Cannot confirm system firmware. Restart in macOS and check Software Update.'
-    at_least "${firmware#*-}" 20457.41.3 ||
+    # Match MacHostInspection's board names. Keep the common minimum if
+    # sysctl fails, even when it printed a plausible value before failing.
+    minimum=20457.41.3
+    if board=$(sysctl -n hw.targettype 2>/dev/null); then
+      board=$(printf '%s\n' "$board" | LC_ALL=C awk '{print tolower($0)}') || board=
+      case "${board#apple,}" in
+        j804|j833ct) minimum=20457.1.29 ;;
+        k114c|k114s|k116c|k116s) minimum=13822.120.5 ;;
+      esac
+    fi
+    at_least "${firmware#*-}" "$minimum" ||
       fail 'Aurora needs macOS 27.2 system firmware or later. Update macOS in Software Update, then restart into Recovery.'
     printf '%s\n' 'Recovery: EXPERIMENTAL. If no window opens, install from macOS instead.' \
       "Installing from Recovery isn't possible yet. Restart into macOS and open the installer there." \

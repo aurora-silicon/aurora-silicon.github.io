@@ -40,7 +40,14 @@ case "$cmd" in
   pgrep)
     [ "$fault" = busy ] ||
       { [ "$fault" = late_busy ] && [ -d "$root/downloads/private dir/installer/Aurora Installer.app" ]; } ;;
-  sysctl) echo "${arm:-1}" ;;
+  sysctl)
+    case "$*" in
+      "-n hw.optional.arm64") echo "${arm:-1}" ;;
+      "-n hw.targettype")
+        printf '%s\n' "${mock_board:-J413}"
+        exit "${board_status:-0}" ;;
+      *) exit 1 ;;
+    esac ;;
   id) echo "${user_id:-501}" ;;
   sw_vers) echo "${mock_os:-27.2}" ;;
   ioreg)
@@ -294,6 +301,25 @@ for value in 15.7 26.7.5 27.1; do
   mock_os="$value" boot=mBoot-20457.41.3 check ok previous
   logged 'AuroraInstaller --channel beta'
 done
+# The native 27.2 policy has three boot minimums across the supported boards.
+for model in J804 apple,j833ct; do
+  mock_board="$model" boot=mBoot-20457.1.29 check ok minimum
+  mock_board="$model" boot=mBoot-20457.1.28 check fail firmware
+  absent 'curl '
+done
+for model in K114c k114s APPLE,K116C apple,k116s; do
+  mock_board="$model" boot=iBoot-13822.120.5 check ok minimum
+  mock_board="$model" boot=iBoot-13822.120.4 check fail firmware
+  absent 'curl '
+done
+for model in J413 K114cAP unknown 'J804
+K114c'; do
+  mock_board="$model" boot=mBoot-20457.1.29 check fail firmware
+  absent 'curl '
+done
+mock_board=J804 board_status=1 boot=mBoot-20457.1.29 check fail firmware
+absent 'curl '
+mock_board=J804 board_status=1 boot=mBoot-20457.41.3 check ok normal
 mock_os=27.2 boot=mBoot-20457.41.2 check fail firmware
 absent 'curl '
 mock_os=26.7.5 boot=unknown check fail firmware
