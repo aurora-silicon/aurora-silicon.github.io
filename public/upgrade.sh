@@ -17,8 +17,8 @@
 #
 # Flow:
 #   1. Detect distribution, origin (Asahi/Gravity/Aurora), and boot chain.
-#   2. Check and print any required boot-stub or Aura Stage 1/2 one-shot
-#      upgrade command (never run silently or automatically).
+#   2. Check the boot stub and Aura. An older boot stub stays as it is; an older
+#      Aura gets the one-shot command printed (never run silently).
 #   3. Switch package sources to Aurora and remove Asahi/Gravity repositories.
 #   4. Perform the full upgrade (kernel, aura, U-Boot, update-aura,
 #      aurora-stub-tools, userland) while keeping the prior kernel for recovery.
@@ -526,8 +526,10 @@ detect_stub_handoff() {
         STUB_NEXT_CMD=
         return 0
     elif [ "$os_cmp" -eq 1 ]; then
-        STUB_OFFER=upgrade-stub
-        STUB_NEXT_CMD="sudo aurora-stub upgrade-stub"
+        # aurora-stub refuses to upgrade a stub in place on every Mac until that
+        # Mac has been tested, so don't send anyone to that command.
+        STUB_OFFER=new-install
+        STUB_NEXT_CMD=
         return 0
     fi
 
@@ -564,30 +566,23 @@ detect_stub_handoff() {
 print_stub_handoff() {
     detect_stub_handoff
     case $STUB_OFFER in
-    upgrade-stub)
+    new-install)
+        cat <<EOF
+This install starts with macOS $STUB_OS_FW boot firmware. Upgrading that to $OFFER_TARGET_FW in
+place isn't available yet, so it stays as it is.
+To get $OFFER_TARGET_FW, make a new install next to this one: open the Aurora Installer in
+macOS and choose free space. This install is kept, and you can select either one
+at startup. Your files aren't copied to the new install.
+EOF
         sys_cmp=2
         if [ -n "$STUB_SYS_FW" ]; then
             sys_cmp=0
             fw_cmp "$STUB_SYS_FW" "$OFFER_TARGET_FW" || sys_cmp=$?
         fi
         if [ "$sys_cmp" -eq 1 ]; then
-            cat <<EOF
-Boot stub upgrade available (macOS $STUB_OS_FW -> $OFFER_TARGET_FW + Aura $OFFER_TARGET_AURA Stage 1 & Stage 2).
-macOS system firmware $OFFER_TARGET_FW+ is required first (currently $STUB_SYS_FW).
-Update macOS first, then after rebooting into Aurora run:
-  $STUB_NEXT_CMD
-This handles Stage 1 and the 27.2 stub in one Recovery visit; nothing is staged or run silently.
-
-EOF
-        else
-            cat <<EOF
-Boot stub upgrade available (macOS $STUB_OS_FW -> $OFFER_TARGET_FW + Aura $OFFER_TARGET_AURA Stage 1 & Stage 2).
-After rebooting into Aurora, run this one-shot command when ready:
-  $STUB_NEXT_CMD
-This handles Stage 1 and the 27.2 stub in one Recovery visit; nothing is staged or run silently.
-
-EOF
+            echo "Update macOS to $OFFER_TARGET_FW or newer first (system firmware is $STUB_SYS_FW)."
         fi
+        printf '%s\n\n' "Installer: https://aurorasilicon.org/docs/download/"
         ;;
     upgrade-aura)
         cat <<EOF
@@ -984,7 +979,11 @@ dry_run_summary() {
     printf '[1/4] Source install: %s (%s)\n' "$SOURCE" "${PRETTY_NAME:-${ID:-unknown}}"
     printf '      Boot chain: %s (stub=%s, Stage 1=%s, Stage 2=%s)\n' \
         "$BOOT_CHAIN" "${STUB_OS_FW:-unknown}" "${STUB_S1:-unknown}" "${STUB_S2:-unknown}"
-    printf '[2/4] Boot stub / Aura offer: %s\n' "${STUB_NEXT_CMD:-none needed (current or unavailable)}"
+    if [ "$STUB_OFFER" = new-install ]; then
+        printf '[2/4] Boot stub / Aura offer: boot stub stays on macOS %s (see below)\n' "$STUB_OS_FW"
+    else
+        printf '[2/4] Boot stub / Aura offer: %s\n' "${STUB_NEXT_CMD:-none needed (current or unavailable)}"
+    fi
     case $DISTRO in
     alarm)
         printf '[3/4] Target repository: %s\n' "$ALARM_REPO"
