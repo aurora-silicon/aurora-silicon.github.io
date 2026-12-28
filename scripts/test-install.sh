@@ -20,7 +20,11 @@ openssl genpkey -algorithm Ed25519 -out "$root/test-key"
 openssl pkey -in "$root/test-key" -pubout >"$root/test-pub"
 openssl pkeyutl -sign -inkey "$root/test-key" -rawin -in "$root/fixture" -out "$root/signature"
 pub=$(sed -n '2p' "$root/test-pub")
+# After TERM, send HUP on entry to cleanup. After a network error, send
+# the first HUP as cleanup removes the exit trap. Exercise each gap alone.
 sed -e 's|^  PATH=.*|  PATH="$root/bin"|' \
+    -e 's/^    result=\$?$/&; if [ "$fault" = interrupted ]; then hangup; fi/' \
+    -e 's/^    trap - 0$/    if [ "$fault" = network ]; then hangup; fi; &/' \
     -e 's|/dev/tty|"$root/tty"|' \
     -e 's|/System/Installation/CDIS|"$root/recovery"|' \
     -e "s/^  sha=.*/  sha=$digest/" \
@@ -76,11 +80,16 @@ case "$cmd" in
       : >"$root/ram-retry"
       exit 1
     fi ;;
+  hangup) kill -HUP "$PPID" ;;
   curl)
-    if [ "$fault" = interrupted ]; then kill -TERM "$PPID"; exit 1; fi
     case "$*" in '-q '*'--proto =https --proto-redir =https '*'https://github.com/aurora-silicon/'*) ;; *) exit 1 ;; esac
     [ "$fault" != network ] || exit 1
     while [ "$1" != --output ]; do shift; done
+    if [ "$fault" = interrupted ]; then
+      printf 'partial download' >"$2"
+      kill -TERM "$PPID"
+      exit 1
+    fi
     case "$3" in
       *.sig) [ "$fault" != nosig ] || exit 22
              /bin/cat "$root/signature" >"$2"
@@ -134,7 +143,7 @@ case "$cmd" in
 esac
 MOCK
 chmod +x "$root/mock"
-for tool in mkdir sleep pgrep uname sysctl id sw_vers ioreg mktemp df mount_tmpfs umount curl sha256 codesign spctl hdiutil open; do
+for tool in mkdir sleep pgrep uname sysctl id sw_vers ioreg mktemp df mount_tmpfs umount hangup curl sha256 codesign spctl hdiutil open; do
   ln -s "$root/mock" "$root/bin/$tool"
 done
 
@@ -201,6 +210,7 @@ grep -Fq 'free space' "$root/out"
 absent 'curl '
 for problem in network corrupt dmg; do
   check fail "$problem"
+  if [ "$problem" = network ]; then logged 'hangup '; fi
   absent 'hdiutil attach'
   absent '.dmg.sig'
 done
@@ -214,6 +224,8 @@ test "$(grep -c '^hdiutil detach ' "$root/log")" -eq 2
 logged 'sleep 1'
 check fail mount
 check fail interrupted
+logged 'hangup '
+absent 'hdiutil attach'
 for problem in incomplete app deep policy launch; do
   check fail "$problem"
   logged 'hdiutil detach'
@@ -282,6 +294,12 @@ for problem in failed_space short_space bad_space extra_space; do
   grep -Fq 'free space' "$root/out"
   logged 'umount '
   absent 'curl '
+  absent 'hdiutil attach'
+done
+for problem in interrupted network; do
+  check fail "$problem"
+  logged 'hangup '
+  logged 'umount '
   absent 'hdiutil attach'
 done
 check ok busy_ram

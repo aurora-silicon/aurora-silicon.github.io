@@ -125,8 +125,8 @@ aurora_install() (
 
   cleanup() {
     result=$?
-    trap - 0
     trap '' HUP INT TERM
+    trap - 0
     if [ "$attached" = yes ]; then
       release_mount hdiutil detach -quiet "$point" || fail 'Could not eject Aurora Installer. Quit the app and eject its disk image.'
     fi
@@ -171,7 +171,8 @@ aurora_install() (
     exec "$@"
   )
   resume_interrupts() {
-    trap 'exit 1' HUP INT TERM
+    # Closing Terminal can send another signal while the exit trap starts.
+    trap 'trap "" HUP INT TERM; exit 1' HUP INT TERM
     [ "$interrupted" = no ] || exit 1
   }
   [ "$interrupted" = no ] || exit 1
