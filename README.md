@@ -76,7 +76,7 @@ Starlight edit links target `main`.
 
 ## Typography, blog, and imagery
 
-Shared typography uses the macOS system face on Macs and self-hosted Geist elsewhere, including buttons and documentation. Blog posts are Markdown in `src/content/blog/`, with title, description, and date frontmatter.
+Shared typography uses the macOS system face on Macs and self-hosted Geist elsewhere, including buttons and documentation. Blog posts are Markdown in `src/content/blog/`, with title, description, and date frontmatter, plus optional `authors` and `draft` fields. Setting `draft: true` omits an unpublished post from the home page, `/blog/` index and post routes, and the `/rss.xml` and `/atom.xml` feeds.
 
 The Omarchy desktop screenshot is the current official Vantablack theme preview, retrieved October 19, 2026 from `https://raw.githubusercontent.com/omacom/omarchy/quattro/themes/vantablack/preview.png`, resized to WebP for the site. Source: [Omarchy](https://github.com/omacom/omarchy), MIT license. It illustrates the Omarchy desktop, rather than a verified Aurora Mac build.
 
