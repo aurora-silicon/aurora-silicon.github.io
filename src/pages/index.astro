@@ -7,7 +7,8 @@ import InstallCounter from '../components/InstallCounter.astro';
 import FeaturedDevice from '../components/FeaturedDevice.astro';
 import { getCollection } from 'astro:content';
 import { auroraInstallerUrl, downloadsAvailable, omarchyUrl, socialLinks } from '../config';
-const latestPost = (await getCollection('blog')).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())[0];
+import { publishedPosts } from '../lib/feed';
+const latestPost = publishedPosts(await getCollection('blog'))[0];
 ---
 <Site title="Aurora Silicon | Linux and Windows on Apple Silicon" description="Explore Linux downloads and device support for Apple Silicon Macs. Windows support is coming soon.">
   <section class="hero wrap" aria-labelledby="hero-title">

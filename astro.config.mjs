@@ -69,6 +69,8 @@ export default defineConfig({
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://aurorasilicon.org/og-image.png' } },
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
         { tag: 'link', attrs: { rel: 'manifest', href: '/site.webmanifest' } },
+        { tag: 'link', attrs: { rel: 'alternate', type: 'application/atom+xml', title: 'Aurora Silicon Blog (Atom)', href: '/atom.xml' } },
+        { tag: 'link', attrs: { rel: 'alternate', type: 'application/rss+xml', title: 'Aurora Silicon Blog (RSS)', href: '/rss.xml' } },
       ],
       sidebar: [
         { label: 'Start here', items: [
