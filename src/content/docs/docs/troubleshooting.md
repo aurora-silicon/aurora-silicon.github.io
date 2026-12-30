@@ -3,7 +3,7 @@ title: Troubleshooting
 description: Known Aurora Beta 4 problems, what you may notice, and what to do about them.
 ---
 
-These are known problems in Aurora Beta 4, with a workaround for each. The [Beta 4 release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.4.1) list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
+These are known problems in Aurora Beta 4, with a workaround for each. The [Beta 4 release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.4) list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
 
 ## MacBook Neo: updating macOS and Wi-Fi during downloads
 
@@ -12,7 +12,7 @@ These are known problems in Aurora Beta 4, with a workaround for each. The [Beta
 **What you may notice:**
 
 - An older Aurora installation on some MacBook Neo units can stop at the Aurora logo after a macOS update. New installations from the Aurora installer use the fixed images again (with software video encoding on affected units for now). Omarchy images from omarchy.org do not have this fix yet, so MacBook Neo owners should wait before installing Omarchy from omarchy.org.
-- Wi-Fi can disconnect during large downloads. The system update of 27 December repairs this for Fedora 45, Arch Linux ARM, Debian and Ubuntu; NixOS follows separately.
+- Wi-Fi can disconnect during large downloads. The system update of 27 December repairs this for Fedora 45, Arch Linux ARM, Debian, Ubuntu and NixOS. The installation images still have the old driver.
 
 **What to do:**
 
