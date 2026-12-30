@@ -25,6 +25,9 @@
 
 set -eu
 
+# Stamped by CI on publish (.github/workflows/docs.yml).
+SCRIPT_VERSION="unreleased"
+
 FEED=https://aurorasilicon.org/fedora-aurora
 ALARM_FEED=https://aurorasilicon.org/alarm-aurora
 ALARM_REPO=$ALARM_FEED/testing/aarch64
@@ -125,7 +128,7 @@ ALARM_PACKAGES="
     mesa-aurora vulkan-aurora mesa-aurora-fex-guest aurora-flatpak-gl
     aurora-system-fixes aurora-logos
     aurora-audio speakerguardd-v2 aurora-speaker-upgrade
-    alsa-utils-aurora alsa-ucm-conf-aurora
+    alsa-utils-aurora alsa-ucm-conf-aurora lzfse bolt
     aurora-bless aurora-nvram aurora-btsync aurora-wifisync aurora-wifi-firmware
     aurora-panel-nits aurora-camera-denoise aurora-kbd-light
     aurora-secboot aurora-fido aurora-sep-sk aurora-sep-luks
@@ -156,7 +159,7 @@ DEBIAN_PACKAGES="
     aurora-sep aurora-audio speakerguardd-v2 aurora-speaker-upgrade
     alsa-ucm-conf-aurora avd-fw libva-v4l2-request
     mesa-vulkan-drivers libgl1-mesa-dri libegl-mesa0 mesa-aurora-fex-guest
-    aurora-flatpak-gl aurora-system-fixes aurora-logos
+    aurora-flatpak-gl aurora-system-fixes aurora-logos lzfse tiny-dfr
     aurora-bless aurora-nvram aurora-btsync aurora-wifisync aurora-wifi-firmware
     aurora-panel-nits aurora-camera-denoise aurora-kbd-light
     aurora-secboot aurora-fido aurora-sep-sk aurora-sep-luks
@@ -1415,7 +1418,7 @@ switch_packages() {
     fi
 
     say "Updating the rest of the system"
-    $SUDO dnf -y upgrade
+    $SUDO dnf -y --allow-vendor-change upgrade
 }
 
 switch_alarm_packages() {
@@ -1423,6 +1426,12 @@ switch_alarm_packages() {
     extra=
     pacman -Q linux-asahi-headers >/dev/null 2>&1 && extra=linux-aurora-headers
     pacman -Q plymouth >/dev/null 2>&1 && extra="${extra:+$extra }plymouth-theme-aurora"
+    for desktop_pkg in kwin kwin-aurora mutter mutter-aurora gnome-shell gnome-shell-aurora; do
+        if pacman -Q "$desktop_pkg" >/dev/null 2>&1; then
+            extra="${extra:+$extra }aurora-camera-denoise-framing"
+            break
+        fi
+    done
 
     for svc in speakersafetyd.service beatdropd.service; do
         pkg=${svc%.service}
@@ -2149,6 +2158,7 @@ main() {
     SUDO=
     [ "$(id -u)" = 0 ] || SUDO=sudo
 
+    printf 'Aurora Linux upgrader (%s)\n' "$SCRIPT_VERSION"
     check_system
     if [ "$DRY_RUN" = 1 ]; then
         dry_run_summary

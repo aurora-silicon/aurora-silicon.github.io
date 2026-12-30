@@ -64,6 +64,19 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - run: npm run check
       - run: npm run build
+      - name: stamp upgrade.sh version
+        run: |
+          stamp="$(git show -s --format='%cs %h' HEAD)"
+          python3 -c '
+          from pathlib import Path
+          import sys
+          p = Path("dist/upgrade.sh")
+          text = p.read_text()
+          old = "SCRIPT_VERSION=\"unreleased\""
+          assert old in text, "SCRIPT_VERSION marker missing in dist/upgrade.sh"
+          p.write_text(text.replace(old, f"SCRIPT_VERSION=\"{sys.argv[1]}\"", 1))
+          ' "$stamp"
+          sh -n dist/upgrade.sh
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
