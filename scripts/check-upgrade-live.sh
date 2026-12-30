@@ -80,6 +80,16 @@ check_fedora_live() {
 check_alarm_live() {
     sed -i 's/^#*DisableSandbox/DisableSandbox/' /etc/pacman.conf
     grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
+    # Simulate an Asahi ALARM install: aurora-boot depends on asahi-alarm-keyring
+    # from [asahi-alarm], which real Asahi ALARM systems already have configured.
+    if ! grep -q '^\[asahi-alarm\]' /etc/pacman.conf; then
+        cat <<'EOF' >> /etc/pacman.conf
+
+[asahi-alarm]
+SigLevel = Optional TrustAll
+Server = https://github.com/asahi-alarm/asahi-alarm/releases/download/$arch
+EOF
+    fi
     pacman-key --init >/dev/null 2>&1 || true
     pacman-key --populate archlinuxarm >/dev/null 2>&1 || true
     pacman -Sy --noconfirm --needed --disable-download-timeout mkinitcpio
@@ -94,6 +104,7 @@ check_alarm_live() {
         switch_alarm_packages
         kernel=$(pacman -Q linux-aurora | cut -d" " -f2)
         echo "RESOLVED_KERNEL=$kernel"
+        pacman -Q lzfse >/dev/null || die "lzfse is missing after ALARM upgrade"
         mkinitcpio -p linux-aurora
         test -s "$BOOT/vmlinuz-linux-aurora" || die "$BOOT/vmlinuz-linux-aurora is missing"
         test -s "$BOOT/initramfs-linux-aurora.img" || die "$BOOT/initramfs-linux-aurora.img is missing"
