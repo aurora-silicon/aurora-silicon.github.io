@@ -407,7 +407,7 @@ class DetectSystemAndDryRun(unittest.TestCase):
                 self.assertIn('[1/4] Source install: asahi-fedora', r.stdout)
                 self.assertIn('Boot chain: m1n1', r.stdout)
                 self.assertIn(f'https://aurorasilicon.org/fedora-aurora/{ver}/testing/aarch64', r.stdout)
-                self.assertIn('make a new install next to this one', r.stdout)
+                self.assertIn('there is nothing you need to do', r.stdout)
                 self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
                 self.assertEqual((tmp / 'dnf.log').read_text(), '')
                 self.assertEqual((tmp / 'aurora-stub.log').read_text(), '')
@@ -432,7 +432,7 @@ class DetectSystemAndDryRun(unittest.TestCase):
                 self.assertIn('Source install: gravity-fedora', r.stdout)
                 self.assertIn('https://aurorasilicon.org/fedora-aurora/44/testing/aarch64', r.stdout)
                 self.assertIn('gravity-platform-metapackage', r.stdout)
-                self.assertIn('make a new install next to this one', r.stdout)
+                self.assertIn('there is nothing you need to do', r.stdout)
                 self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
 
         # 2. Gravity-on-Arch.
@@ -455,7 +455,7 @@ class DetectSystemAndDryRun(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn('Source install: gravity-alarm', r.stdout)
             self.assertIn('https://aurorasilicon.org/alarm-aurora/testing/aarch64', r.stdout)
-            self.assertIn('make a new install next to this one', r.stdout)
+            self.assertIn('there is nothing you need to do', r.stdout)
             self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
 
         # 3. Gravity-on-Debian.
@@ -478,7 +478,7 @@ class DetectSystemAndDryRun(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn('Source install: gravity-debian', r.stdout)
             self.assertIn('https://aurorasilicon.org/debian-aurora/testing', r.stdout)
-            self.assertIn('make a new install next to this one', r.stdout)
+            self.assertIn('there is nothing you need to do', r.stdout)
             self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
 
     def test_gravity_unmappable_base_and_unsupported_fedora_version_refuse_clearly(self):
@@ -581,7 +581,7 @@ class DetectSystemAndDryRun(unittest.TestCase):
             self.assertIn('Source install: asahi-debian', r.stdout)
             self.assertIn('https://aurorasilicon.org/debian-aurora/testing', r.stdout)
             self.assertIn('aurora-stub-tools', r.stdout)
-            self.assertIn('make a new install next to this one', r.stdout)
+            self.assertIn('there is nothing you need to do', r.stdout)
             self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
             self.assertEqual((tmp / 'apt.log').read_text(), '')
 
@@ -997,7 +997,7 @@ class StubHandoffTests(unittest.TestCase):
             )
             return subprocess.check_output(['/bin/sh', '-c', cmd], text=True)
 
-    def test_case1_stub_below_27_2_points_to_a_new_install(self):
+    def test_case1_stub_below_27_2_stays_and_asks_nothing(self):
         for chosen in (
             {'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2', 'asahi,m1n1-stage1-version': 'v1.4.14'},
             {'os-fw-version': '26.6.2', 'system-fw-version': '27.2', 'm1n1-stage1-version': 'v1.6.1'},
@@ -1005,12 +1005,35 @@ class StubHandoffTests(unittest.TestCase):
         ):
             with self.subTest(chosen=chosen):
                 out = self.run_handoff(chosen)
-                self.assertIn('STATE=new-install|CMD=|', out)
-                self.assertIn('make a new install next to this one', out)
+                self.assertIn('STATE=keep|CMD=|', out)
+                self.assertIn('there is nothing you need to do', out)
                 self.assertNotIn('aurora-stub', out)
                 self.assertNotIn('upgrade-aura', out)
-                if chosen.get('aurora,system-fw-version') == '26.6.2':
-                    self.assertIn('Update macOS to 27.2 or newer first', out)
+                for alarm in ("isn't available", 'new install', 'Installer', 'Update macOS'):
+                    self.assertNotIn(alarm, out)
+
+    def test_question_comes_last_and_says_what_y_does(self):
+        # The firmware note must not look like a refusal: what happens comes
+        # first, the note after it, and the question names the upgrade.
+        with tempfile.TemporaryDirectory() as tmp:
+            dt = pathlib.Path(tmp)
+            (dt / 'asahi,os-fw-version').write_bytes(b'13.5\x00')
+            (dt / 'asahi,system-fw-version').write_bytes(b'27.2\x00')
+            for distro in ('fedora', 'alarm', 'debian', 'nixos'):
+                with self.subTest(distro=distro):
+                    cmd = (script_body() + f'\nDT_CHOSEN="{dt}"\nDISTRO={distro} SOURCE=x YES=0 FEDORA=45\n'
+                           + 'detect_stub_handoff\nconfirm\n')
+                    run = subprocess.run(['setsid', '-w', '/bin/sh', '-c', cmd], text=True,
+                                         capture_output=True)
+                    out = run.stdout
+                    order = [out.index(t) for t in (
+                        'This upgrades your system to Aurora now. Your files and settings stay.',
+                        '[3/4 & 4/4] Next', "Don't use the system until", 'stays on macOS 13.5 for now',
+                        'Upgrade to Aurora now? [y/N]')]
+                    self.assertEqual(order, sorted(order))
+                    self.assertEqual(out.count('stays on macOS 13.5 for now'), 1)
+                    self.assertNotIn('Continue?', out)
+                    self.assertNotEqual(run.returncode, 0)
 
     def test_case2_stub_27_2_with_older_aura_offers_upgrade_aura_beta(self):
         for chosen in (
@@ -1052,15 +1075,15 @@ class StubHandoffTests(unittest.TestCase):
             'aurora,os-fw-version': '26.6.2',
             'aurora,system-fw-version': '27.3 beta',
         })
-        self.assertIn('STATE=new-install|CMD=|', out)
+        self.assertIn('STATE=keep|CMD=|', out)
         self.assertNotIn('Update macOS to 27.2 or newer first', out)
 
-        # 27.2 beta stub is pre-27.2 release -> new install.
+        # 27.2 beta stub is pre-27.2 release -> stays.
         out = self.run_handoff({
             'aurora,os-fw-version': '27.2 beta',
             'aurora,system-fw-version': '27.2',
         })
-        self.assertIn('STATE=new-install|CMD=|', out)
+        self.assertIn('STATE=keep|CMD=|', out)
 
         # Unparseable / empty firmware versions stay silent (unknown) with zero stderr.
         for bad in ('unknown', '27.', '.2', '27..2', '27.beta'):
@@ -1141,7 +1164,7 @@ class AuroraAlarmAndOmarchySources(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('Source install: aurora-alarm', r.stdout)
         self.assertNotIn('sudo pacman -Syu', r.stdout + r.stderr)
-        self.assertIn('make a new install next to this one', r.stdout)
+        self.assertIn('there is nothing you need to do', r.stdout)
         self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
 
     def test_aurora_omarchy_and_omarchy_mac_are_detected(self):
