@@ -1,0 +1,34 @@
+name: Weekly forgotten PR audit
+
+# Every Monday, scan all active aurora-silicon repositories for open, non-draft
+# pull requests that are approved, CI green, and older than three days without
+# being merged.
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Minimum age in days since creation and approval'
+        required: false
+        default: '3'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Approved, green, unmerged PRs (>3 days)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scan aurora-silicon repositories
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/audit-forgotten-prs.py \
+            --org aurora-silicon \
+            --days "${{ inputs.days || '3' }}" \
+            --fail-on-found

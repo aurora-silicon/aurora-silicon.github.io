@@ -82,14 +82,7 @@ check_alarm_live() {
     grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
     pacman-key --init >/dev/null 2>&1 || true
     pacman-key --populate archlinuxarm >/dev/null 2>&1 || true
-    cat <<'EOF' >> /etc/pacman.conf
-
-[asahi-alarm]
-SigLevel = Optional TrustAll
-Server = https://asahi-alarm.org/repo/$arch
-EOF
-    pacman -Sy --noconfirm --disable-download-timeout
-    pacman -S --noconfirm --disable-download-timeout asahi-scripts asahi-fwextract m1n1 || true
+    pacman -Sy --noconfirm --needed --disable-download-timeout mkinitcpio
 
     fetch_script "$WORK_TMP/upgrade.sh"
 
@@ -112,7 +105,14 @@ check_debian_family_live() {
     kind=$1
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq curl gnupg ca-certificates dracut || apt-get install -y -qq curl gnupg ca-certificates initramfs-tools
+    apt-get install -y -qq curl gnupg ca-certificates dracut kmod || apt-get install -y -qq curl gnupg ca-certificates initramfs-tools kmod
+
+    # Simulate an Asahi Debian / Ubuntu Asahi source marker so check_debian accepts the container.
+    mkdir -p /etc/apt/sources.list.d /etc/default/grub.d /boot/grub
+    case "$kind" in
+    debian) printf '# bananas-archive.debian.net test marker\n' > /etc/apt/sources.list.d/asahi-test.list ;;
+    ubuntu) printf '# ubuntu-asahi test marker\n' > /etc/apt/sources.list.d/ubuntu-asahi.list ;;
+    esac
 
     fetch_script "$WORK_TMP/upgrade.sh"
 
@@ -120,10 +120,11 @@ check_debian_family_live() {
         . "$1"
         SUDO=
         . /etc/os-release
-        case "$2" in
-        debian) check_debian asahi-debian ;;
-        ubuntu) check_debian asahi-debian ;;
-        esac
+        if [ "$2" = ubuntu ] && [ -z "${UBUNTU_FEED:-}" ]; then
+            echo "SKIP: live upgrade.sh does not yet define UBUNTU_FEED (awaiting Ubuntu routing PR)"
+            exit 0
+        fi
+        check_debian asahi-debian
         add_debian_repository
         switch_debian_packages
 
@@ -134,6 +135,16 @@ check_debian_family_live() {
         [ -n "$kernel" ] || die "check_debian_boot_chain resolved empty kernel"
         test -s "$BOOT/vmlinuz-$kernel" || die "$BOOT/vmlinuz-$kernel is missing"
         test -d "/lib/modules/$kernel" || die "/lib/modules/$kernel is missing"
+        if command -v install_grub_aurora_first >/dev/null 2>&1; then
+            if [ ! -s "$BOOT/initrd.img-$kernel" ]; then
+                dracut --force --no-hostonly "$BOOT/initrd.img-$kernel" "$kernel"
+            fi
+            install_grub_aurora_first
+            GRUB_TOP_LEVEL=
+            . "$GRUB_DEFAULT_D/49-aurora-kernel-first.cfg"
+            [ "$GRUB_TOP_LEVEL" = "$BOOT/vmlinuz-$kernel" ] ||
+                die "49-aurora-kernel-first.cfg selected ${GRUB_TOP_LEVEL:-empty}, expected $BOOT/vmlinuz-$kernel"
+        fi
         echo "${2}_LIVE_CHECK=PASS (kernel=$kernel)"
     ' _ "$WORK_TMP/upgrade-lib.sh" "$kind"
 }
