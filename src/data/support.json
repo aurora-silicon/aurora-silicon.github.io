@@ -1651,6 +1651,14 @@
       "Ray tracing": {
         "state": "works",
         "note": "The M4 Pro GPU supports Vulkan ray queries and ray-tracing pipelines. The 16-inch MacBook Pro passed 49,711 ray tracing CTS cases with no failures (#837, mesa#139)"
+      },
+      "Passkeys": {
+        "state": "works",
+        "note": "opt in; aurora-fido (0.2.0-7) Touch ID security key: a passkey registered on webauthn.io in Firefox 162.0.2 and signed in with Touch ID on J614s (1 touch alone; 2 touches with a YubiKey also connected; also after a reboot), cancel failed as expected, firmware 27.2 (2026-12-30). Touch ID only, no password fallback"
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "opt in; T6040 apple_sep trusted key source (keystore=open, xART enabled, xart_guard=1, 12 endpoints) and aurora-sep-luks (0.3.0-3) verified on J614s, firmware 27.2 (2026-12-30): aurora-sep-cryptenroll sealed keyslot 1 (token 0), --test opened its keyslot, and cryptsetup open unlocked a 64 MiB LUKS2 test volume without a passphrase before and after a reboot (--token-only after reboot; boot-chain = audit). Root disk unlock not tested"
       }
     },
     "j614c": {
