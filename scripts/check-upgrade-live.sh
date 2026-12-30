@@ -118,11 +118,12 @@ check_debian_family_live() {
     apt-get update -qq
     apt-get install -y -qq curl gnupg ca-certificates dracut kmod || apt-get install -y -qq curl gnupg ca-certificates initramfs-tools kmod
 
-    # Simulate an Asahi Debian / Ubuntu Asahi source marker so check_debian accepts the container.
+    # Simulate an Asahi Debian / Ubuntu Asahi source marker (non-comment, since
+    # has_debian_legacy_sources strips comments; add_debian_repository disables it).
     mkdir -p /etc/apt/sources.list.d /etc/default/grub.d /boot/grub
     case "$kind" in
-    debian) printf '# bananas-archive.debian.net test marker\n' > /etc/apt/sources.list.d/asahi-test.list ;;
-    ubuntu) printf '# ubuntu-asahi test marker\n' > /etc/apt/sources.list.d/ubuntu-asahi.list ;;
+    debian) printf 'deb https://bananas-archive.debian.net/debian testing main\n' > /etc/apt/sources.list.d/asahi-test.list ;;
+    ubuntu) printf 'deb https://ppa.launchpadcontent.net/ubuntu-asahi/ubuntu-asahi/ubuntu resolute main\n' > /etc/apt/sources.list.d/ubuntu-asahi.list ;;
     esac
 
     fetch_script "$WORK_TMP/upgrade.sh"
