@@ -526,9 +526,9 @@ detect_stub_handoff() {
         STUB_NEXT_CMD=
         return 0
     elif [ "$os_cmp" -eq 1 ]; then
-        # aurora-stub refuses to upgrade a stub in place on every Mac until that
-        # Mac has been tested, so don't send anyone to that command.
-        STUB_OFFER=new-install
+        # The packaged aurora-stub can't move this firmware forward yet. Aurora
+        # runs on it, so there is nothing for the user to do.
+        STUB_OFFER=keep
         STUB_NEXT_CMD=
         return 0
     fi
@@ -566,23 +566,12 @@ detect_stub_handoff() {
 print_stub_handoff() {
     detect_stub_handoff
     case $STUB_OFFER in
-    new-install)
+    keep)
         cat <<EOF
-This install starts with macOS $STUB_OS_FW boot firmware. Upgrading that to $OFFER_TARGET_FW in
-place isn't available yet, so it stays as it is.
-To get $OFFER_TARGET_FW, make a new install next to this one: open the Aurora Installer in
-macOS and choose free space. This install is kept, and you can select either one
-at startup. Your files aren't copied to the new install.
+Your Mac's boot firmware stays on macOS $STUB_OS_FW for now. Aurora runs on it, and
+there is nothing you need to do.
+
 EOF
-        sys_cmp=2
-        if [ -n "$STUB_SYS_FW" ]; then
-            sys_cmp=0
-            fw_cmp "$STUB_SYS_FW" "$OFFER_TARGET_FW" || sys_cmp=$?
-        fi
-        if [ "$sys_cmp" -eq 1 ]; then
-            echo "Update macOS to $OFFER_TARGET_FW or newer first (system firmware is $STUB_SYS_FW)."
-        fi
-        printf '%s\n\n' "Installer: https://aurorasilicon.org/docs/download/"
         ;;
     upgrade-aura)
         cat <<EOF
@@ -892,6 +881,7 @@ check_system() {
 }
 
 confirm() {
+    say "This upgrades your system to Aurora now. Your files and settings stay."
     say "[1/4] Detected: $SOURCE (${PRETTY_NAME:-${ID:-unknown}}, boot chain: $BOOT_CHAIN)"
     say "[2/4] Boot stub and Aura check"
     if [ "$STUB_OFFER" = none ]; then
@@ -899,7 +889,7 @@ confirm() {
     elif [ "$STUB_OFFER" = unknown ]; then
         echo "Boot stub firmware properties not present in $DT_CHOSEN."
     else
-        print_stub_handoff
+        echo "Boot stub: macOS $STUB_OS_FW. This upgrade doesn't change it."
     fi
 
     case $DISTRO in
@@ -962,8 +952,9 @@ graphics libraries, so applications started before the reboot may fail to
 open or draw wrongly.
 
 EOF
+    print_stub_handoff
     [ "$YES" = 1 ] && return
-    printf 'Continue? [y/N] '
+    printf 'Upgrade to Aurora now? [y/N] '
     { read -r answer </dev/tty; } 2>/dev/null || {
         echo
         die "no terminal to confirm on; pass --yes to continue without one"
@@ -979,8 +970,8 @@ dry_run_summary() {
     printf '[1/4] Source install: %s (%s)\n' "$SOURCE" "${PRETTY_NAME:-${ID:-unknown}}"
     printf '      Boot chain: %s (stub=%s, Stage 1=%s, Stage 2=%s)\n' \
         "$BOOT_CHAIN" "${STUB_OS_FW:-unknown}" "${STUB_S1:-unknown}" "${STUB_S2:-unknown}"
-    if [ "$STUB_OFFER" = new-install ]; then
-        printf '[2/4] Boot stub / Aura offer: boot stub stays on macOS %s (see below)\n' "$STUB_OS_FW"
+    if [ "$STUB_OFFER" = keep ]; then
+        printf '[2/4] Boot stub: stays on macOS %s, nothing to do\n' "$STUB_OS_FW"
     else
         printf '[2/4] Boot stub / Aura offer: %s\n' "${STUB_NEXT_CMD:-none needed (current or unavailable)}"
     fi
