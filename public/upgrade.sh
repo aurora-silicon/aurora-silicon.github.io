@@ -51,6 +51,7 @@ PACMAN_LOCK=/var/lib/pacman/db.lck
 UPDATE_M1N1_DEFAULT=/etc/default/update-m1n1
 UPDATE_AURA_DEFAULT=/etc/default/update-aura
 AURORA_IMAGE_LAYOUT=/etc/aurora/image-layout
+SYSCONFIG_KERNEL=/etc/sysconfig/kernel
 AURORA_LIMINE_UPDATE=/usr/lib/aurora/aurora-limine-update
 UPGRADE_ORIGIN=/var/lib/aurora/upgrade-origin
 OMARCHY_BOOT=/usr/lib/omarchy-aurora/boot
@@ -690,6 +691,15 @@ check_fedora() {
     FEDORA=${VERSION_ID:-}
     case $FEDORA in
     44 | 45) ;;
+    4[0-3])
+        # The Asahi installer still offers Fedora Asahi Remix 43; move it to 44
+        # with Fedora's own release upgrade first (one reboot), then rerun.
+        die "this script supports Fedora Asahi Remix 44 and 45 (found: $FEDORA); upgrade to Fedora 44 first:
+  sudo dnf upgrade --refresh
+  sudo dnf system-upgrade download --releasever=44
+  sudo dnf offline reboot
+then run this script again"
+        ;;
     *) die "this script supports Fedora Asahi Remix 44 and 45 (found: ${FEDORA:-unknown})" ;;
     esac
     REPO_CHECK=$FEED/$FEDORA/testing/aarch64/repodata/repomd.xml
@@ -1005,6 +1015,10 @@ dry_run_summary() {
         elif has_rpm_any asahi-repos; then
             printf '      Asahi repositories to remove: asahi-repos\n'
         fi
+        if [ "$SOURCE" != gravity-fedora ]; then
+            ids=$(installed_asahi_release)
+            [ -z "$ids" ] || printf '      Release identity replaced by aurora-release: %s\n' "$ids"
+        fi
         printf '      Boot recovery: keep existing Stage 2 (*.pre-aurora) and prior kernel entries in GRUB\n'
         printf '      Boot chain: dracut --no-hostonly, grubby default, /boot/dtb link, update-aura\n'
         ;;
@@ -1126,6 +1140,14 @@ installed_rpms() {
         fi
     done
     printf '%s' "$out"
+}
+
+# Fedora Asahi Remix release packages in every flavour (fedora-asahi-remix-release,
+# -common, -kde, -workstation, -identity-basic/-kde/-workstation/-server, ...).
+# The identity packages own /usr/lib/os-release, which aurora-release replaces
+# in the same transaction (an rpm file conflict otherwise).
+installed_asahi_release() {
+    rpm -qa --qf '%{NAME}\n' 'fedora-asahi-remix-release*' 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ *$//'
 }
 
 installed_pacman() {
@@ -1351,8 +1373,16 @@ switch_packages() {
         return
     fi
 
-    # shellcheck disable=SC2086
-    $SUDO dnf -y --refresh install --allowerasing --allow-vendor-change $PACKAGES $extra
+    asahi_identity=$(installed_asahi_release)
+    if [ -n "$asahi_identity" ]; then
+        # One transaction: aurora-release takes over /usr/lib/os-release.
+        # shellcheck disable=SC2086
+        $SUDO dnf -y --refresh --allow-vendor-change \
+            do --allowerasing --action=install $PACKAGES $extra --action=remove $asahi_identity
+    else
+        # shellcheck disable=SC2086
+        $SUDO dnf -y --refresh install --allowerasing --allow-vendor-change $PACKAGES $extra
+    fi
 
     if rpm -q asahi-repos >/dev/null 2>&1; then
         say "Removing the Asahi repositories"
@@ -1705,8 +1735,23 @@ verify_stage2_written() {
     STAGE2_JUST_UPDATED=1
 }
 
+set_fedora_default_kernel_type() {
+    # Fedora Asahi Remix sets DEFAULTKERNEL=kernel-16k-core. GRUB's
+    # kernel-install hook (20-grub.install) then only makes a new kernel the
+    # default if its version contains "16k", so every later kernel-aurora
+    # update would leave GRUB on the previous kernel. Point it at Aurora's.
+    $SUDO test -f "$SYSCONFIG_KERNEL" || return 0
+    cur=$($SUDO sed -n 's/^DEFAULTKERNEL=//p' "$SYSCONFIG_KERNEL" | tail -n 1)
+    case $cur in
+    kernel-aurora-core | kernel-aurora | kernel-core | kernel | '') return 0 ;;
+    esac
+    $SUDO test -e "$SYSCONFIG_KERNEL.pre-aurora" || $SUDO cp -p "$SYSCONFIG_KERNEL" "$SYSCONFIG_KERNEL.pre-aurora"
+    $SUDO sed -i 's/^DEFAULTKERNEL=.*/DEFAULTKERNEL=kernel-aurora-core/' "$SYSCONFIG_KERNEL"
+}
+
 check_boot_chain() {
     say "Checking the boot chain"
+    set_fedora_default_kernel_type
     # The kernel's name comes from its files: from 7.4 on it is no longer the
     # package's version, release and architecture.
     kernel=$(rpm -ql kernel-aurora-core 2>/dev/null |
