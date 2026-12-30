@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Verify upgrade.sh across Fedora Asahi, Asahi ALARM, Debian, NixOS, Gravity, and stub handoffs."""
+import http.server
+import json
 import os
 import pathlib
 import re
+import socketserver
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -1663,6 +1668,343 @@ fi
                 self.assertEqual(new, text)
                 self.assertIsNone(backup)
         self.assertEqual(self.run_default_kernel_type(None), (None, None))
+
+
+class _LocalCollector:
+    """Minimal local HTTP collector for testing upgrade.sh report delivery."""
+
+    def __init__(self, status=201, delay=0.0, redirect_to=None):
+        self.received = []
+        self.status = status
+        self.delay = delay
+        self.redirect_to = redirect_to
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get('Content-Length', '0'))
+                raw = self.rfile.read(length)
+                if outer.delay:
+                    time.sleep(outer.delay)
+                outer.received.append({
+                    'path': self.path,
+                    'content_type': self.headers.get('Content-Type'),
+                    'user_agent': self.headers.get('User-Agent'),
+                    'body': json.loads(raw.decode('utf-8')) if raw else None,
+                })
+                try:
+                    if outer.redirect_to:
+                        self.send_response(302)
+                        self.send_header('Location', outer.redirect_to)
+                        self.end_headers()
+                        return
+                    self.send_response(outer.status)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(b'{"ok":true,"result":"counted"}\n')
+                except BrokenPipeError:
+                    pass
+
+            def log_message(self, *_args):
+                pass
+
+        self._server = socketserver.TCPServer(('127.0.0.1', 0), Handler)
+        self.port = self._server.server_address[1]
+        self.url = f'http://127.0.0.1:{self.port}/api/report'
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+
+    def __enter__(self):
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_exc):
+        self._server.shutdown()
+        self._server.server_close()
+        self._thread.join(timeout=5)
+
+
+class UpgradeStatsTests(unittest.TestCase):
+    UUID4 = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
+
+    def _run_stats_flow(
+        self,
+        tmp,
+        *,
+        stats_url,
+        os_release='ID=fedora-asahi-remix\nVERSION_ID=45\n',
+        distro='fedora',
+        source='asahi-fedora',
+        dmi_sku='MacBookPro18,3',
+        compatible=b'apple,j316s\x00apple,t6001\x00',
+        stub_fw='13.5',
+        yes=0,
+        share_flag=0,
+        tty_input=None,
+        fail_step=None,
+        stats_timeout=5,
+        state_path=None,
+    ):
+        state = state_path or (tmp / 'upgrade-report')
+        dmi = tmp / 'product_sku'
+        if dmi_sku is not None:
+            dmi.write_text(dmi_sku + '\n')
+        compat = tmp / 'compatible'
+        compat.write_bytes(compatible)
+        chosen = tmp / 'chosen'
+        chosen.mkdir(exist_ok=True)
+        if stub_fw is not None:
+            (chosen / 'asahi,os-fw-version').write_bytes(stub_fw.encode() + b'\x00')
+        os_rel = tmp / 'os-release'
+        os_rel.write_text(os_release)
+        tty_file = tmp / 'tty_in'
+        if tty_input is not None:
+            tty_file.write_text(tty_input)
+            tty_setting = f'STATS_TTY="{tty_file}"'
+        else:
+            tty_setting = f'STATS_TTY="{tmp / "no-such-tty"}"'
+
+        body_tail = (
+            '\nSUDO=\n'
+            f'OS_RELEASE="{os_rel}"\n'
+            f'DT_COMPAT="{compat}"\n'
+            f'DT_CHOSEN="{chosen}"\n'
+            f'DMI_PRODUCT_SKU="{dmi}"\n'
+            f'UPGRADE_STATS_STATE="{state}"\n'
+            f'STATS_URL="{stats_url}"\n'
+            f'STATS_TIMEOUT={stats_timeout}\n'
+            f'{tty_setting}\n'
+            'ID=; ID_LIKE=; VERSION_ID=; VERSION_CODENAME=\n'
+            '. "$OS_RELEASE"\n'
+            f'DISTRO={distro}\n'
+            f'SOURCE={source}\n'
+            f'YES={yes}\n'
+            f'SHARE_STATS_FLAG={share_flag}\n'
+            'detect_stub_handoff\n'
+            'prepare_upgrade_stats\n'
+            'UPGRADE_REPORT_ARMED=1\n'
+            'trap on_upgrade_exit EXIT\n'
+            'stats_save_state || true\n'
+        )
+        if fail_step:
+            body_tail += f'UPGRADE_STEP={fail_step}\ndie "simulated failure"\n'
+        else:
+            body_tail += 'UPGRADE_FINISHED=1\nsend_upgrade_report finished "" || true\n'
+
+        return subprocess.run(
+            ['/bin/sh', '-c', script_body() + body_tail],
+            text=True,
+            capture_output=True,
+        )
+
+    def test_interactive_defaults_to_no_and_show_prints_exact_report(self):
+        for label, tty_in, expect_count in (
+            ('enter_default', '\n', 0),
+            ('explicit_no', 'n\n', 0),
+            ('show_then_no', 's\nn\n', 0),
+            ('show_then_yes', 's\ny\n', 1),
+            ('direct_yes', 'y\n', 1),
+            ('no_tty', None, 0),
+        ):
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as td, _LocalCollector() as col:
+                run = self._run_stats_flow(pathlib.Path(td), stats_url=col.url, tty_input=tty_in)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual(len(col.received), expect_count)
+                if tty_in is None:
+                    self.assertNotIn('Share anonymous upgrade statistics?', run.stdout)
+                else:
+                    self.assertIn('Share an anonymous report about this upgrade?', run.stdout)
+                    self.assertIn('No names, serial numbers, paths or logs are sent.', run.stdout)
+                if label.startswith('show_'):
+                    self.assertIn('"type": "upgrade"', run.stdout)
+                    self.assertIn('"source": "asahi-fedora"', run.stdout)
+                    self.assertIn('"model": "MacBookPro18,3"', run.stdout)
+                    self.assertIn('"boot_firmware_before": "13.5"', run.stdout)
+                    self.assertIn(col.url, run.stdout)
+                if expect_count == 1:
+                    req = col.received[0]
+                    self.assertEqual(req['path'], '/api/report')
+                    self.assertEqual(req['user_agent'], 'AuroraUpgrade')
+                    body = req['body']
+                    self.assertEqual(
+                        set(body.keys()),
+                        {'type', 'schema', 'report_id', 'source', 'source_version',
+                         'target', 'model', 'boot_firmware_before', 'result'},
+                    )
+                    self.assertRegex(body['report_id'], self.UUID4)
+                    self.assertEqual(body['source'], 'asahi-fedora')
+                    self.assertEqual(body['source_version'], '45')
+                    self.assertEqual(body['target'], 'fedora')
+                    self.assertEqual(body['model'], 'MacBookPro18,3')
+                    self.assertEqual(body['boot_firmware_before'], '13.5')
+                    self.assertEqual(body['result'], 'finished')
+                    if label == 'show_then_yes':
+                        self.assertIn(body['report_id'], run.stdout)
+
+    def test_yes_without_share_stats_sends_nothing_and_switch_opts_in(self):
+        with tempfile.TemporaryDirectory() as td, _LocalCollector() as col:
+            tmp = pathlib.Path(td)
+            (tmp / 'a').mkdir()
+            run1 = self._run_stats_flow(tmp / 'a', stats_url=col.url, yes=1, share_flag=0)
+            self.assertEqual(run1.returncode, 0, run1.stderr)
+            self.assertEqual(len(col.received), 0)
+            self.assertNotIn('Share an anonymous report', run1.stdout)
+
+            (tmp / 'b').mkdir()
+            run2 = self._run_stats_flow(tmp / 'b', stats_url=col.url, yes=1, share_flag=1)
+            self.assertEqual(run2.returncode, 0, run2.stderr)
+            self.assertEqual(len(col.received), 1)
+            self.assertNotIn('Share an anonymous report', run2.stdout)
+
+    def test_rerun_asks_once_and_sends_at_most_one_report(self):
+        with tempfile.TemporaryDirectory() as td, _LocalCollector() as col:
+            tmp = pathlib.Path(td)
+            state = tmp / 'upgrade-report'
+            r1 = self._run_stats_flow(tmp, stats_url=col.url, tty_input='y\n', state_path=state)
+            self.assertEqual(r1.returncode, 0, r1.stderr)
+            self.assertEqual(len(col.received), 1)
+
+            # Second run (even if /etc/os-release now says Aurora and --share-stats is passed):
+            # does not ask again and sends nothing.
+            r2 = self._run_stats_flow(
+                tmp, stats_url=col.url, os_release='ID=fedora\nVERSION_ID=45\n',
+                source='aurora-fedora', tty_input='y\n', share_flag=1, state_path=state,
+            )
+            self.assertEqual(r2.returncode, 0, r2.stderr)
+            self.assertNotIn('Share an anonymous report', r2.stdout)
+            self.assertEqual(len(col.received), 1)
+
+            # Declined first run: second run does not ask again either.
+            declined = tmp / 'declined-report'
+            d1 = self._run_stats_flow(tmp, stats_url=col.url, tty_input='n\n', state_path=declined)
+            self.assertEqual(d1.returncode, 0, d1.stderr)
+            d2 = self._run_stats_flow(tmp, stats_url=col.url, tty_input='y\n', state_path=declined)
+            self.assertEqual(d2.returncode, 0, d2.stderr)
+            self.assertNotIn('Share an anonymous report', d2.stdout)
+            self.assertEqual(len(col.received), 1)
+
+    def test_failed_upgrade_reports_closed_reason_and_offline_retry_reuses_id(self):
+        with tempfile.TemporaryDirectory() as td, _LocalCollector() as col:
+            tmp = pathlib.Path(td)
+            r = self._run_stats_flow(
+                tmp, stats_url=col.url, yes=1, share_flag=1, fail_step='package_upgrade',
+            )
+            self.assertNotEqual(r.returncode, 0)
+            self.assertEqual(len(col.received), 1)
+            self.assertEqual(col.received[0]['body']['result'], 'failed')
+            self.assertEqual(col.received[0]['body']['reason'], 'package_upgrade')
+
+        # Unreachable collector on run 1 never disturbs exit code; retry keeps same ID and original source.
+        with tempfile.TemporaryDirectory() as td, _LocalCollector() as col:
+            tmp = pathlib.Path(td)
+            state = tmp / 'retry-report'
+            dead_url = 'http://127.0.0.1:1/api/report'
+            r1 = self._run_stats_flow(
+                tmp, stats_url=dead_url, tty_input='y\n', fail_step='repo_config', state_path=state,
+            )
+            self.assertNotEqual(r1.returncode, 0)
+            self.assertIn('simulated failure', r1.stderr)
+            self.assertNotIn('curl:', r1.stderr)
+            saved = dict(line.split('=', 1) for line in state.read_text().splitlines() if '=' in line)
+            self.assertEqual(saved['sent'], '0')
+            self.assertEqual(saved['source'], 'asahi-fedora')
+
+            r2 = self._run_stats_flow(
+                tmp, stats_url=col.url, source='aurora-fedora', tty_input='n\n', state_path=state,
+            )
+            self.assertEqual(r2.returncode, 0, r2.stderr)
+            self.assertNotIn('Share an anonymous report', r2.stdout)
+            self.assertEqual(len(col.received), 1)
+            self.assertEqual(col.received[0]['body']['report_id'], saved['id'])
+            self.assertEqual(col.received[0]['body']['source'], 'asahi-fedora')
+            self.assertEqual(col.received[0]['body']['result'], 'finished')
+
+    def test_collector_errors_timeouts_and_redirects_never_disturb_upgrade(self):
+        with tempfile.TemporaryDirectory() as td, _LocalCollector(status=503) as col_err:
+            r = self._run_stats_flow(pathlib.Path(td), stats_url=col_err.url, yes=1, share_flag=1)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stderr, '')
+            self.assertEqual(len(col_err.received), 1)
+
+        with tempfile.TemporaryDirectory() as td, _LocalCollector(delay=2.5) as col_slow:
+            t0 = time.monotonic()
+            r = self._run_stats_flow(
+                pathlib.Path(td), stats_url=col_slow.url, yes=1, share_flag=1, stats_timeout=1,
+            )
+            elapsed = time.monotonic() - t0
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stderr, '')
+            self.assertLess(elapsed, 2.2)
+
+        with tempfile.TemporaryDirectory() as td, _LocalCollector() as target, _LocalCollector(
+            redirect_to=target.url
+        ) as redir:
+            r = self._run_stats_flow(pathlib.Path(td), stats_url=redir.url, yes=1, share_flag=1)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(len(redir.received), 1)
+            self.assertEqual(len(target.received), 0)
+
+    def test_all_distros_and_sanitization(self):
+        cases = [
+            ('fedora', 'ID=fedora-asahi-remix\nVERSION_ID=44\n', 'fedora', 'asahi-fedora', 'Mac16,7', '27.3 beta',
+             'asahi-fedora', '44', 'fedora', 'Mac16,7', '27.3'),
+            ('arch', 'ID=archarm\n', 'alarm', 'asahi-alarm', None, '13.5',
+             'asahi-alarm', 'rolling', 'arch', 'j713', '13.5'),
+            ('omarchy', 'ID=omarchy\n', 'alarm', 'asahi-omarchy', 'Mac14,2', '27.2',
+             'asahi-omarchy', 'rolling', 'omarchy', 'Mac14,2', '27.2'),
+            ('debian_ver', 'ID=debian\nVERSION_ID="13"\n', 'debian', 'asahi-debian', 'MacBookAir10,1', '13.5',
+             'asahi-debian', '13', 'debian', 'MacBookAir10,1', '13.5'),
+            ('debian_codename', 'ID=debian\nVERSION_CODENAME=trixie\n', 'debian', 'asahi-debian', 'My Personal Mac', '13.5',
+             'asahi-debian', 'trixie', 'debian', 'j713', '13.5'),
+            ('ubuntu', 'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="25.04"\n', 'debian', 'asahi-debian', 'Mac15,12', '27.2.1',
+             'asahi-ubuntu', '25.04', 'ubuntu', 'Mac15,12', '27.2.1'),
+            ('nixos', 'ID=nixos\nVERSION_ID="25.11pre123456.abcdef"\n', 'nixos', 'asahi-nixos', 'Macmini9,1', '13.5',
+             'asahi-nixos', '25.11', 'nixos', 'Macmini9,1', '13.5'),
+        ]
+        for (name, os_rel, distro, source, sku, fw, exp_src, exp_ver, exp_tgt, exp_mod, exp_fw) in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as td, _LocalCollector() as col:
+                r = self._run_stats_flow(
+                    pathlib.Path(td),
+                    stats_url=col.url,
+                    os_release=os_rel,
+                    distro=distro,
+                    source=source,
+                    dmi_sku=sku,
+                    compatible=b'apple,j713\x00apple,t8132\x00',
+                    stub_fw=fw,
+                    yes=1,
+                    share_flag=1,
+                )
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(len(col.received), 1)
+                body = col.received[0]['body']
+                self.assertEqual(body['source'], exp_src)
+                self.assertEqual(body['source_version'], exp_ver)
+                self.assertEqual(body['target'], exp_tgt)
+                self.assertEqual(body['model'], exp_mod)
+                self.assertEqual(body['boot_firmware_before'], exp_fw)
+                self.assertEqual(body['result'], 'finished')
+
+    def test_dry_run_with_share_stats_sends_nothing(self):
+        with tempfile.TemporaryDirectory() as td, _LocalCollector() as col:
+            tmp = pathlib.Path(td)
+            vars_setup, env = make_system_fixture(
+                tmp,
+                os_release='ID=fedora-asahi-remix\nVERSION_ID=45\nPRETTY_NAME="Fedora Asahi Remix 45"\n',
+                chosen={'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2'},
+                rpms=['fedora-asahi-remix-release', 'asahi-repos'],
+            )
+            state = tmp / 'upgrade-report'
+            cmd = (
+                script_body()
+                + '\n'
+                + vars_setup
+                + f'UPGRADE_STATS_STATE="{state}"\nSTATS_URL="{col.url}"\n'
+                + 'main --dry-run --share-stats\n'
+            )
+            run = subprocess.run(['/bin/sh', '-c', cmd], env=env, text=True, capture_output=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(len(col.received), 0)
+            self.assertFalse(state.exists())
 
 
 if __name__ == '__main__':
