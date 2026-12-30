@@ -1399,8 +1399,14 @@ Explanation: packages of the same name, even when $v has a newer version or
 Explanation: a target release (priority 990) is set; Aurora rebases its builds
 Explanation: onto $v's updates.
 Package: *
-Pin: release o=$DEBIAN_ORIGIN
+Pin: release o=$DEBIAN_ORIGIN, l=*based on $v*
 Pin-Priority: 995
+
+Explanation: Aurora signs the packages of its other apt distributions with the
+Explanation: same key; none of those is for this system.
+Package: *
+Pin: release o=$DEBIAN_ORIGIN
+Pin-Priority: -1
 
 Explanation: $v's own Asahi speaker stack never replaces Aurora's: its
 Explanation: profiles and daemon do not carry Aurora's protection.
@@ -1408,6 +1414,17 @@ Package: asahi-audio alsa-ucm-conf-asahi speakersafetyd
 Pin: release o=$v
 Pin-Priority: -1
 EOF
+    if [ "$v" = Ubuntu ]; then
+        cat <<'EOF' >>"$tmp_pref"
+
+Explanation: Ubuntu's firefox package only installs the snap, and its version
+Explanation: is always higher. It must not replace Aurora's Firefox when
+Explanation: Aurora's package list is missing, such as after a failed update.
+Package: firefox
+Pin: release o=Ubuntu
+Pin-Priority: -1
+EOF
+    fi
     $SUDO install -m 0644 "$tmp_pref" "$APT_PREF_D/aurora.pref"
     rm -f "${tmp_pref:?}"
 }
@@ -1612,18 +1629,21 @@ switch_debian_packages() {
     # switch from an Asahi/Gravity origin is unfinished may it overwrite them;
     # the stock owners are replaced in the same run. A re-run or update on an
     # Aurora system never does.
+    # upgrade.sh redirects stdin to /dev/null when piped, so dpkg must never
+    # stop at an interactive conffile prompt and fail with EOF on stdin.
+    dpkg_conf_opts="-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
     switch_opts=
     if debian_switch_unfinished; then
         switch_opts="-o Dpkg::Options::=--force-overwrite"
     fi
     if ! $SUDO apt-get check >/dev/null 2>&1 || [ -n "$($SUDO dpkg --audit 2>/dev/null || true)" ]; then
         say "Finishing an interrupted package operation"
-        $SUDO env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
+        $SUDO env DEBIAN_FRONTEND=noninteractive dpkg --configure -a --force-confdef --force-confold || true
         # shellcheck disable=SC2086
-        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get $switch_opts install -f -y
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get $dpkg_conf_opts $switch_opts install -f -y
     fi
     # shellcheck disable=SC2086
-    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get $switch_opts \
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get $dpkg_conf_opts $switch_opts \
         install -y --allow-downgrades $DEBIAN_PACKAGES $extra
 
     # shellcheck disable=SC2086
@@ -1635,7 +1655,8 @@ switch_debian_packages() {
     fi
 
     say "Updating the rest of the system"
-    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y
+    # shellcheck disable=SC2086
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get $dpkg_conf_opts full-upgrade -y
 
     prefer_aurora_debian_packages
 }
@@ -1760,12 +1781,16 @@ EOF
     # shellcheck disable=SC2086
     printf '    %s\n' $switch
     # shellcheck disable=SC2086
-    if $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades --no-remove $switch; then
+    if $SUDO env DEBIAN_FRONTEND=noninteractive apt-get \
+        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+        install -y --allow-downgrades --no-remove $switch; then
         return 0
     fi
     kept=
     for pv in $switch; do
-        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades --no-remove "$pv" >/dev/null 2>&1 ||
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get \
+            -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+            install -y --allow-downgrades --no-remove "$pv" >/dev/null 2>&1 ||
             kept="${kept:+$kept }${pv%%=*}"
     done
     if [ -n "$kept" ]; then

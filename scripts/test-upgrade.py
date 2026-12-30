@@ -934,7 +934,7 @@ class DebianUpgradeFlow(unittest.TestCase):
                         'speakerguardd-v2', 'plymouth-theme-aurora', 'firefox'):
                 self.assertIn(pkg, install_words)
             self.assertTrue(any('remove -y bananas-archive-keyring speakersafetyd' in c for c in apt_cmds), apt_cmds)
-            self.assertIn('full-upgrade -y', apt_cmds[3:])
+            self.assertTrue(any('full-upgrade -y' in c for c in apt_cmds[3:]), apt_cmds)
 
 
 class BootChainKernelNames(unittest.TestCase):
@@ -1458,13 +1458,29 @@ DEBIAN_PREF = (
     "Explanation: a target release (priority 990) is set; Aurora rebases its builds\n"
     "Explanation: onto Debian's updates.\n"
     "Package: *\n"
-    "Pin: release o=Aurora Silicon\n"
+    "Pin: release o=Aurora Silicon, l=*based on Debian*\n"
     "Pin-Priority: 995\n"
+    "\n"
+    "Explanation: Aurora signs the packages of its other apt distributions with the\n"
+    "Explanation: same key; none of those is for this system.\n"
+    "Package: *\n"
+    "Pin: release o=Aurora Silicon\n"
+    "Pin-Priority: -1\n"
     "\n"
     "Explanation: Debian's own Asahi speaker stack never replaces Aurora's: its\n"
     "Explanation: profiles and daemon do not carry Aurora's protection.\n"
     "Package: asahi-audio alsa-ucm-conf-asahi speakersafetyd\n"
     "Pin: release o=Debian\n"
+    "Pin-Priority: -1\n"
+)
+
+UBUNTU_FIREFOX_PREF = (
+    "\n"
+    "Explanation: Ubuntu's firefox package only installs the snap, and its version\n"
+    "Explanation: is always higher. It must not replace Aurora's Firefox when\n"
+    "Explanation: Aurora's package list is missing, such as after a failed update.\n"
+    "Package: firefox\n"
+    "Pin: release o=Ubuntu\n"
     "Pin-Priority: -1\n"
 )
 
@@ -1602,8 +1618,13 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
         self.assertIn('https://aurorasilicon.org/ubuntu-aurora/aurora-ubuntu-archive.asc', curl_log)
         self.assertIn('URIs: https://aurorasilicon.org/ubuntu-aurora/testing\n', src)
         self.assertIn('Suites: aurora\n', src)
-        expected = DEBIAN_PREF.replace("Debian's", "Ubuntu's").replace('Debian has', 'Ubuntu has').replace(
-            'o=Debian', 'o=Ubuntu')
+        expected = (
+            DEBIAN_PREF.replace("Debian's", "Ubuntu's")
+            .replace('Debian has', 'Ubuntu has')
+            .replace('based on Debian', 'based on Ubuntu')
+            .replace('o=Debian', 'o=Ubuntu')
+            + UBUNTU_FIREFOX_PREF
+        )
         self.assertEqual(pref, expected)
         self.assertIn('ubuntu-asahi.sources.pre-aurora.disabled', names)
 
@@ -1626,7 +1647,7 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
                 'printf "%s\\n" "$*" >> "$TEST_ROOT/apt.log"\n'
                 'case "$1" in indextargets) printf "%s\\n" "$TEST_ROOT/Packages"; exit 0 ;; esac\n'
                 + ('exit 0\n' if bulk_ok else
-                   'n=0; for a in "$@"; do case "$a" in *=*) n=$((n+1)) ;; esac; done\n'
+                   'n=0; for a in "$@"; do case "$a" in Dpkg::*) ;; *=*) n=$((n+1)) ;; esac; done\n'
                    '[ "$n" -le 1 ] || exit 100\n'
                    'case "$*" in *gnome-shell=*) exit 100 ;; esac\nexit 0\n'),
             )
@@ -1652,7 +1673,7 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
             self.INDEX,
         )
         self.assertEqual(r.returncode, 0, r.stderr)
-        installs = [line for line in log if line.startswith('install')]
+        installs = [line for line in log if ' install ' in f' {line} ']
         self.assertEqual(len(installs), 1, log)
         words = installs[0].split()
         self.assertIn('--allow-downgrades', words)
@@ -1710,8 +1731,8 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
                 env=env, check=True,
             )
             cmds = (tmp / 'apt.log').read_text().splitlines()
-            i_cfg = cmds.index('dpkg --configure -a')
-            i_fix = cmds.index('-o Dpkg::Options::=--force-overwrite install -f -y')
+            i_cfg = next(i for i, c in enumerate(cmds) if c.startswith('dpkg --configure -a'))
+            i_fix = next(i for i, c in enumerate(cmds) if 'Dpkg::Options::=--force-overwrite' in c and 'install -f -y' in c)
             i_inst = next(i for i, c in enumerate(cmds) if ' install -y --allow-downgrades ' in f' {c} ')
             self.assertLess(i_cfg, i_fix)
             self.assertLess(i_fix, i_inst)
