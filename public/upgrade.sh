@@ -569,7 +569,7 @@ print_stub_handoff() {
     keep)
         cat <<EOF
 Your Mac's boot firmware stays on macOS $STUB_OS_FW for now. Aurora runs on it, and
-there is nothing you need to do. On some Macs, sleep uses more battery with it.
+there is nothing you need to do.
 
 EOF
         ;;
