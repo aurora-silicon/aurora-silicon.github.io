@@ -54,6 +54,13 @@ AURORA_IMAGE_LAYOUT=/etc/aurora/image-layout
 SYSCONFIG_KERNEL=/etc/sysconfig/kernel
 AURORA_LIMINE_UPDATE=/usr/lib/aurora/aurora-limine-update
 UPGRADE_ORIGIN=/var/lib/aurora/upgrade-origin
+UPGRADE_STATS_STATE=/var/lib/aurora/upgrade-report
+STATS_URL=${AURORA_UPGRADE_STATS_URL:-https://telemetry.aurorasilicon.org/api/report}
+STATS_PRIVACY_URL=https://github.com/aurora-silicon/telemetry/blob/main/PRIVACY.md
+DMI_PRODUCT_SKU=/sys/class/dmi/id/product_sku
+UUID_FILE=/proc/sys/kernel/random/uuid
+STATS_TTY=/dev/tty
+STATS_TIMEOUT=5
 OMARCHY_BOOT=/usr/lib/omarchy-aurora/boot
 APT_SOURCES_LIST=/etc/apt/sources.list
 APT_SOURCES_D=/etc/apt/sources.list.d
@@ -83,6 +90,22 @@ STUB_S1=
 STUB_S2=
 MIN_ROOT_MB=4096
 MIN_BOOT_MB=300
+SHARE_STATS_FLAG=0
+SHARE_STATS=0
+STATS_REPORT_ID=
+STATS_SOURCE=unknown
+STATS_SOURCE_VERSION=unknown
+STATS_TARGET=unknown
+STATS_MODEL=unknown
+STATS_FW_BEFORE=unknown
+STATS_CONSENT=
+STATS_SENT=0
+STATS_LOADED=0
+UPGRADE_REPORT_ARMED=0
+UPGRADE_FINISHED=0
+UPGRADE_REPORT_DONE=0
+UPGRADE_STEP=other
+FAIL_REASON=
 
 # The package set an Aurora Fedora system installs on upgrade.
 PACKAGES="
@@ -171,6 +194,11 @@ die() {
     printf 'error: %s\n' "$*" >&2
     exit 1
 }
+die_reason() {
+    FAIL_REASON=$1
+    shift
+    die "$@"
+}
 
 usage() {
     cat <<'EOF'
@@ -186,6 +214,7 @@ Linux packages for the same distribution:
 Options:
   -n, --dry-run          Detect the system and print the 4-step plan without changes
   -y, --yes              Answer yes to confirmation prompts (including reboot)
+      --share-stats      Share one anonymous upgrade report without prompting (off by default)
       --flake DIR[#HOST] NixOS flake directory (and optional host) instead of /etc/nixos
   -h, --help             Show this help message and exit
 EOF
@@ -858,6 +887,7 @@ check_system() {
     ID=
     ID_LIKE=
     VERSION_ID=
+    VERSION_CODENAME=
     PRETTY_NAME=
     # shellcheck disable=SC1090
     . "$OS_RELEASE"
@@ -1028,6 +1058,7 @@ dry_run_summary() {
 }
 
 back_up_stage2() {
+    UPGRADE_STEP=stage2_missing
     # Only root can read the ESP. Back up every existing Stage 2 image so
     # aurora/*, m1n1/*, boot-ctxr.bin, boot.bin, and dual-layout ESPs all work.
     backed=0
@@ -1040,13 +1071,14 @@ back_up_stage2() {
         fi
     done
     [ "$backed" = 1 ] ||
-        die "Stage 2 image not found on $ESP (checked aurora/ and m1n1/ boot.bin and boot-ctxr.bin)"
-    STAGE2=$(pick_stage2) || die "Stage 2 image not found on $ESP"
+        die_reason stage2_missing "Stage 2 image not found on $ESP (checked aurora/ and m1n1/ boot.bin and boot-ctxr.bin)"
+    STAGE2=$(pick_stage2) || die_reason stage2_missing "Stage 2 image not found on $ESP"
     BACKUP="$STAGE2.pre-aurora"
 }
 
 back_up_grub() {
-    $SUDO test -s "$GRUB_EFI" || die "$GRUB_EFI not found"
+    UPGRADE_STEP=grub_missing
+    $SUDO test -s "$GRUB_EFI" || die_reason grub_missing "$GRUB_EFI not found"
     $SUDO test -e "$GRUB_EFI.pre-aurora" || $SUDO cp --preserve=timestamps "$GRUB_EFI" "$GRUB_EFI.pre-aurora"
 }
 
@@ -1171,6 +1203,7 @@ installed_dpkg() {
 }
 
 add_repository() {
+    UPGRADE_STEP=repo_config
     rpm -q aurora-repos >/dev/null 2>&1 && return
     say "[3/4] Adding the Aurora Fedora repository"
     $SUDO dnf -y --repofrompath="aurora,$FEED/$FEDORA/testing/aarch64" \
@@ -1179,16 +1212,17 @@ add_repository() {
 }
 
 add_alarm_repository() {
+    UPGRADE_STEP=repo_config
     say "[3/4] Adding the Aurora ALARM repository"
     key=$(mktemp)
     curl -fsSL -o "$key" "$ALARM_FEED/aurora-alarm.asc" || {
         rm -f "${key:?}"
-        die "cannot download Aurora's signing key"
+        die_reason key_download "cannot download Aurora's signing key"
     }
     $SUDO pacman-key --add "$key" >/dev/null
     rm -f "${key:?}"
     $SUDO pacman-key --lsign-key "$ALARM_KEY" >/dev/null ||
-        die "the downloaded key isn't Aurora's ($ALARM_KEY)"
+        die_reason key_mismatch "the downloaded key isn't Aurora's ($ALARM_KEY)"
 
     conf=$(mktemp)
     $SUDO test -e "$PACMAN_CONF.pre-aurora" || $SUDO cp -p "$PACMAN_CONF" "$PACMAN_CONF.pre-aurora"
@@ -1258,21 +1292,22 @@ add_alarm_repository() {
 }
 
 add_debian_repository() {
+    UPGRADE_STEP=repo_config
     say "[3/4] Switching Debian APT sources to Aurora"
     key_asc=$(mktemp)
     key_gpg=$(mktemp)
     curl -fsSL -o "$key_asc" "$DEBIAN_FEED/aurora-debian-archive.asc" || {
         rm -f "${key_asc:?}" "${key_gpg:?}"
-        die "cannot download Aurora's Debian archive signing key"
+        die_reason key_download "cannot download Aurora's Debian archive signing key"
     }
     fpr=$(gpg --show-keys --with-colons "$key_asc" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')
     if [ "$fpr" != "$DEBIAN_KEY" ]; then
         rm -f "${key_asc:?}" "${key_gpg:?}"
-        die "the downloaded Debian archive key fingerprint ($fpr) does not match Aurora's ($DEBIAN_KEY)"
+        die_reason key_mismatch "the downloaded Debian archive key fingerprint ($fpr) does not match Aurora's ($DEBIAN_KEY)"
     fi
     gpg --batch --yes --dearmor -o "$key_gpg" "$key_asc" || {
         rm -f "${key_asc:?}" "${key_gpg:?}"
-        die "failed to dearmor Aurora's Debian archive key"
+        die_reason key_mismatch "failed to dearmor Aurora's Debian archive key"
     }
     rm -f "${key_asc:?}"
     $SUDO install -d -m 0755 "$APT_KEYRINGS" "$APT_SOURCES_D" "$APT_PREF_D"
@@ -1329,6 +1364,7 @@ EOF
 }
 
 switch_packages() {
+    UPGRADE_STEP=package_upgrade
     say "[4/4] Installing Aurora's Fedora packages"
 
     # Keep prior kernels user-installed so metapackage swaps never prune them.
@@ -1394,6 +1430,7 @@ switch_packages() {
 }
 
 switch_alarm_packages() {
+    UPGRADE_STEP=package_upgrade
     say "[4/4] Installing Aurora's ALARM packages"
     extra=
     pacman -Q linux-asahi-headers >/dev/null 2>&1 && extra=linux-aurora-headers
@@ -1490,6 +1527,7 @@ reinstall_aurora_forks() {
 }
 
 switch_debian_packages() {
+    UPGRADE_STEP=package_upgrade
     say "[4/4] Installing Aurora's Debian packages"
 
     # Keep prior kernels installed for GRUB recovery.
@@ -1528,6 +1566,7 @@ switch_debian_packages() {
 }
 
 switch_nixos_sources() {
+    UPGRADE_STEP=nixos_config
     say "[3/4] Switching NixOS configuration to Aurora NixOS"
     if [ -r "$NIXOS_DIR/flake.nix" ]; then
         $SUDO test -e "$NIXOS_DIR/flake.nix.pre-aurora" || $SUDO cp -p "$NIXOS_DIR/flake.nix" "$NIXOS_DIR/flake.nix.pre-aurora"
@@ -1654,6 +1693,7 @@ EOF
 }
 
 upgrade_nixos_system() {
+    UPGRADE_STEP=nixos_rebuild
     say "[4/4] Upgrading NixOS to Aurora NixOS"
     $SUDO nixos-rebuild switch \
         --flake "$NIXOS_DIR#$NIXOS_HOST" \
@@ -1702,11 +1742,12 @@ resolve_backup() {
 }
 
 verify_stage2_written() {
+    UPGRADE_STEP=stage2_verify
     pre_a=$1
     pre_m=$2
     pre_ac=$3
     pre_mc=$4
-    AURA=$(find_aura_bin) || die "Aurora Stage 2 binary not found"
+    AURA=$(find_aura_bin) || die_reason stage2_verify "Aurora Stage 2 binary not found"
     aura_sz=$($SUDO stat -L -c %s "$AURA")
     STAGE2_TRIAL=
 
@@ -1719,7 +1760,7 @@ verify_stage2_written() {
         trial_rel=${trial_rel#/}
         if [ "$trial_state" = armed ] && [ -n "$trial_rel" ] && $SUDO test -s "$ESP/$trial_rel"; then
             $SUDO cmp -s -n "$aura_sz" "$AURA" "$ESP/$trial_rel" ||
-                die "$ESP/$trial_rel is not Aurora's Stage 2"
+                die_reason stage2_verify "$ESP/$trial_rel is not Aurora's Stage 2"
             STAGE2_TRIAL="$ESP/$trial_rel"
             STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "$AURA" "$pre_ac" "$pre_mc" || true)
             STAGE2_JUST_UPDATED=1
@@ -1729,9 +1770,9 @@ verify_stage2_written() {
     fi
 
     STAGE2=$(pick_stage2 "$pre_a" "$pre_m" "$AURA" "$pre_ac" "$pre_mc") ||
-        die "Stage 2 image not found on $ESP"
+        die_reason stage2_verify "Stage 2 image not found on $ESP"
     resolve_backup
-    $SUDO cmp -s -n "$aura_sz" "$AURA" "$STAGE2" || die "$STAGE2 is not Aurora's Stage 2"
+    $SUDO cmp -s -n "$aura_sz" "$AURA" "$STAGE2" || die_reason stage2_verify "$STAGE2 is not Aurora's Stage 2"
     STAGE2_JUST_UPDATED=1
 }
 
@@ -1750,24 +1791,29 @@ set_fedora_default_kernel_type() {
 }
 
 check_boot_chain() {
+    UPGRADE_STEP=kernel_missing
     say "Checking the boot chain"
     set_fedora_default_kernel_type
     # The kernel's name comes from its files: from 7.4 on it is no longer the
     # package's version, release and architecture.
     kernel=$(rpm -ql kernel-aurora-core 2>/dev/null |
         sed -n 's#^/usr/lib/modules/\([^/]*\)/vmlinuz$#\1#p' | sort -V | tail -n 1)
-    [ -n "$kernel" ] || die "no installed kernel found in kernel-aurora-core"
+    [ -n "$kernel" ] || die_reason kernel_missing "no installed kernel found in kernel-aurora-core"
+    UPGRADE_STEP=initramfs
     $SUDO dracut -f --no-hostonly --kver "$kernel"
-    $SUDO test -s "$BOOT/vmlinuz-$kernel" || die "$BOOT/vmlinuz-$kernel is missing"
-    $SUDO test -s "$BOOT/initramfs-$kernel.img" || die "$BOOT/initramfs-$kernel.img is missing"
-    $SUDO test -d "$BOOT/dtb-$kernel" || die "$BOOT/dtb-$kernel is missing"
+    UPGRADE_STEP=kernel_missing
+    $SUDO test -s "$BOOT/vmlinuz-$kernel" || die_reason kernel_missing "$BOOT/vmlinuz-$kernel is missing"
+    $SUDO test -s "$BOOT/initramfs-$kernel.img" || die_reason initramfs "$BOOT/initramfs-$kernel.img is missing"
+    $SUDO test -d "$BOOT/dtb-$kernel" || die_reason kernel_missing "$BOOT/dtb-$kernel is missing"
 
+    UPGRADE_STEP=boot_loader
     case $($SUDO grubby --default-kernel) in
     *"/vmlinuz-$kernel") ;;
     *) $SUDO grubby --set-default="$BOOT/vmlinuz-$kernel" ;;
     esac
     [ "$(readlink "$BOOT/dtb" 2>/dev/null || true)" = "dtb-$kernel" ] || $SUDO ln -sfn "dtb-$kernel" "$BOOT/dtb"
 
+    UPGRADE_STEP=stage2_update
     pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
     pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
     pre_ac=$(stage2_hash "$ESP/aurora/boot-ctxr.bin")
@@ -1777,8 +1823,10 @@ check_boot_chain() {
 }
 
 check_alarm_boot_chain() {
+    UPGRADE_STEP=kernel_missing
     say "Checking the boot chain"
     kernel=$(pacman -Q linux-aurora | cut -d' ' -f2)
+    UPGRADE_STEP=initramfs
     if pacman -Q limine-mkinitcpio-hook >/dev/null 2>&1; then
         # Omarchy: limine-mkinitcpio-hook (an omarchy-aurora dependency)
         # replaces mkinitcpio's install hook and preset and builds UKIs on the
@@ -1787,18 +1835,21 @@ check_alarm_boot_chain() {
         # Omarchy's Limine the way its owner would. The takeover keeps the
         # previous loader under /var/lib/omarchy-aurora/pre-limine.
         if [ "$(alarm_boot_loader)" = grub ]; then
+            UPGRADE_STEP=boot_loader
             [ -x "$OMARCHY_BOOT" ] ||
-                die "limine-mkinitcpio-hook is installed but GRUB is the boot loader and $OMARCHY_BOOT is missing; install omarchy-aurora and run: sudo $OMARCHY_BOOT takeover"
+                die_reason boot_loader "limine-mkinitcpio-hook is installed but GRUB is the boot loader and $OMARCHY_BOOT is missing; install omarchy-aurora and run: sudo $OMARCHY_BOOT takeover"
             say "Moving this Omarchy install from GRUB to Omarchy's Limine (its kernels are now UKIs on the ESP)"
             $SUDO "$OMARCHY_BOOT" takeover
         fi
+        UPGRADE_STEP=initramfs
         $SUDO limine-mkinitcpio
     else
         $SUDO mkinitcpio -p linux-aurora
-        $SUDO test -s "$BOOT/vmlinuz-linux-aurora" || die "$BOOT/vmlinuz-linux-aurora is missing"
-        $SUDO test -s "$BOOT/initramfs-linux-aurora.img" || die "$BOOT/initramfs-linux-aurora.img is missing"
+        $SUDO test -s "$BOOT/vmlinuz-linux-aurora" || die_reason kernel_missing "$BOOT/vmlinuz-linux-aurora is missing"
+        $SUDO test -s "$BOOT/initramfs-linux-aurora.img" || die_reason initramfs "$BOOT/initramfs-linux-aurora.img is missing"
     fi
 
+    UPGRADE_STEP=boot_loader
     case $(alarm_boot_loader) in
     limine)
         # Limine is the loader (Aurora's aurora-limine-migrate or Omarchy's
@@ -1812,8 +1863,8 @@ check_alarm_boot_chain() {
         elif command -v limine-update >/dev/null 2>&1; then
             $SUDO limine-update
         fi
-        limine_conf=$(find_limine_conf) || die "Limine is the boot loader but no limine.conf was found"
-        $SUDO grep -q 'linux-aurora' "$limine_conf" || die "$limine_conf has no entry for linux-aurora"
+        limine_conf=$(find_limine_conf) || die_reason boot_loader "Limine is the boot loader but no limine.conf was found"
+        $SUDO grep -q 'linux-aurora' "$limine_conf" || die_reason boot_loader "$limine_conf has no entry for linux-aurora"
         ;;
     *)
         # An Aurora image's GRUB is built by the image (disk-scoped search for
@@ -1823,10 +1874,11 @@ check_alarm_boot_chain() {
         *) $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram ;;
         esac
         $SUDO grub-mkconfig -o "$GRUB_CFG"
-        $SUDO grep -q 'vmlinuz-linux-aurora' "$GRUB_CFG" || die "$GRUB_CFG has no entry for linux-aurora"
+        $SUDO grep -q 'vmlinuz-linux-aurora' "$GRUB_CFG" || die_reason boot_loader "$GRUB_CFG has no entry for linux-aurora"
         ;;
     esac
 
+    UPGRADE_STEP=stage2_update
     pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
     pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
     pre_ac=$(stage2_hash "$ESP/aurora/boot-ctxr.bin")
@@ -1869,32 +1921,431 @@ alarm_boot_loader() {
 }
 
 check_debian_boot_chain() {
+    UPGRADE_STEP=kernel_missing
     say "Checking the boot chain"
     # linux-image-7.3.0-10-aurora, and linux-image-7.4.0-aurora2 from 7.4 on.
     kernel=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*' 2>/dev/null |
         awk -F'\t' '$1 == "install ok installed" && $2 ~ /^linux-image-[0-9].*-aurora[0-9]*$/ {
             sub(/^linux-image-/, "", $2); print $2 }' | sort -V | tail -n 1)
-    [ -n "$kernel" ] || die "installed Aurora linux-image package not found"
+    [ -n "$kernel" ] || die_reason kernel_missing "installed Aurora linux-image package not found"
+    UPGRADE_STEP=initramfs
     if command -v dracut >/dev/null 2>&1; then
         $SUDO dracut --force --no-hostonly "$BOOT/initrd.img-$kernel" "$kernel"
     elif command -v update-initramfs >/dev/null 2>&1; then
         $SUDO update-initramfs -u -k "$kernel"
     else
-        die "neither dracut nor update-initramfs found"
+        die_reason missing_tool "neither dracut nor update-initramfs found"
     fi
-    $SUDO test -s "$BOOT/vmlinuz-$kernel" || die "$BOOT/vmlinuz-$kernel is missing"
-    $SUDO test -s "$BOOT/initrd.img-$kernel" || die "$BOOT/initrd.img-$kernel is missing"
+    $SUDO test -s "$BOOT/vmlinuz-$kernel" || die_reason kernel_missing "$BOOT/vmlinuz-$kernel is missing"
+    $SUDO test -s "$BOOT/initrd.img-$kernel" || die_reason initramfs "$BOOT/initrd.img-$kernel is missing"
 
+    UPGRADE_STEP=boot_loader
     $SUDO grub-install --target=arm64-efi --efi-directory="$ESP" --removable --no-nvram
     $SUDO update-grub
-    $SUDO grep -q "vmlinuz-$kernel" "$GRUB_CFG" || die "$GRUB_CFG has no entry for vmlinuz-$kernel"
+    $SUDO grep -q "vmlinuz-$kernel" "$GRUB_CFG" || die_reason boot_loader "$GRUB_CFG has no entry for vmlinuz-$kernel"
 
+    UPGRADE_STEP=stage2_update
     pre_a=$(stage2_hash "$ESP/aurora/boot.bin")
     pre_m=$(stage2_hash "$ESP/m1n1/boot.bin")
     pre_ac=$(stage2_hash "$ESP/aurora/boot-ctxr.bin")
     pre_mc=$(stage2_hash "$ESP/m1n1/boot-ctxr.bin")
     run_stage2_updater
     verify_stage2_written "$pre_a" "$pre_m" "$pre_ac" "$pre_mc"
+}
+
+# ---- Anonymous opt-in upgrade statistics ----
+# Sends one report to telemetry.aurorasilicon.org/api/report if the owner
+# opts in (interactively, or via --share-stats). Off by default, never blocks
+# or fails the upgrade, and never sends free text, names, serials, paths or logs.
+
+stats_valid_uuid() {
+    printf '%s\n' "${1:-}" |
+        grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+}
+
+stats_generate_uuid() {
+    id=
+    if [ -r "$UUID_FILE" ]; then
+        id=$(tr -d '\0\r\n ' <"$UUID_FILE" 2>/dev/null | tr 'A-Z' 'a-z' || true)
+    fi
+    if ! stats_valid_uuid "$id" && command -v uuidgen >/dev/null 2>&1; then
+        id=$(uuidgen -r 2>/dev/null | tr -d '\r\n ' | tr 'A-Z' 'a-z' || true)
+    fi
+    if ! stats_valid_uuid "$id" && command -v python3 >/dev/null 2>&1; then
+        id=$(python3 -c 'import uuid; print(uuid.uuid4())' 2>/dev/null | tr -d '\r\n ' || true)
+    fi
+    if ! stats_valid_uuid "$id" && [ -r /dev/urandom ]; then
+        id=$(od -An -tx1 -N16 /dev/urandom 2>/dev/null | tr -d ' \n' | awk '
+            length($0) == 32 {
+                s = tolower($0)
+                v = substr(s, 17, 1)
+                var = (index("0123456789abcdef", v) - 1) % 4
+                vh = substr("89ab", var + 1, 1)
+                printf "%s-%s-4%s-%s%s-%s\n",
+                    substr(s, 1, 8), substr(s, 9, 4), substr(s, 14, 3),
+                    vh, substr(s, 18, 3), substr(s, 21, 12)
+            }' || true)
+    fi
+    stats_valid_uuid "$id" && printf '%s' "$id"
+}
+
+stats_sanitize_source() {
+    case ${1:-} in
+    asahi-fedora | asahi-alarm | asahi-omarchy | asahi-debian | asahi-ubuntu | asahi-nixos | \
+        gravity-fedora | gravity-alarm | gravity-debian | \
+        aurora-fedora | aurora-alarm | aurora-omarchy | aurora-debian | aurora-ubuntu | aurora-nixos)
+        printf '%s' "$1"
+        ;;
+    *) printf 'unknown' ;;
+    esac
+}
+
+stats_sanitize_target() {
+    case ${1:-} in
+    fedora | arch | omarchy | debian | ubuntu | nixos) printf '%s' "$1" ;;
+    *) printf 'unknown' ;;
+    esac
+}
+
+stats_sanitize_version() {
+    v=${1:-}
+    v=${v%%[!0-9.]*}
+    while :; do
+        case $v in *.) v=${v%.} ;; *) break ;; esac
+    done
+    if printf '%s\n' "$v" | grep -Eq '^[0-9]{1,2}(\.[0-9]{1,2})?$'; then
+        printf '%s' "$v"
+        return 0
+    fi
+    c=$(printf '%s' "${2:-}" | tr 'A-Z' 'a-z')
+    case $c in
+    rolling | bookworm | trixie | forky | duke | sid) printf '%s' "$c" ;;
+    *) printf 'unknown' ;;
+    esac
+}
+
+stats_sanitize_model() {
+    m=$(printf '%s' "${1:-}" | tr -d '\0\r\n ')
+    if printf '%s\n' "$m" | grep -Eq '^(Mac|MacBookAir|MacBookPro|Macmini|iMac)[0-9]{1,2},[0-9]{1,2}$'; then
+        printf '%s' "$m"
+        return 0
+    fi
+    if printf '%s\n' "$m" | grep -Eq '^[jk][0-9]{3}[a-z]{0,2}$'; then
+        printf '%s' "$m"
+        return 0
+    fi
+    printf 'unknown'
+}
+
+stats_detect_model() {
+    if [ -r "$DMI_PRODUCT_SKU" ]; then
+        m=$(stats_sanitize_model "$(cat "$DMI_PRODUCT_SKU" 2>/dev/null || true)")
+        if [ "$m" != unknown ]; then
+            printf '%s' "$m"
+            return 0
+        fi
+    fi
+    if [ -r "$DT_COMPAT" ]; then
+        b=$(tr '\0' '\n' <"$DT_COMPAT" 2>/dev/null |
+            sed -nE 's/^apple,([jk][0-9]{3}[a-z]{0,2})$/\1/p' | head -n 1 || true)
+        if [ -n "$b" ]; then
+            stats_sanitize_model "$b"
+            return 0
+        fi
+    fi
+    printf 'unknown'
+}
+
+stats_sanitize_fw() {
+    fw=${1:-}
+    while :; do
+        case $fw in " "* | "	"*) fw=${fw#?} ;; *) break ;; esac
+    done
+    fw=${fw%%[!0-9.]*}
+    while :; do
+        case $fw in *.) fw=${fw%.} ;; *) break ;; esac
+    done
+    if printf '%s\n' "$fw" | grep -Eq '^[0-9]{2}(\.[0-9]{1,2}){0,2}$'; then
+        printf '%s' "$fw"
+    else
+        printf 'unknown'
+    fi
+}
+
+stats_sanitize_reason() {
+    case ${1:-} in
+    not_apple_silicon | unsupported_distro | unsupported_version | missing_tool | \
+        custom_boot_pin | package_manager_locked | esp_not_mounted | disk_space | \
+        repo_unreachable | stage2_missing | grub_missing | key_download | key_mismatch | \
+        repo_config | package_upgrade | nixos_config | nixos_rebuild | initramfs | \
+        kernel_missing | boot_loader | stage2_update | stage2_verify | interrupted)
+        printf '%s' "$1"
+        ;;
+    *) printf 'other' ;;
+    esac
+}
+
+stats_detect_fields() {
+    ubuntu_like=0
+    case "${ID:-}" in ubuntu) ubuntu_like=1 ;; esac
+    case " ${ID_LIKE:-} " in *" ubuntu "*) ubuntu_like=1 ;; esac
+
+    raw_source=${SOURCE:-unknown}
+    raw_target=unknown
+    case ${DISTRO:-} in
+    fedora) raw_target=fedora ;;
+    alarm)
+        case $raw_source in
+        *omarchy*) raw_target=omarchy ;;
+        *) raw_target=arch ;;
+        esac
+        ;;
+    debian)
+        if [ "$ubuntu_like" = 1 ]; then
+            raw_target=ubuntu
+            case $raw_source in
+            asahi-debian) raw_source=asahi-ubuntu ;;
+            aurora-debian) raw_source=aurora-ubuntu ;;
+            esac
+        else
+            raw_target=debian
+        fi
+        ;;
+    nixos) raw_target=nixos ;;
+    esac
+
+    STATS_SOURCE=$(stats_sanitize_source "$raw_source")
+    STATS_TARGET=$(stats_sanitize_target "$raw_target")
+    case $STATS_TARGET in
+    arch | omarchy) STATS_SOURCE_VERSION=rolling ;;
+    *) STATS_SOURCE_VERSION=$(stats_sanitize_version "${VERSION_ID:-}" "${VERSION_CODENAME:-}") ;;
+    esac
+    STATS_MODEL=$(stats_detect_model)
+    STATS_FW_BEFORE=$(stats_sanitize_fw "${STUB_OS_FW:-}")
+}
+
+stats_build_json() {
+    res=$1
+    rsn=${2:-}
+    pretty=${3:-0}
+    if [ "$pretty" = 1 ]; then
+        printf '{\n'
+        printf '  "type": "upgrade",\n'
+        printf '  "schema": 1,\n'
+        printf '  "report_id": "%s",\n' "$STATS_REPORT_ID"
+        printf '  "source": "%s",\n' "$STATS_SOURCE"
+        printf '  "source_version": "%s",\n' "$STATS_SOURCE_VERSION"
+        printf '  "target": "%s",\n' "$STATS_TARGET"
+        printf '  "model": "%s",\n' "$STATS_MODEL"
+        printf '  "boot_firmware_before": "%s",\n' "$STATS_FW_BEFORE"
+        if [ "$res" = failed ]; then
+            printf '  "result": "failed",\n'
+            printf '  "reason": "%s"\n' "$(stats_sanitize_reason "$rsn")"
+        else
+            printf '  "result": "finished"\n'
+        fi
+        printf '}\n'
+    else
+        if [ "$res" = failed ]; then
+            printf '{"type":"upgrade","schema":1,"report_id":"%s","source":"%s","source_version":"%s","target":"%s","model":"%s","boot_firmware_before":"%s","result":"failed","reason":"%s"}' \
+                "$STATS_REPORT_ID" "$STATS_SOURCE" "$STATS_SOURCE_VERSION" "$STATS_TARGET" \
+                "$STATS_MODEL" "$STATS_FW_BEFORE" "$(stats_sanitize_reason "$rsn")"
+        else
+            printf '{"type":"upgrade","schema":1,"report_id":"%s","source":"%s","source_version":"%s","target":"%s","model":"%s","boot_firmware_before":"%s","result":"finished"}' \
+                "$STATS_REPORT_ID" "$STATS_SOURCE" "$STATS_SOURCE_VERSION" "$STATS_TARGET" \
+                "$STATS_MODEL" "$STATS_FW_BEFORE"
+        fi
+    fi
+}
+
+stats_load_state() {
+    STATS_LOADED=0
+    state_text=
+    if [ -r "$UPGRADE_STATS_STATE" ]; then
+        state_text=$(cat "$UPGRADE_STATS_STATE" 2>/dev/null || true)
+    elif [ -n "${SUDO:-}" ] && $SUDO test -r "$UPGRADE_STATS_STATE" 2>/dev/null; then
+        state_text=$($SUDO cat "$UPGRADE_STATS_STATE" 2>/dev/null || true)
+    fi
+    [ -n "$state_text" ] || return 0
+
+    s_id=
+    s_src=
+    s_ver=
+    s_tgt=
+    s_mod=
+    s_fw=
+    s_con=
+    s_sent=0
+    while IFS='=' read -r k v; do
+        case $k in
+        id) s_id=$v ;;
+        source) s_src=$v ;;
+        source_version) s_ver=$v ;;
+        target) s_tgt=$v ;;
+        model) s_mod=$v ;;
+        boot_firmware_before) s_fw=$v ;;
+        consent) s_con=$v ;;
+        sent) s_sent=$v ;;
+        esac
+    done <<EOF
+$state_text
+EOF
+    if stats_valid_uuid "$s_id"; then
+        STATS_LOADED=1
+        STATS_REPORT_ID=$s_id
+        STATS_SOURCE=$(stats_sanitize_source "$s_src")
+        STATS_SOURCE_VERSION=$(stats_sanitize_version "$s_ver" "$s_ver")
+        STATS_TARGET=$(stats_sanitize_target "$s_tgt")
+        STATS_MODEL=$(stats_sanitize_model "$s_mod")
+        STATS_FW_BEFORE=$(stats_sanitize_fw "$s_fw")
+        case $s_con in yes | no) STATS_CONSENT=$s_con ;; esac
+        case $s_sent in 1) STATS_SENT=1 ;; *) STATS_SENT=0 ;; esac
+    fi
+}
+
+stats_save_state() {
+    [ -n "$STATS_REPORT_ID" ] || return 0
+    tmp_st=$(mktemp 2>/dev/null) || return 0
+    cat <<EOF >"$tmp_st"
+id=$STATS_REPORT_ID
+source=$STATS_SOURCE
+source_version=$STATS_SOURCE_VERSION
+target=$STATS_TARGET
+model=$STATS_MODEL
+boot_firmware_before=$STATS_FW_BEFORE
+consent=${STATS_CONSENT:-no}
+sent=$STATS_SENT
+EOF
+    $SUDO mkdir -p "${UPGRADE_STATS_STATE%/*}" >/dev/null 2>&1 || true
+    $SUDO install -m 0600 "$tmp_st" "$UPGRADE_STATS_STATE" >/dev/null 2>&1 || true
+    rm -f "${tmp_st:?}" >/dev/null 2>&1 || true
+}
+
+ask_share_stats() {
+    if ! ( : <"$STATS_TTY" ) 2>/dev/null; then
+        SHARE_STATS=0
+        STATS_CONSENT=no
+        return 0
+    fi
+    cat <<EOF
+
+Share an anonymous report about this upgrade?
+It sends only your source system and version, target, Mac model, boot firmware
+version, and whether the upgrade finished or failed (with a one-word reason if
+it fails). No names, serial numbers, paths or logs are sent.
+Privacy details: $STATS_PRIVACY_URL
+EOF
+    prompt='Share anonymous upgrade statistics? [y/N/s(how)] '
+    answer=n
+    {
+        while :; do
+            printf '%s' "$prompt"
+            if ! IFS= read -r answer; then
+                echo
+                answer=n
+                break
+            fi
+            case $answer in
+            s | S | show | SHOW)
+                printf '\nEndpoint: %s\n' "$STATS_URL"
+                printf 'Report to be sent (if the upgrade fails, "result" is "failed" with one reason word):\n'
+                stats_build_json finished "" 1
+                printf '\n'
+                prompt='Share anonymous upgrade statistics? [y/N] '
+                ;;
+            *) break ;;
+            esac
+        done
+    } <"$STATS_TTY"
+    case $answer in
+    y | Y | yes | YES)
+        SHARE_STATS=1
+        STATS_CONSENT=yes
+        ;;
+    *)
+        SHARE_STATS=0
+        STATS_CONSENT=no
+        ;;
+    esac
+}
+
+prepare_upgrade_stats() {
+    stats_load_state
+    if [ "$STATS_LOADED" = 1 ] && [ "$STATS_SENT" = 1 ]; then
+        SHARE_STATS=0
+        return 0
+    fi
+    if [ "$STATS_LOADED" != 1 ]; then
+        stats_detect_fields
+        STATS_REPORT_ID=$(stats_generate_uuid || true)
+    fi
+    if ! stats_valid_uuid "$STATS_REPORT_ID"; then
+        SHARE_STATS=0
+        STATS_CONSENT=no
+        return 0
+    fi
+    if [ "$SHARE_STATS_FLAG" = 1 ]; then
+        SHARE_STATS=1
+        STATS_CONSENT=yes
+        return 0
+    fi
+    case ${STATS_CONSENT:-} in
+    yes)
+        SHARE_STATS=1
+        return 0
+        ;;
+    no)
+        SHARE_STATS=0
+        return 0
+        ;;
+    esac
+    if [ "$YES" = 1 ]; then
+        SHARE_STATS=0
+        STATS_CONSENT=no
+        return 0
+    fi
+    ask_share_stats
+}
+
+send_upgrade_report() {
+    res=$1
+    rsn=${2:-}
+    [ "$SHARE_STATS" = 1 ] && [ "$STATS_SENT" != 1 ] && [ "$UPGRADE_REPORT_DONE" != 1 ] || return 0
+    UPGRADE_REPORT_DONE=1
+    stats_valid_uuid "$STATS_REPORT_ID" || return 0
+    command -v curl >/dev/null 2>&1 || return 0
+
+    proto=
+    case $STATS_URL in
+    https://*) proto='=https' ;;
+    http://127.0.0.1:* | http://localhost:* | http://\[::1\]:*) proto='=http' ;;
+    *) return 0 ;;
+    esac
+
+    payload=$(stats_build_json "$res" "$rsn" 0)
+    code=$(curl --silent --connect-timeout 3 --max-time "$STATS_TIMEOUT" \
+        --max-redirs 0 --proto "$proto" \
+        -H 'Content-Type: application/json' \
+        -H 'User-Agent: AuroraUpgrade' \
+        -H 'Accept-Language: en' \
+        -X POST --data-binary "$payload" \
+        -o /dev/null -w '%{http_code}' "$STATS_URL" 2>/dev/null || true)
+    case $code in
+    200 | 201)
+        STATS_SENT=1
+        stats_save_state || true
+        ;;
+    esac
+    return 0
+}
+
+on_upgrade_exit() {
+    rc=$?
+    trap - EXIT INT TERM
+    if [ "$UPGRADE_REPORT_ARMED" = 1 ] && [ "$UPGRADE_FINISHED" != 1 ] && [ "$rc" -ne 0 ]; then
+        send_upgrade_report failed "${FAIL_REASON:-${UPGRADE_STEP:-other}}" || true
+    fi
+    exit "$rc"
 }
 
 finish() {
@@ -1999,10 +2450,12 @@ reboot_now() {
 main() {
     YES=0
     DRY_RUN=0
+    SHARE_STATS_FLAG=0
     while [ $# -gt 0 ]; do
         case $1 in
         -y | --yes) YES=1 ;;
         -n | --dry-run) DRY_RUN=1 ;;
+        --share-stats) SHARE_STATS_FLAG=1 ;;
         --flake)
             shift
             [ $# -gt 0 ] || die "--flake requires a DIR[#HOST] argument"
@@ -2031,10 +2484,16 @@ main() {
     fi
 
     confirm
+    prepare_upgrade_stats
     # sh reads this script from a pipe; keep child processes off it.
     exec </dev/null
+    UPGRADE_REPORT_ARMED=1
+    trap 'FAIL_REASON=interrupted; exit 130' INT
+    trap 'FAIL_REASON=interrupted; exit 143' TERM
+    trap on_upgrade_exit EXIT
     back_up_stage2
     record_upgrade_origin
+    stats_save_state || true
     case $DISTRO in
     alarm)
         back_up_grub
@@ -2063,6 +2522,8 @@ main() {
         ;;
     esac
     finish
+    UPGRADE_FINISHED=1
+    send_upgrade_report finished "" || true
     reboot_now
 }
 
