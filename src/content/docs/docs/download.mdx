@@ -3,7 +3,7 @@ title: Download
 description: Download Omarchy Mac or the Aurora Linux installer for Apple Silicon Macs.
 ---
 
-import { LinkButton } from '@astrojs/starlight/components';
+import { Code, LinkButton } from '@astrojs/starlight/components';
 import { auroraInstallerUrl, downloadsAvailable, omarchyUrl } from '../../../config';
 
 Check your Mac in [device support](/devices/) before installing. Support differs by model.
@@ -23,6 +23,15 @@ To install Aurora, your Mac needs macOS 27.2 or later. The installer app also op
 The [device page](/devices/) shows what works on each Mac.
 
 {downloadsAvailable ? <LinkButton href={auroraInstallerUrl} icon="external" variant="secondary">Download Aurora Linux</LinkButton> : <button class="download-unavailable" type="button" disabled>Coming soon</button>}
+
+{downloadsAvailable && (
+  <>
+    <p>To open the same app in Terminal, run this command. It verifies the download and removes the disk image when you quit.</p>
+    <Code lang="sh" code="curl -qfsS --proto '=https' https://aurorasilicon.org/install.sh | sh" />
+    <p>Beta is the default. For Stable, replace <code>| sh</code> with <code>| sh -s -- stable</code>. Stable may have no releases yet. <a href="/install.sh">Read the script</a>.</p>
+    <p>In Recovery, choose Utilities → Terminal. The installer checks this Mac’s system firmware separately from the version of Recovery you opened. You can explore the app there, but installation still requires macOS. If the download fails, check your connection and the date. Keep macOS on the disk.</p>
+  </>
+)}
 
 ## Coming from Asahi or Gravity Linux?
 
