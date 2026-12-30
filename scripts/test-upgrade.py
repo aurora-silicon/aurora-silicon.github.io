@@ -214,7 +214,7 @@ class SwitchPackages(unittest.TestCase):
 
     def test_rest_of_the_system_is_upgraded_afterwards(self):
         commands = switch(['fex-emu', 'asahi-repos'])
-        self.assertEqual(commands[-2:], ['-y remove asahi-repos', '-y upgrade'])
+        self.assertEqual(commands[-2:], ['-y remove asahi-repos', '-y --allow-vendor-change upgrade'])
 
     def test_prior_asahi_kernel_is_marked_user_installed(self):
         commands = switch(['kernel-16k', 'kernel-16k-core', 'asahi-repos'])
@@ -2256,7 +2256,7 @@ fi
                 self.assertNotIn('kernel-16k', removed)
                 self.assertFalse(any(line.startswith('-y --refresh install') for line in log), log)
                 self.assertIn('-y remove asahi-repos', log)
-                self.assertEqual(log[-1], '-y upgrade')
+                self.assertEqual(log[-1], '-y --allow-vendor-change upgrade')
 
     def test_aurora_fedora_rerun_keeps_the_plain_install(self):
         log = switch(['aurora-release', 'aurora-repos', 'kernel-aurora'], 'aurora-fedora')
@@ -2301,6 +2301,69 @@ fi
                 self.assertEqual(new, text)
                 self.assertIsNone(backup)
         self.assertEqual(self.run_default_kernel_type(None), (None, None))
+
+
+class PackageParityAndVersionBanner(unittest.TestCase):
+    def test_alarm_and_debian_lists_include_lzfse_and_image_packages(self):
+        r = subprocess.run(
+            ['/bin/sh', '-c', script_body() + '\nprintf "ALARM=%s\\nDEBIAN=%s\\n" "$ALARM_PACKAGES" "$DEBIAN_PACKAGES"'],
+            capture_output=True, text=True, check=True,
+        )
+        alarm = r.stdout.split('ALARM=', 1)[1].split('\nDEBIAN=', 1)[0].split()
+        debian = r.stdout.split('\nDEBIAN=', 1)[1].split()
+        self.assertIn('lzfse', alarm)
+        self.assertIn('bolt', alarm)
+        self.assertIn('lzfse', debian)
+        self.assertIn('tiny-dfr', debian)
+
+    def test_alarm_desktop_adds_camera_denoise_framing_and_minimal_skips_it(self):
+        for installed, expect in ((['kwin'], True), (['gnome-shell'], True), ([], False)):
+            with self.subTest(installed=installed), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                bin_dir = tmp / 'bin'
+                bin_dir.mkdir()
+                log_file = tmp / 'pacman.log'
+                installed_list = ' '.join(installed)
+                write_exec(bin_dir / 'pacman', f'''
+case "$1" in
+  -Q)
+    for p in {installed_list}; do [ "$2" = "$p" ] && exit 0; done
+    exit 1
+    ;;
+  -Qlq|-Sl) exit 0 ;;
+  *) echo "$*" >> "{log_file}"; exit 0 ;;
+esac
+''')
+                write_exec(bin_dir / 'grep', 'exit 1\n')
+                write_exec(bin_dir / 'sed', 'exec /usr/bin/sed "$@"\n')
+                write_exec(bin_dir / 'test', 'exit 1\n')
+                env = {'PATH': str(bin_dir)}
+                r = subprocess.run(
+                    ['/bin/sh', '-c', script_body() + '\nSUDO=\nSOURCE=asahi-alarm\nPACMAN_CONF=/dev/null\nswitch_alarm_packages >/dev/null\n'],
+                    env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(r.returncode, 0, r.stderr)
+                log = log_file.read_text()
+                self.assertIn(' lzfse ', f' {log} ')
+                if expect:
+                    self.assertIn('aurora-camera-denoise-framing', log)
+                else:
+                    self.assertNotIn('aurora-camera-denoise-framing', log)
+
+    def test_main_prints_version_line_at_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            script = tmp / 'upgrade.sh'
+            text = SCRIPT.read_text()
+            self.assertIn('SCRIPT_VERSION="unreleased"', text)
+            script.write_text(text.replace('SCRIPT_VERSION="unreleased"', 'SCRIPT_VERSION="2026-12-30 abc1234"', 1))
+            r = subprocess.run(
+                ['/bin/sh', str(script), '--dry-run'],
+                env={'PATH': '/usr/bin:/bin'},
+                capture_output=True, text=True,
+            )
+            first_line = r.stdout.splitlines()[0] if r.stdout else ''
+            self.assertEqual(first_line, 'Aurora Linux upgrader (2026-12-30 abc1234)')
 
 
 if __name__ == '__main__':
