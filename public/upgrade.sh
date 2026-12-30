@@ -527,10 +527,19 @@ detect_stub_handoff() {
         STUB_NEXT_CMD=
         return 0
     elif [ "$os_cmp" -eq 1 ]; then
-        # The packaged aurora-stub can't move this firmware forward yet. Aurora
-        # runs on it, so there is nothing for the user to do.
-        STUB_OFFER=keep
-        STUB_NEXT_CMD=
+        # aurora-stub refuses on these two for now (MacBook Pro M2 Max: see
+        # held-models.json in aurora-distributions), so don't offer it there.
+        case $(tr '\0' ' ' <"$DT_COMPAT" 2>/dev/null) in
+        *apple,j414c\ * | *apple,j416c\ *)
+            STUB_OFFER=keep
+            STUB_NEXT_CMD=
+            return 0
+            ;;
+        esac
+        # Aurora runs on this firmware, so the upgrade is an offer. It needs
+        # Aurora's kernel, so it comes after the restart.
+        STUB_OFFER=upgrade-stub
+        STUB_NEXT_CMD="sudo aurora-stub upgrade-stub"
         return 0
     fi
 
@@ -571,6 +580,15 @@ print_stub_handoff() {
         cat <<EOF
 Your Mac's boot firmware stays on macOS $STUB_OS_FW for now. Aurora runs on it, and
 there is nothing you need to do.
+
+EOF
+        ;;
+    upgrade-stub)
+        cat <<EOF
+Your Mac's boot firmware stays on macOS $STUB_OS_FW for now, and Aurora runs on it.
+You can move it to $OFFER_TARGET_FW later, for deep sleep. After the restart, run:
+  $STUB_NEXT_CMD
+It keeps your files and needs one visit to Recovery and your macOS password.
 
 EOF
         ;;
@@ -982,6 +1000,8 @@ dry_run_summary() {
         "$BOOT_CHAIN" "${STUB_OS_FW:-unknown}" "${STUB_S1:-unknown}" "${STUB_S2:-unknown}"
     if [ "$STUB_OFFER" = keep ]; then
         printf '[2/4] Boot stub: stays on macOS %s, nothing to do\n' "$STUB_OS_FW"
+    elif [ "$STUB_OFFER" = upgrade-stub ]; then
+        printf '[2/4] Boot stub: stays on macOS %s, can be upgraded after the restart\n' "$STUB_OS_FW"
     else
         printf '[2/4] Boot stub / Aura offer: %s\n' "${STUB_NEXT_CMD:-none needed (current or unavailable)}"
     fi
