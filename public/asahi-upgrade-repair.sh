@@ -106,7 +106,9 @@ unmarked_kernels() {
 }
 
 aurora_kernels() {
-    rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-aurora-core | sort -V
+    # Named after the files, not the package: since 7.4 the two differ.
+    rpm -ql kernel-aurora-core 2>/dev/null |
+        sed -n 's#^/usr/lib/modules/\([^/]*\)/vmlinuz$#\1#p' | sort -V
 }
 
 # The entries folder may be readable by root only, so glob as root.

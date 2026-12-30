@@ -97,7 +97,7 @@ class RepairScriptTests(unittest.TestCase):
             self.assertIn('aurora/boot.bin', r.stderr)
             self.assertIn('m1n1/boot.bin', r.stderr)
 
-    def _run_check_boot_chain(self, updaters):
+    def _run_check_boot_chain(self, updaters, krel='7.3.0-1.aurora.fc45.aarch64', nevra=None):
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
             bindir = root / 'bin'
@@ -105,13 +105,13 @@ class RepairScriptTests(unittest.TestCase):
             boot = root / 'boot'
             entries = boot / 'loader' / 'entries'
             entries.mkdir(parents=True)
-            krel = '7.3.0-1.aurora.fc45.aarch64'
             (boot / f'vmlinuz-{krel}').write_bytes(b'kernel')
             (boot / f'initramfs-{krel}.img').write_bytes(b'initrd')
             (entries / f'aurora-{krel}.conf').write_text(f'version {krel}\n')
             log = root / 'ran.log'
             for name, body in {
-                'rpm': f'echo {krel}\n',
+                # -ql lists the package's files; any other query prints its name.
+                'rpm': f'case $1 in -ql) echo /usr/lib/modules/{krel}/vmlinuz ;; *) echo {nevra or krel} ;; esac\n',
                 'grubby': f'echo /boot/vmlinuz-{krel}\n',
             }.items():
                 p = bindir / name
@@ -124,7 +124,7 @@ class RepairScriptTests(unittest.TestCase):
             # Link only the required POSIX tools into bindir so host update-aura/update-m1n1
             # on an Aurora system can never leak into PATH.
             import shutil
-            for util in ('sh', 'date', 'grep', 'sort', 'tail', 'test'):
+            for util in ('sh', 'date', 'grep', 'sed', 'sort', 'tail', 'test'):
                 src = shutil.which(util)
                 if src:
                     (bindir / util).symlink_to(src)
@@ -145,6 +145,11 @@ class RepairScriptTests(unittest.TestCase):
         r, ran = self._run_check_boot_chain(['update-m1n1'])
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(ran, ['update-m1n1'])
+
+    def test_kernel_named_differently_from_its_package(self):
+        r, _ = self._run_check_boot_chain(
+            ['update-aura'], krel='7.4.0-aurora2', nevra='7.4.0-aurora2.1.fc45.aarch64')
+        self.assertEqual(r.returncode, 0, r.stderr)
 
 
 if __name__ == '__main__':

@@ -527,9 +527,9 @@ detect_stub_handoff() {
         STUB_NEXT_CMD=
         return 0
     elif [ "$os_cmp" -eq 1 ]; then
-        # aurora-stub refuses to upgrade a stub in place on every Mac until that
-        # Mac has been tested, so don't send anyone to that command.
-        STUB_OFFER=new-install
+        # The packaged aurora-stub can't move this firmware forward yet. Aurora
+        # runs on it, so there is nothing for the user to do.
+        STUB_OFFER=keep
         STUB_NEXT_CMD=
         return 0
     fi
@@ -567,23 +567,12 @@ detect_stub_handoff() {
 print_stub_handoff() {
     detect_stub_handoff
     case $STUB_OFFER in
-    new-install)
+    keep)
         cat <<EOF
-This install starts with macOS $STUB_OS_FW boot firmware. Upgrading that to $OFFER_TARGET_FW in
-place isn't available yet, so it stays as it is.
-To get $OFFER_TARGET_FW, make a new install next to this one: open the Aurora Installer in
-macOS and choose free space. This install is kept, and you can select either one
-at startup. Your files aren't copied to the new install.
+Your Mac's boot firmware stays on macOS $STUB_OS_FW for now. Aurora runs on it, and
+there is nothing you need to do.
+
 EOF
-        sys_cmp=2
-        if [ -n "$STUB_SYS_FW" ]; then
-            sys_cmp=0
-            fw_cmp "$STUB_SYS_FW" "$OFFER_TARGET_FW" || sys_cmp=$?
-        fi
-        if [ "$sys_cmp" -eq 1 ]; then
-            echo "Update macOS to $OFFER_TARGET_FW or newer first (system firmware is $STUB_SYS_FW)."
-        fi
-        printf '%s\n\n' "Installer: https://aurorasilicon.org/docs/download/"
         ;;
     upgrade-aura)
         cat <<EOF
@@ -902,6 +891,7 @@ check_system() {
 }
 
 confirm() {
+    say "This upgrades your system to Aurora now. Your files and settings stay."
     say "[1/4] Detected: $SOURCE (${PRETTY_NAME:-${ID:-unknown}}, boot chain: $BOOT_CHAIN)"
     say "[2/4] Boot stub and Aura check"
     if [ "$STUB_OFFER" = none ]; then
@@ -909,7 +899,7 @@ confirm() {
     elif [ "$STUB_OFFER" = unknown ]; then
         echo "Boot stub firmware properties not present in $DT_CHOSEN."
     else
-        print_stub_handoff
+        echo "Boot stub: macOS $STUB_OS_FW. This upgrade doesn't change it."
     fi
 
     case $DISTRO in
@@ -972,8 +962,9 @@ graphics libraries, so applications started before the reboot may fail to
 open or draw wrongly.
 
 EOF
+    print_stub_handoff
     [ "$YES" = 1 ] && return
-    printf 'Continue? [y/N] '
+    printf 'Upgrade to Aurora now? [y/N] '
     { read -r answer </dev/tty; } 2>/dev/null || {
         echo
         die "no terminal to confirm on; pass --yes to continue without one"
@@ -989,8 +980,8 @@ dry_run_summary() {
     printf '[1/4] Source install: %s (%s)\n' "$SOURCE" "${PRETTY_NAME:-${ID:-unknown}}"
     printf '      Boot chain: %s (stub=%s, Stage 1=%s, Stage 2=%s)\n' \
         "$BOOT_CHAIN" "${STUB_OS_FW:-unknown}" "${STUB_S1:-unknown}" "${STUB_S2:-unknown}"
-    if [ "$STUB_OFFER" = new-install ]; then
-        printf '[2/4] Boot stub / Aura offer: boot stub stays on macOS %s (see below)\n' "$STUB_OS_FW"
+    if [ "$STUB_OFFER" = keep ]; then
+        printf '[2/4] Boot stub: stays on macOS %s, nothing to do\n' "$STUB_OS_FW"
     else
         printf '[2/4] Boot stub / Aura offer: %s\n' "${STUB_NEXT_CMD:-none needed (current or unavailable)}"
     fi
@@ -1503,7 +1494,7 @@ switch_debian_packages() {
 
     # Keep prior kernels installed for GRUB recovery.
     prior_debs=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*' 2>/dev/null |
-        awk -F'\t' '$1 == "install ok installed" && $2 !~ /^linux-image-(.*-)?aurora$/ { print $2 }' | tr '\n' ' ')
+        awk -F'\t' '$1 == "install ok installed" && $2 !~ /^linux-image-(.*-)?aurora[0-9]*$/ { print $2 }' | tr '\n' ' ')
     if [ -n "$prior_debs" ] && command -v apt-mark >/dev/null 2>&1; then
         # shellcheck disable=SC2086
         $SUDO apt-mark manual $prior_debs
@@ -1761,7 +1752,11 @@ set_fedora_default_kernel_type() {
 check_boot_chain() {
     say "Checking the boot chain"
     set_fedora_default_kernel_type
-    kernel=$(rpm -q kernel-aurora-core --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' | sort -V | tail -n 1)
+    # The kernel's name comes from its files: from 7.4 on it is no longer the
+    # package's version, release and architecture.
+    kernel=$(rpm -ql kernel-aurora-core 2>/dev/null |
+        sed -n 's#^/usr/lib/modules/\([^/]*\)/vmlinuz$#\1#p' | sort -V | tail -n 1)
+    [ -n "$kernel" ] || die "no installed kernel found in kernel-aurora-core"
     $SUDO dracut -f --no-hostonly --kver "$kernel"
     $SUDO test -s "$BOOT/vmlinuz-$kernel" || die "$BOOT/vmlinuz-$kernel is missing"
     $SUDO test -s "$BOOT/initramfs-$kernel.img" || die "$BOOT/initramfs-$kernel.img is missing"
@@ -1875,9 +1870,11 @@ alarm_boot_loader() {
 
 check_debian_boot_chain() {
     say "Checking the boot chain"
-    kernel=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*-aurora' 2>/dev/null |
-        awk -F'\t' '$1 == "install ok installed" { sub(/^linux-image-/, "", $2); print $2 }' | sort -V | tail -n 1)
-    [ -n "$kernel" ] || die "installed linux-image-*-aurora package not found"
+    # linux-image-7.3.0-10-aurora, and linux-image-7.4.0-aurora2 from 7.4 on.
+    kernel=$(dpkg-query -W -f '${Status}\t${Package}\n' 'linux-image-*' 2>/dev/null |
+        awk -F'\t' '$1 == "install ok installed" && $2 ~ /^linux-image-[0-9].*-aurora[0-9]*$/ {
+            sub(/^linux-image-/, "", $2); print $2 }' | sort -V | tail -n 1)
+    [ -n "$kernel" ] || die "installed Aurora linux-image package not found"
     if command -v dracut >/dev/null 2>&1; then
         $SUDO dracut --force --no-hostonly "$BOOT/initrd.img-$kernel" "$kernel"
     elif command -v update-initramfs >/dev/null 2>&1; then
