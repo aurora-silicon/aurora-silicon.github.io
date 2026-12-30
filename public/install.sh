@@ -15,9 +15,9 @@ main() {
 	set -eu
 
 	name="Aurora Installer"
-	version="0.2.0-beta.4.1"
+	version="0.2.0-beta.4.1.1"
 	file="Aurora-Installer-0.2.0.dmg"
-	sha="779f7b70425622aa6b0bb738fb2a32bef5fc92c7b797439105b151bbaafd4f0e"
+	sha="64a5a42510a5b207b49590d77036a14e905d2b0f87ac95f8e2a6ad685064a377"
 	team="B55DTZ6VSU"
 	url="https://github.com/aurora-silicon/aurora-installer/releases/download/v$version/$file"
 
