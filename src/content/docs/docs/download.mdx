@@ -47,6 +47,6 @@ Your Mac's boot firmware (for example macOS 13.5 on an Asahi install) stays as i
 1. In Aurora, plug in the charger and run `sudo aurora-stub upgrade-stub`. It asks for your macOS password. macOS must still be installed and updated to 27.2 or newer.
 2. When it says `READY FOR RECOVERY`, let it shut down. Hold the power button until the startup options load, select your Linux, and enter your macOS password when asked.
 
-Until it says `READY FOR RECOVERY` you can cancel with `sudo aurora-stub upgrade-stub --rollback --commit`. After that there is no way back to the old boot firmware. To look first without changing anything, add `--dry-run`.
+Until it says `READY FOR RECOVERY` you can cancel with `sudo aurora-stub upgrade-stub --rollback --commit`. After that there is no way back to the old boot firmware. The upgrade signs the boot policies of every system on your Mac again, macOS included. If nothing starts any more, [revive the Mac](https://support.apple.com/108900) from a second one. To look first without changing anything, add `--dry-run`.
 
 [Read the script](/upgrade.sh) before you run it.

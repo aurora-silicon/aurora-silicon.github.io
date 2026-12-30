@@ -588,7 +588,8 @@ EOF
 Your Mac's boot firmware stays on macOS $STUB_OS_FW for now, and Aurora runs on it.
 You can move it to $OFFER_TARGET_FW later, for deep sleep. After the restart, run:
   $STUB_NEXT_CMD
-It keeps your files and needs one visit to Recovery and your macOS password.
+It keeps your files and needs one visit to Recovery and your macOS password. It also
+signs the boot policies of every system on this Mac again, macOS included.
 
 EOF
         ;;
