@@ -39,6 +39,7 @@ On Linux ARM64 with a page size above 4 KB (including Apple Silicon’s 16 KB ke
 - `src/lib/hv-derive.mjs`: derives per-device feature status, `hardware-validation` board/feature anchors, and receipt links from `hardware-validation` at build time (exposed to Astro via `virtual:support-data` and `virtual:feature-reports`).
 - `scripts/fetch-hv.mjs`: fetches live `hardware-validation` `data/status.json` into `.cache/` before `astro build`, falling back safely to `src/data/hv-status-snapshot.json`.
 - `scripts/parity-check.mjs`: diffs hand-edited support data against `hardware-validation`-derived status.
+- `src/pages/stats.astro`, `src/components/InstallCounter.astro`, `src/lib/install-stats.mjs`: install statistics, loaded in the browser from the public totals of [`aurora-silicon/telemetry`](https://github.com/aurora-silicon/telemetry). If the service is down, the home page counter stays hidden and `/stats/` says so. `src/data/mac-models.json` names model identifiers.
 - `src/lib/support.ts`: shared status labels, history lookup, and summaries used by the homepage and device page.
 - `src/components/FeaturedDevice.astro`: a monochrome Neo feature summary with links to individual feature notes.
 - `src/config.ts`: GitHub, X, Discord, and Omarchy Mac links.
@@ -75,15 +76,15 @@ Starlight edit links target `main`.
 
 ## Typography, blog, and imagery
 
-Shared typography uses the macOS system face on Macs and self-hosted Geist elsewhere, including buttons and documentation. Blog posts are Markdown in `src/content/blog/`, with title, description, and date frontmatter.
+Shared typography uses the macOS system face on Macs and self-hosted Geist elsewhere, including buttons and documentation. Blog posts are Markdown in `src/content/blog/`, with title, description, and date frontmatter, plus optional `authors` and `draft` fields. Setting `draft: true` omits an unpublished post from the home page, `/blog/` index and post routes, and the `/rss.xml` and `/atom.xml` feeds.
 
 The Omarchy desktop screenshot is the current official Vantablack theme preview, retrieved October 19, 2026 from `https://raw.githubusercontent.com/omacom/omarchy/quattro/themes/vantablack/preview.png`, resized to WebP for the site. Source: [Omarchy](https://github.com/omacom/omarchy), MIT license. It illustrates the Omarchy desktop, rather than a verified Aurora Mac build.
 
-The blog infrastructure is ready for future posts. The homepage keeps a pure black or white base, with a faint monochrome dot pattern in the hero, restrained button elevation, and rounded screenshot corners with a slight shadow in light mode.
+The first blog entry is imported from the supplied `neo_release.md`, with its referenced media copied to `public/blog/macbook-neo/`. It replaces the Hello world placeholder; the old URL redirects to the Neo article. Preserve the supplied prose, credits, and footnotes when updating it. The homepage keeps a pure black or white base, with a faint monochrome dot pattern in the hero, restrained button elevation, and rounded screenshot corners with a slight shadow in light mode.
 
 ## Alternate website import
 
-Reviewed both `aurora-site-source.zip` and `aurora-site-built.zip` from Downloads. Carried over the latest-device summary, Linux device catalog/status data, profile-specific feature grouping, feature icon concept, and attribution notices. The pure black/white theme, current layout, Linux-only scope, blog, policy text, and Omarchy screenshot remain in place. Source snapshot provenance is recorded in `support.json`; the supplied file did not provide test dates for the current status entries.
+Reviewed both `aurora-site-source.zip` and `aurora-site-built.zip` from Downloads. Carried over the latest-device summary, Linux device catalog/status data, profile-specific feature grouping, feature icon concept, and attribution notices. The pure black/white theme, current layout, Linux-only scope, blog, policy text, and Omarchy screenshot remain in place. `support.json` started as the archive’s `_data/support.yml`, imported on October 19, 2026, which had no test dates.
 
 M1/M2 Thunderbolt/USB4, USB-C display output, VRR, Touch ID where fitted, and Secure Enclave statuses include the project owner’s confirmation. These corrections are recorded in `support.json`; other per-device states and earlier dated observations remain separate.
 

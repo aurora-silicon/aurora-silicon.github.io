@@ -23,7 +23,6 @@ test('validateHvStatus accepts valid schema and rejects malformed payloads', () 
 
 test('deriveSupport maps states, resolves evidence links, and preserves site-owned fields', () => {
   const baseSupport = {
-    source: { note: 'base' },
     series: ['A18 Pro', 'M4'],
     profiles: {
       laptop: [

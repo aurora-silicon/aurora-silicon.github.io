@@ -63,6 +63,9 @@ pget() { plutil -extract "$2" raw -o - "$1" 2>/dev/null; }
 newest() {
     awk '
     function older(a, b,   x, y, n, m, i) {
+        # aurora10 is newer than aurora9: compare the number on its own.
+        gsub(/[A-Za-z]+/, ".&.", a)
+        gsub(/[A-Za-z]+/, ".&.", b)
         n = split(a, x, /[^0-9A-Za-z]+/)
         m = split(b, y, /[^0-9A-Za-z]+/)
         for (i = 1; i <= n && i <= m; i++) {
@@ -306,9 +309,10 @@ choose_fedora() {
 }
 
 # Prints "V-R file" for each kernel in a release's SHA256SUMS, for example
-# "7.3.0-20 7.3.0-20.fc44.aurora.aarch64.rpm".
+# "7.3.0-20 7.3.0-20.fc44.aurora.aarch64.rpm", and from 7.4 on
+# "7.4.0-aurora2.1 7.4.0-aurora2.1.fc45.aarch64.rpm".
 kernels() {
-    sed -n "s/^[0-9a-f]\{64\}  kernel-aurora-core-\(\([^-]*\)-\([0-9][^-]*\)\.fc${FEDORA}[^-]*\.aarch64\.rpm\)\$/\2-\3 \1/p" "$1"
+    sed -n "s/^[0-9a-f]\{64\}  kernel-aurora-core-\(\([0-9][^-]*\)-\([^-]*\)\.fc${FEDORA}[^-]*\.aarch64\.rpm\)\$/\2-\3 \1/p" "$1"
 }
 
 fetch_sums() { curl -fsSL --retry 3 -o "$TMP/release.sums" "$RELEASES/$1/SHA256SUMS"; }
@@ -674,7 +678,10 @@ verify() {
             die "$rpm isn't signed with Aurora's key"
     done
     # GitHub renames ~ in file names, so the release comes from the package.
-    KREL=$(rpm -qp --qf '%{VERSION}-%{RELEASE}.%{ARCH}' "$CORE_RPM")
+    PACKAGE=$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' "$CORE_RPM")
+    # From 7.4 on the kernel is no longer named after its package's version.
+    KREL=$(rpm -qpl "$CORE_RPM" | sed -n 's#^/usr/lib/modules/\([^/]*\)/vmlinuz$#\1#p')
+    [ -n "$KREL" ] || die "$CORE_RPM has no kernel"
 }
 
 # Succeeds if package file $1 isn't installed, or is newer than what is.
@@ -739,7 +746,7 @@ install_kernel() {
     # shellcheck disable=SC2086
     dnf -y --disablerepo='*' --setopt=localpkg_gpgcheck=1 install $INSTALL && return
     # A failed scriptlet fails the transaction but leaves the kernel installed.
-    rpm -q --quiet "kernel-aurora-core-$KREL" || die "dnf couldn't install kernel $KREL"
+    rpm -q --quiet "$PACKAGE" || die "dnf couldn't install kernel $KREL"
     echo "dnf reported an error after installing the kernel; checking the boot chain."
 }
 
@@ -1294,7 +1301,7 @@ main() {
         shift
     done
     case $VERSION in
-    '' | [0-9]*-[0-9]*) ;;
+    '' | [0-9]*-[0-9]* | [0-9]*-aurora[0-9]*) ;;
     *) die "--version takes a kernel version and release, for example $WIFI_FIX (Arch Linux ARM: $ALARM_WIFI_FIX)" ;;
     esac
     if [ -n "$FEDORA" ]; then

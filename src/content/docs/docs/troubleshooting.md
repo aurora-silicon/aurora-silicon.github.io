@@ -1,9 +1,40 @@
 ---
 title: Troubleshooting
-description: Known Aurora Beta 1 problems, what you may notice, and what to do about them.
+description: Known Aurora Beta 4 problems, what you may notice, and what to do about them.
 ---
 
-These are known problems in Aurora Beta 1, with a workaround for each. The release notes list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
+These are known problems in Aurora Beta 4, with a workaround for each. The [Beta 4 release notes](https://github.com/aurora-silicon/aurora-installer/releases/tag/v0.2.0-beta.4) list every known issue. Check the [hardware validation board](https://github.com/aurora-silicon/hardware-validation) for your Mac's current status before you report a new problem.
+
+## MacBook Neo: updating macOS and Wi-Fi during downloads
+
+**Affected:** MacBook Neo (J700), all distributions.
+
+**What you may notice:**
+
+- An older Aurora installation on some MacBook Neo units can stop at the Aurora logo after a macOS update. New installations from the Aurora installer use the fixed images again (with software video encoding on affected units for now). Omarchy images from omarchy.org do not have this fix yet, so MacBook Neo owners should wait before installing Omarchy from omarchy.org.
+- Wi-Fi can disconnect during large downloads. The system update of 27 December repairs this for Fedora 45, Arch Linux ARM, Debian, Ubuntu and NixOS. The installation images still have the old driver.
+
+**What to do:**
+
+- If Aurora already runs on your MacBook Neo, install all Aurora updates and restart **before** updating macOS.
+- If an earlier installation stopped at the Aurora logo, hold the power button until the Mac turns off, hold it again until the startup options appear, choose macOS, and install with the current installer (`v0.2.0-beta.4.1`).
+- After a new installation, install all updates first and restart; until then, a USB-C network adapter or a phone connected by USB helps if Wi-Fi drops during downloads.
+
+## External drives on a USB-C dock or hub
+
+**Affected:** All Macs with a drive connected through a USB-C dock or hub.
+
+**What you may notice:** after waking from sleep, replugging, or unplugging or turning off a monitor on the dock, a drive on the dock may disconnect once more after a few seconds. This was found in the driver code; no data loss has been reported.
+
+**What to do:** with a drive on a dock, eject it before you put the Mac to sleep or unplug the screen, until the fix is out.
+
+## Recovery user missing after choosing Startup Disk
+
+**Affected:** Installations where Aurora was chosen in macOS Startup Disk and the Mac restarted before the installer's last step in Recovery was finished.
+
+**What you may notice:** macOS Recovery may not list your Aurora account, or may ask to activate the Mac. Aurora itself still starts.
+
+**What to do:** Keep macOS on the disk. The next installer version is planned to finish setting up the recovery user from macOS, without needing to return to Recovery.
 
 ## The Mac starts the wrong installation or seems stuck at startup
 
@@ -27,33 +58,17 @@ These are known problems in Aurora Beta 1, with a workaround for each. The relea
 
 **Tracker:** [debian-aurora#247](https://github.com/aurora-silicon/debian-aurora/issues/247) (startup disk falls through to another installation)
 
-## MacBook Neo: stops charging after a dock is plugged back in
+## MacBook Neo: does not charge from a monitor or dock
 
-**Affected:** MacBook Neo (J700) with a USB-C dock or charger that supplies 15 V, such as a 35 W dock.
+**Affected:** MacBook Neo (J700) with a USB-C monitor or dock that can also supply power.
 
-**What you may notice:** the Mac charges while it starts up with the dock attached. After you unplug the dock and plug it back in, the battery no longer charges and slowly runs down, although the dock is connected.
+**What you may notice:** the battery shows "Not charging" and slowly runs down, although the monitor or dock is connected. This can happen after you plug it back in, and sometimes after a start. The Mac may then also ignore a charger in the other port.
 
-**What to do:** restart the Mac with the dock attached, which restores charging. Or charge from a plain USB-C charger instead: a 27 W (9 V) charger on its own charged normally in our tests. Check that the battery shows "Charging".
+**What to do:** unplug the monitor or dock and use the charger alone. Check that the battery shows "Charging". If you only have the monitor, shut the Mac down and start it again. That works more often than a restart.
+
+macOS also failed to charge from the monitor we tested.
 
 **Tracker:** [linux#7091](https://github.com/aurora-silicon/linux/issues/7091)
-
-## Debian: "Disk Capacity: Unknown" in GNOME Settings
-
-**Affected:** Debian installations with GNOME. Other distributions are not affected.
-
-**What you may notice:** the About page in GNOME Settings shows "Disk Capacity: Unknown".
-
-**Why:** the UDisks version in the Debian images reports the size of the Mac's internal SSD as 0. Only the displayed value is wrong: the disk and your files are fine.
-
-**What to do:** nothing is needed. The fix is a rebuilt `udisks2` package (`2.11.2-1+aurora2`) that arrives with your normal updates once it is published. To see which version you have:
-
-```sh
-apt policy udisks2
-```
-
-Versions `2.11.2-1+aurora2` and `2.12.0` or later report the correct capacity.
-
-**Tracker:** [debian-aurora#259](https://github.com/aurora-silicon/debian-aurora/pull/259)
 
 ## External GPU: sleep and unplugging
 

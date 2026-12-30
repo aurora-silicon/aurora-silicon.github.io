@@ -3,10 +3,12 @@ import Site from '../layouts/Site.astro';
 import MacBook from '../components/MacBook.astro';
 import DownloadIcon from '../components/DownloadIcon.astro';
 import SocialIcon from '../components/SocialIcon.astro';
+import InstallCounter from '../components/InstallCounter.astro';
 import FeaturedDevice from '../components/FeaturedDevice.astro';
 import { getCollection } from 'astro:content';
 import { auroraInstallerUrl, downloadsAvailable, omarchyUrl, socialLinks } from '../config';
-const latestPost = (await getCollection('blog')).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())[0];
+import { publishedPosts } from '../lib/feed';
+const latestPost = publishedPosts(await getCollection('blog'))[0];
 ---
 <Site title="Aurora Silicon | Linux and Windows on Apple Silicon" description="Explore Linux downloads and device support for Apple Silicon Macs. Windows support is coming soon.">
   <section class="hero wrap" aria-labelledby="hero-title">
@@ -26,6 +28,7 @@ const latestPost = (await getCollection('blog')).sort((a, b) => b.data.date.valu
     </div>
     </MacBook>
   </section>
+  <InstallCounter />
   <section id="about" class="about-section wrap" aria-labelledby="about-title">
     <h2 id="about-title">About</h2>
     <div class="about-copy">
@@ -53,7 +56,7 @@ const latestPost = (await getCollection('blog')).sort((a, b) => b.data.date.valu
       <img class="installer-dark" src="/images/aurora-installer-dark.png" width="1904" height="1584" alt="Aurora Linux installer with distribution and desktop choices for a MacBook Neo" loading="lazy" decoding="async" />
       <img class="installer-light" src="/images/aurora-installer-light.png" width="1904" height="1584" alt="Aurora Linux installer with distribution and desktop choices for a MacBook Neo" loading="lazy" decoding="async" />
     </div>
-    <p>Feel right at home with the distro of your choice. While Omarchy is our flagship distribution, the installer also sets up Fedora, Arch Linux ARM, Debian and NixOS, each with KDE Plasma, GNOME or a minimal shell.</p>
+    <p>Feel right at home with the distro of your choice. While Omarchy is our flagship distribution, the installer also sets up Fedora, Arch Linux ARM, Debian and NixOS, each with KDE Plasma, GNOME or a minimal shell, and an Ubuntu-based edition with GNOME or a minimal shell.</p>
     {downloadsAvailable ? <a class="button primary aurora-linux-download" href={auroraInstallerUrl}><DownloadIcon /> Download</a> : <button class="button primary aurora-linux-download" type="button" disabled><DownloadIcon /> Coming soon</button>}
   </section>
 

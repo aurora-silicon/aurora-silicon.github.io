@@ -387,6 +387,47 @@ class SwitchPackages(unittest.TestCase):
                 self.assertEqual(out, f'{esp}/m1n1/boot.bin|{esp}/m1n1/boot.bin')
 
 
+class RescueKernelNames(unittest.TestCase):
+    """rescue.sh finds Aurora's Fedora kernel under its 7.3 and its 7.4 name."""
+
+    SCRIPT = (ROOT / 'public' / 'rescue.sh').read_text()
+
+    def newest(self, *packages):
+        with tempfile.TemporaryDirectory() as tmp:
+            sums = pathlib.Path(tmp) / 'sums'
+            sums.write_text(''.join(f'{"0" * 64}  {p}\n' for p in packages))
+            start = self.SCRIPT.index('newest() {')
+            functions = self.SCRIPT[start:self.SCRIPT.index('\n}\n', start) + 3]
+            start = self.SCRIPT.index('kernels() {')
+            functions += self.SCRIPT[start:self.SCRIPT.index('\n}\n', start) + 3]
+            return subprocess.check_output(
+                ['sh', '-c', f'FEDORA=45\n{functions}kernels "{sums}" | cut -d" " -f1 | newest'], text=True).strip()
+
+    def test_newest_kernel_in_a_release(self):
+        old = 'kernel-aurora-core-7.3.0-86.fc45.aurora.aarch64.rpm'
+        others = ('kernel-aurora-core-7.9.0-aurora1.1.fc44.aarch64.rpm', 'kernel-aurora-7.9.0-aurora1.1.fc45.aarch64.rpm',
+                  'kernel-aurora-modules-extra-7.9.0-aurora1.1.fc45.aarch64.rpm')
+        shared = [f'kernel-aurora-core-7.4.0-aurora{n}.1.fc45.aarch64.rpm' for n in (9, 10)]
+        self.assertEqual(self.newest(old, *others), '7.3.0-86')
+        self.assertEqual(self.newest(*others, shared[0]), '7.4.0-aurora9.1')
+        self.assertEqual(self.newest(old, *shared), '7.4.0-aurora10.1')
+        self.assertEqual(self.newest(*reversed(shared), old), '7.4.0-aurora10.1')
+
+    def test_installer_takes_the_kernels_name_from_its_files(self):
+        start = self.SCRIPT.index('    PACKAGE=$(rpm -qp')
+        lines = self.SCRIPT[start:self.SCRIPT.index('\n}\n', start)]
+        for krel, package in (('7.3.0-86.fc45.aurora.aarch64', '7.3.0-86.fc45.aurora.aarch64'),
+                              ('7.4.0-aurora2', '7.4.0-aurora2.1.fc45.aarch64')):
+            with self.subTest(krel=krel), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                write_exec(tmp / 'rpm', f'case $1 in -qpl) printf "%s\\n" /usr/lib/modules/{krel}/config '
+                                        f'/usr/lib/modules/{krel}/vmlinuz ;; *) echo kernel-aurora-core-{package} ;; esac\n')
+                out = subprocess.check_output(
+                    ['sh', '-c', f'die() {{ exit 1; }}\nCORE_RPM=x.rpm\n{lines}\necho "$KREL $PACKAGE"'],
+                    env=dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}'), text=True).strip()
+                self.assertEqual(out, f'{krel} kernel-aurora-core-{package}')
+
+
 class DetectSystemAndDryRun(unittest.TestCase):
     def test_fedora_asahi_44_and_45_and_dry_run(self):
         for ver in ('44', '45'):
@@ -407,7 +448,8 @@ class DetectSystemAndDryRun(unittest.TestCase):
                 self.assertIn('[1/4] Source install: asahi-fedora', r.stdout)
                 self.assertIn('Boot chain: m1n1', r.stdout)
                 self.assertIn(f'https://aurorasilicon.org/fedora-aurora/{ver}/testing/aarch64', r.stdout)
-                self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+                self.assertIn('there is nothing you need to do', r.stdout)
+                self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
                 self.assertEqual((tmp / 'dnf.log').read_text(), '')
                 self.assertEqual((tmp / 'aurora-stub.log').read_text(), '')
 
@@ -431,7 +473,8 @@ class DetectSystemAndDryRun(unittest.TestCase):
                 self.assertIn('Source install: gravity-fedora', r.stdout)
                 self.assertIn('https://aurorasilicon.org/fedora-aurora/44/testing/aarch64', r.stdout)
                 self.assertIn('gravity-platform-metapackage', r.stdout)
-                self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+                self.assertIn('there is nothing you need to do', r.stdout)
+                self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
 
         # 2. Gravity-on-Arch.
         with self.subTest(variant='arch'), tempfile.TemporaryDirectory() as tmp:
@@ -453,7 +496,8 @@ class DetectSystemAndDryRun(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn('Source install: gravity-alarm', r.stdout)
             self.assertIn('https://aurorasilicon.org/alarm-aurora/testing/aarch64', r.stdout)
-            self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+            self.assertIn('there is nothing you need to do', r.stdout)
+            self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
 
         # 3. Gravity-on-Debian.
         with self.subTest(variant='debian'), tempfile.TemporaryDirectory() as tmp:
@@ -475,7 +519,8 @@ class DetectSystemAndDryRun(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn('Source install: gravity-debian', r.stdout)
             self.assertIn('https://aurorasilicon.org/debian-aurora/testing', r.stdout)
-            self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+            self.assertIn('there is nothing you need to do', r.stdout)
+            self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
 
     def test_gravity_unmappable_base_and_unsupported_fedora_version_refuse_clearly(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -534,7 +579,6 @@ class DetectSystemAndDryRun(unittest.TestCase):
 
         for label, extra in (
             ('plain-alarm', dict(pacman_pkgs=['base'], pacman_conf='[options]\n[core]\n', expect='Asahi Arch Linux ARM')),
-            ('aurora-image', dict(pacman_pkgs=['linux-aurora'], pacman_conf='[options]\n[aurora]\n[core]\n', extra_files={'image-layout': 'v1\n'}, expect='sudo pacman -Syu')),
             ('custom-pin', dict(pacman_pkgs=['asahi-meta', 'linux-asahi'], pacman_conf='[options]\n[asahi-alarm]\n[core]\n', extra_files={'update-m1n1.default': 'M1N1=/custom/m1n1.bin\n'}, expect='sets its own Stage 2')),
             ('pacman-lock', dict(pacman_pkgs=['asahi-meta', 'linux-asahi'], pacman_conf='[options]\n[asahi-alarm]\n[core]\n', extra_files={'db.lck': ''}, expect='pacman is running')),
         ):
@@ -578,7 +622,8 @@ class DetectSystemAndDryRun(unittest.TestCase):
             self.assertIn('Source install: asahi-debian', r.stdout)
             self.assertIn('https://aurorasilicon.org/debian-aurora/testing', r.stdout)
             self.assertIn('aurora-stub-tools', r.stdout)
-            self.assertIn('sudo aurora-stub upgrade-stub', r.stdout)
+            self.assertIn('there is nothing you need to do', r.stdout)
+            self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
             self.assertEqual((tmp / 'apt.log').read_text(), '')
 
         # Plain Debian without Asahi/Bananas/Aurora markers refuses clearly.
@@ -865,6 +910,7 @@ class DebianUpgradeFlow(unittest.TestCase):
                 has_gpg=True,
                 dpkg_pkgs=[
                     'linux-image-6.12-asahi', 'linux-headers-6.12-asahi',
+                    'linux-image-7.3.0-10-aurora', 'linux-image-7.4.0-aurora2',
                     'bananas-archive-keyring', 'speakersafetyd', 'plymouth', 'firefox-esr',
                 ],
             )
@@ -891,77 +937,66 @@ class DebianUpgradeFlow(unittest.TestCase):
             self.assertIn('full-upgrade -y', apt_cmds[3:])
 
 
+class BootChainKernelNames(unittest.TestCase):
+    """The final check finds Aurora's kernel under its 7.3 and its 7.4 name."""
+
+    # Stop after the kernel's files were checked; Stage 2 has its own tests.
+    STOP = '\nrun_stage2_updater() { echo "checked $kernel" >&3; exit 0; }\n'
+
+    def check(self, function, boot_files, doubles, grub_cfg=''):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            boot = tmp / 'boot'
+            (boot / 'grub').mkdir(parents=True)
+            (boot / 'grub' / 'grub.cfg').write_text(grub_cfg)
+            for name in boot_files:
+                if name.startswith('dtb-'):
+                    (boot / name).mkdir()
+                else:
+                    (boot / name).write_text('x')
+            for name, body in doubles.items():
+                write_exec(tmp / name, body)
+            env = dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}')
+            setup = f'\nSUDO=\nBOOT="{boot}"\nESP="{tmp}/esp"\nGRUB_CFG="{boot}/grub/grub.cfg"\nGRUB_DEFAULT_D="{tmp}/grub.d"\n'
+            run = subprocess.run(
+                ['sh', '-c', 'exec 3>&1 >/dev/null\n' + script_body() + self.STOP + setup + function + '\n'],
+                env=env, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            return run.stdout.strip()
+
+    def test_fedora(self):
+        # (kernel release, package version-release.arch), oldest first
+        old = ('7.3.0-86.fc45.aurora.aarch64', '7.3.0-86.fc45.aurora.aarch64')
+        new = ('7.4.0-aurora2', '7.4.0-aurora2.1.fc45.aarch64')
+        for installed in ([old], [new], [old, new]):
+            krel = installed[-1][0]
+            with self.subTest(krel=krel, installed=len(installed)):
+                files = ' '.join(f'/usr/lib/modules/{k}/config /usr/lib/modules/{k}/vmlinuz' for k, _ in installed)
+                names = ' '.join(n for _, n in installed)
+                doubles = {
+                    'rpm': f'case $1 in -ql) printf "%s\\n" {files} ;; *) printf "%s\\n" {names} ;; esac\n',
+                    'dracut': 'exit 0\n',
+                    'grubby': f'echo /boot/vmlinuz-{krel}\n',
+                }
+                out = self.check('check_boot_chain', [f'vmlinuz-{krel}', f'initramfs-{krel}.img', f'dtb-{krel}'], doubles)
+                self.assertEqual(out, f'checked {krel}')
+
+    def test_debian(self):
+        others = ['linux-image-aurora', 'linux-image-6.12-asahi', 'linux-image-arm64']
+        for installed in (['7.3.0-10-aurora'], ['7.4.0-aurora2'], ['7.3.0-10-aurora', '7.4.0-aurora2']):
+            krel = installed[-1]
+            with self.subTest(installed=installed):
+                packages = ' '.join(others + [f'linux-image-{k}' for k in installed])
+                doubles = {
+                    'dpkg-query': f'for p in {packages}; do case $p in $4) printf "install ok installed\\t%s\\n" "$p" ;; esac; done\n',
+                    'dracut': 'exit 0\n', 'grub-install': 'exit 0\n', 'update-grub': 'exit 0\n',
+                }
+                out = self.check('check_debian_boot_chain', [f'vmlinuz-{krel}', f'initrd.img-{krel}'], doubles,
+                                 grub_cfg=f'linux /vmlinuz-{krel}\n')
+                self.assertEqual(out, f'checked {krel}')
+
+
 class NixosUpgradeFlow(unittest.TestCase):
-    def test_switch_nixos_flake_rewrites_apple_silicon_to_aurora_hardware_idempotently(self):
-        orig = (
-            '{\n'
-            '  inputs = {\n'
-            '    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";\n'
-            '    apple-silicon.url = "github:nix-community/nixos-apple-silicon";\n'
-            '  };\n'
-            '  outputs = { nixpkgs, apple-silicon, ... }: {\n'
-            '    nixosConfigurations.macbook = nixpkgs.lib.nixosSystem {\n'
-            '      system = "aarch64-linux";\n'
-            '      modules = [\n'
-            '        apple-silicon.nixosModules.apple-silicon-support\n'
-            '        { nixpkgs.overlays = [ apple-silicon.overlays.default ]; }\n'
-            '        ./configuration.nix\n'
-            '      ];\n'
-            '    };\n'
-            '  };\n'
-            '}\n'
-        )
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = pathlib.Path(tmp)
-            nixdir = tmp / 'nixos'
-            nixdir.mkdir()
-            (nixdir / 'flake.nix').write_text(orig)
-            (nixdir / 'flake.lock').write_text('{}\n')
-            bin_dir = tmp / 'bin'
-            bin_dir.mkdir()
-            for tool in ('cp', 'mktemp', 'python3', 'rm', 'test'):
-                (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
-            (tmp / 'nix.log').touch()
-            (tmp / 'rebuild.log').touch()
-            write_exec(bin_dir / 'nix', 'printf "%s\\n" "$*" >> "$TEST_ROOT/nix.log"\n')
-            write_exec(bin_dir / 'nixos-rebuild', 'printf "%s\\n" "$*" >> "$TEST_ROOT/rebuild.log"\n')
-            env = {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp)}
-            cmd = (
-                script_body()
-                + f'\nSUDO=\nNIXOS_DIR="{nixdir}"\nNIXOS_HOST=macbook\nSOURCE=asahi-nixos\n'
-                + 'switch_nixos_sources\nSOURCE=aurora-nixos\nswitch_nixos_sources\nupgrade_nixos_system\n'
-            )
-            subprocess.run(['/bin/sh', '-c', cmd], env=env, check=True)
-            rewritten = (nixdir / 'flake.nix').read_text()
-            self.assertEqual(rewritten.count('github:aurora-silicon/nixos-aurora/channel-testing'), 1)
-            self.assertIn('aurora.nixosModules.hardware', rewritten)
-            self.assertNotIn('apple-silicon.nixosModules', rewritten)
-            self.assertNotIn('apple-silicon.overlays.default', rewritten)
-            self.assertEqual((nixdir / 'flake.nix.pre-aurora').read_text(), orig)
-            self.assertTrue((nixdir / 'flake.lock.pre-aurora').is_file())
-            self.assertIn('flake update aurora', (tmp / 'nix.log').read_text())
-            rebuild = (tmp / 'rebuild.log').read_text()
-            self.assertIn(f'switch --flake {nixdir}#macbook', rebuild)
-            self.assertIn('https://pkgs.aurorasilicon.org/nixos-aurora/cache', rebuild)
-
-    def test_switch_nixos_legacy_configuration_generates_thin_flake(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = pathlib.Path(tmp)
-            nixdir = tmp / 'nixos'
-            nixdir.mkdir()
-            (nixdir / 'configuration.nix').write_text('{ ... }: { imports = [ ./apple-silicon-support ]; }\n')
-            cmd = (
-                script_body()
-                + f'\nSUDO=\nNIXOS_DIR="{nixdir}"\nNIXOS_HOST=macbook\nSOURCE=asahi-nixos\n'
-                + 'switch_nixos_sources\n'
-            )
-            subprocess.run(['/bin/sh', '-c', cmd], check=True)
-            generated = (nixdir / 'flake.nix').read_text()
-            self.assertIn('github:aurora-silicon/nixos-aurora/channel-testing', generated)
-            self.assertIn('aurora.nixosModules.hardware', generated)
-            self.assertIn('./configuration.nix', generated)
-            self.assertTrue((nixdir / 'configuration.nix.pre-aurora').is_file())
-
     def test_switch_nixos_custom_unrewritable_flake_refuses_safely(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
@@ -976,6 +1011,303 @@ class NixosUpgradeFlow(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn('could not safely rewrite custom', r.stderr)
             self.assertEqual((nixdir / 'flake.nix').read_text(), custom)
+
+
+NIXOS_COMMUNITY_FLAKE = (
+    '{\n'
+    '  description = "NixOS on Apple Silicon";\n'
+    '\n'
+    '  inputs = {\n'
+    '    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";\n'
+    '    apple-silicon = {\n'
+    '      url = "github:nix-community/nixos-apple-silicon";\n'
+    '      inputs.nixpkgs.follows = "nixpkgs";\n'
+    '    };\n'
+    '  };\n'
+    '\n'
+    '  outputs = { self, nixpkgs, apple-silicon, ... }: {\n'
+    '    nixosConfigurations.macbook = nixpkgs.lib.nixosSystem {\n'
+    '      system = "aarch64-linux";\n'
+    '      modules = [\n'
+    '        apple-silicon.nixosModules.apple-silicon-support\n'
+    '        { nixpkgs.overlays = [ apple-silicon.overlays.apple-silicon-overlay ]; }\n'
+    '        ./configuration.nix\n'
+    '      ];\n'
+    '    };\n'
+    '  };\n'
+    '}\n'
+)
+
+
+def nixos_env(tmp, rebuild_body='', nix_body=''):
+    """PATH doubles for nix, nixos-rebuild and git; logs land in tmp."""
+    bin_dir = tmp / 'bin'
+    bin_dir.mkdir()
+    for tool in ('awk', 'cat', 'cmp', 'cp', 'grep', 'install', 'mktemp', 'python3', 'rm', 'sed', 'sha256sum', 'stat', 'test', 'tr'):
+        (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
+    for log in ('nix.log', 'rebuild.log', 'git.log'):
+        (tmp / log).touch()
+    write_exec(bin_dir / 'nix', 'printf "%s\\n" "$*" >> "$TEST_ROOT/nix.log"\n' + nix_body)
+    write_exec(bin_dir / 'nixos-rebuild', 'printf "%s\\n" "$*" >> "$TEST_ROOT/rebuild.log"\n' + rebuild_body)
+    write_exec(bin_dir / 'git', 'printf "%s\\n" "$*" >> "$TEST_ROOT/git.log"\n'
+               'case "$*" in *rev-parse*) [ -n "$GIT_REPO" ] ;; esac\n')
+    return {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp), 'GIT_REPO': ''}
+
+
+def nixos_run(tmp, nixdir, steps, env, source='asahi-nixos', extra=''):
+    cmd = (script_body() + f'\nSUDO=\nNIXOS_DIR="{nixdir}"\nNIXOS_HOST=macbook\nSOURCE={source}\n'
+           + extra + steps + '\n')
+    return subprocess.run(['/bin/sh', '-c', cmd], env=env, capture_output=True, text=True)
+
+
+class NixosAppleSiliconUpgrade(unittest.TestCase):
+    """nixos-apple-silicon installs move onto Aurora's documented existing-system stack."""
+
+    def test_community_flake_switches_modules_overlays_and_nixpkgs_and_reruns_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            (nixdir / 'flake.nix').write_text(NIXOS_COMMUNITY_FLAKE)
+            (nixdir / 'flake.lock').write_text('{}\n')
+            env = nixos_env(tmp)
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources', env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = (nixdir / 'flake.nix').read_text()
+            self.assertEqual(out.count('aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";'), 1)
+            # Aurora's binary cache only matches Aurora's nixpkgs.
+            self.assertIn('nixpkgs.follows = "aurora/nixpkgs";', out)
+            self.assertNotIn('nixpkgs.url', out)
+            self.assertIn('outputs = { aurora, self, nixpkgs, apple-silicon, ... }:', out)
+            for module in ('aurora.inputs.apple-silicon.nixosModules.default', 'aurora.nixosModules.default',
+                           'aurora.nixosModules.installed'):
+                self.assertEqual(out.count(module), 1, module)
+            self.assertIn('nixpkgs.overlays = [ aurora.inputs.apple-silicon.overlays.default aurora.overlays.default ];', out)
+            self.assertIn('boot.loader.systemd-boot.enable = lib.mkForce false;', out)
+            self.assertIn('aurora.desktop = lib.mkDefault "minimal";', out)
+            self.assertIn(f'aurora.update.flake = lib.mkDefault "{nixdir}#macbook";', out)
+            self.assertNotIn('apple-silicon.nixosModules.apple-silicon-support', out)
+            self.assertNotIn('apple-silicon.overlays.apple-silicon-overlay', out)
+            self.assertEqual((nixdir / 'flake.nix.pre-aurora').read_text(), NIXOS_COMMUNITY_FLAKE)
+            self.assertEqual((nixdir / 'flake.lock.pre-aurora').read_text(), '{}\n')
+            self.assertIn(f'flake lock {nixdir}', (tmp / 'nix.log').read_text())
+
+            # The rewritten flake is detected as Aurora NixOS and re-runs as an update.
+            r = nixos_run(tmp, nixdir, 'check_nixos >/dev/null; echo "SOURCE=$SOURCE"; switch_nixos_sources', env,
+                          source='')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('SOURCE=aurora-nixos', r.stdout)
+            self.assertEqual((nixdir / 'flake.nix').read_text(), out)
+            self.assertEqual((nixdir / 'flake.nix.pre-aurora').read_text(), NIXOS_COMMUNITY_FLAKE)
+            self.assertIn(f'flake update aurora --flake {nixdir}', (tmp / 'nix.log').read_text())
+
+    def test_url_form_with_inputs_pattern_and_registry_nixpkgs(self):
+        flake = (
+            '{\n'
+            '  inputs.apple-silicon.url = "github:tpwrules/nixos-apple-silicon";\n'
+            '  outputs = { self, nixpkgs, ... }@inputs: {\n'
+            '    nixosConfigurations.macbook = nixpkgs.lib.nixosSystem {\n'
+            '      modules = [ inputs.apple-silicon.nixosModules.default ./configuration.nix\n'
+            '        { nixpkgs.overlays = [ inputs.apple-silicon.overlays.default ]; } ];\n'
+            '    };\n'
+            '  };\n'
+            '}\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            (nixdir / 'flake.nix').write_text(flake)
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources', nixos_env(tmp))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = (nixdir / 'flake.nix').read_text()
+            self.assertIn('  inputs.aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";\n', out)
+            # nixpkgs came from the registry: it now follows Aurora's.
+            self.assertIn('  inputs.nixpkgs.follows = "aurora/nixpkgs";\n', out)
+            self.assertIn('outputs = { aurora, self, nixpkgs, ... }@inputs:', out)
+            self.assertIn('[ aurora.inputs.apple-silicon.nixosModules.default aurora.nixosModules.default', out)
+            self.assertIsNone(re.search(r'(?<!aurora\.)inputs\.apple-silicon\.(?:nixosModules|overlays)', out))
+
+    def test_configuration_nix_local_copy_and_channel_import_get_a_flake(self):
+        for imp in ('./apple-silicon-support', '<apple-silicon-support/apple-silicon-support>'):
+            with self.subTest(imp=imp), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                nixdir = tmp / 'nixos'
+                nixdir.mkdir()
+                conf = ('{ config, lib, pkgs, ... }:\n{\n  imports =\n    [ ./hardware-configuration.nix\n'
+                        f'      {imp}\n    ];\n  hardware.asahi.enable = true;\n'
+                        '  boot.loader.systemd-boot.enable = true;\n}\n')
+                (nixdir / 'configuration.nix').write_text(conf)
+                env = nixos_env(tmp)
+                env['GIT_REPO'] = '1'
+                r = nixos_run(tmp, nixdir, 'switch_nixos_sources\nupgrade_nixos_system', env,
+                              extra='nixos_stage2_dir() { return 1; }\n')
+                # The rebuild ran; the Stage 2 check is covered elsewhere.
+                self.assertIn("could not find Aurora's Stage 2", r.stderr)
+                new_conf = (nixdir / 'configuration.nix').read_text()
+                self.assertNotIn(imp, new_conf)
+                self.assertIn('./hardware-configuration.nix', new_conf)
+                self.assertIn('hardware.asahi.enable = true;', new_conf)
+                self.assertEqual((nixdir / 'configuration.nix.pre-aurora').read_text(), conf)
+                flake = (nixdir / 'flake.nix').read_text()
+                self.assertIn('aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";', flake)
+                self.assertIn('nixpkgs.follows = "aurora/nixpkgs";', flake)
+                self.assertIn('nixosConfigurations."macbook"', flake)
+                for module in ('aurora.inputs.apple-silicon.nixosModules.default', 'aurora.nixosModules.installed',
+                               './configuration.nix', 'boot.loader.systemd-boot.enable = lib.mkForce false;'):
+                    self.assertIn(module, flake)
+                self.assertNotIn('--impure', flake)
+                self.assertIn('add --intent-to-add -- flake.nix', (tmp / 'git.log').read_text())
+                rebuild = (tmp / 'rebuild.log').read_text()
+                self.assertIn(f'switch --flake {nixdir}#macbook --option extra-substituters', rebuild)
+                self.assertNotIn('--impure', rebuild)
+                # nixos-rebuild-ng (NixOS 25.11+) rejects unknown flags and adds the flake features itself.
+                self.assertNotIn('--extra-experimental-features', rebuild)
+
+    def test_configuration_nix_with_nix_path_lookups_rebuilds_impure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            (nixdir / 'configuration.nix').write_text(
+                '{ ... }: { imports = [ ./apple-silicon-support <home-manager/nixos> ]; }\n')
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources\nupgrade_nixos_system', nixos_env(tmp),
+                          extra='nixos_stage2_dir() { return 1; }\n')
+            self.assertIn('aurora-upgrade: --impure', (nixdir / 'flake.nix').read_text())
+            self.assertIn('<home-manager/nixos>', (nixdir / 'configuration.nix').read_text())
+            self.assertIn(f'switch --flake {nixdir}#macbook --impure', (tmp / 'rebuild.log').read_text())
+            self.assertIn('rebuild with: sudo nixos-rebuild switch --impure', r.stdout)
+
+    def test_unknown_apple_silicon_import_refuses_without_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            conf = '{ ... }: { imports = [ /opt/asahi/module.nix ]; hardware.asahi.enable = true; }\n'
+            (nixdir / 'configuration.nix').write_text(conf)
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources', nixos_env(tmp))
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn('could not find the apple-silicon-support import', r.stderr)
+            self.assertEqual((nixdir / 'configuration.nix').read_text(), conf)
+            self.assertFalse((nixdir / 'flake.nix').exists())
+
+
+class NixosAuroraUpgrade(unittest.TestCase):
+    """Older Aurora NixOS installs move onto the Beta channel."""
+
+    def image_flake(self, url):
+        return ('{\n  inputs.aurora.url = "' + url + '";\n'
+                '  outputs = { aurora, ... }: { };\n}\n')
+
+    def test_pinned_or_main_aurora_input_moves_to_channel_testing_and_channels_stay(self):
+        cases = {
+            'github:aurora-silicon/nixos-aurora/fd6219cd121d77ac0e23dbfe52299d712df90dc1':
+                'github:aurora-silicon/nixos-aurora/channel-testing',
+            'github:aurora-silicon/nixos-aurora': 'github:aurora-silicon/nixos-aurora/channel-testing',
+            'github:aurora-silicon/nixos-aurora/main': 'github:aurora-silicon/nixos-aurora/channel-testing',
+            'github:aurora-silicon/nixos-aurora/channel-testing': 'github:aurora-silicon/nixos-aurora/channel-testing',
+            'github:aurora-silicon/nixos-aurora/channel-edge': 'github:aurora-silicon/nixos-aurora/channel-edge',
+        }
+        for before, after in cases.items():
+            with self.subTest(before=before), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                nixdir = tmp / 'nixos'
+                nixdir.mkdir()
+                (nixdir / 'flake.nix').write_text(self.image_flake(before))
+                r = nixos_run(tmp, nixdir, 'switch_nixos_sources', nixos_env(tmp), source='aurora-nixos')
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((nixdir / 'flake.nix').read_text(), self.image_flake(after))
+                self.assertIn(f'flake update aurora --flake {nixdir}', (tmp / 'nix.log').read_text())
+
+
+class NixosWithoutPython(unittest.TestCase):
+    def test_no_python3_on_path_uses_python_from_the_nixpkgs_registry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            nixdir = tmp / 'nixos'
+            nixdir.mkdir()
+            flake = '{\n  inputs.aurora.url = "github:aurora-silicon/nixos-aurora/fd6219cd121d77ac0e23dbfe52299d712df90dc1";\n}\n'
+            (nixdir / 'flake.nix').write_text(flake)
+            real_python = subprocess.check_output(['which', 'python3'], text=True).strip()
+            env = nixos_env(tmp, nix_body=(
+                'if [ "$3" = shell ] && [ "$4" = nixpkgs#python3 ] && [ "$5" = -c ]; then\n'
+                f'  shift 6; exec {real_python} "$@"\nfi\n'))
+            (pathlib.Path(env['PATH']) / 'python3').unlink()
+            r = nixos_run(tmp, nixdir, 'switch_nixos_sources', env, source='aurora-nixos')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('nixos-aurora/channel-testing', (nixdir / 'flake.nix').read_text())
+            self.assertIn('shell nixpkgs#python3 -c python3 -', (tmp / 'nix.log').read_text())
+
+
+class NixosRewriteNeverTruncates(unittest.TestCase):
+    def test_python_that_prints_nothing_leaves_flake_and_configuration_unchanged(self):
+        """A python3 that exits 0 without output (a broken helper) must never empty the user's files."""
+        cases = (
+            ('aurora-nixos', 'flake.nix', '{ inputs.aurora.url = "github:aurora-silicon/nixos-aurora/main"; }\n',
+             'could not update the aurora input'),
+            ('asahi-nixos', 'flake.nix', NIXOS_COMMUNITY_FLAKE, 'could not safely rewrite custom'),
+            ('asahi-nixos', 'configuration.nix', '{ ... }: { imports = [ ./apple-silicon-support ]; }\n',
+             'could not find the apple-silicon-support import'),
+        )
+        for source, name, text, message in cases:
+            with self.subTest(source=source, name=name), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                nixdir = tmp / 'nixos'
+                nixdir.mkdir()
+                (nixdir / name).write_text(text)
+                env = nixos_env(tmp)
+                (pathlib.Path(env['PATH']) / 'python3').unlink()
+                write_exec(pathlib.Path(env['PATH']) / 'python3', 'cat >/dev/null\nexit 0\n')
+                r = nixos_run(tmp, nixdir, 'switch_nixos_sources', env, source=source)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(message, r.stderr)
+                self.assertEqual((nixdir / name).read_text(), text)
+                self.assertFalse((nixdir / 'flake.nix').exists() and name == 'configuration.nix')
+
+
+class NixosEspAndStage2(unittest.TestCase):
+    def test_nixos_apple_silicon_esp_at_boot_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp, os_release='ID=nixos\n', has_dnf=False, has_rpm=False, has_nixos=True,
+                extra_files={'nixos/configuration.nix': '{ ... }: { imports = [ ./apple-silicon-support ]; }\n'},
+            )
+            write_exec(pathlib.Path(env['PATH']) / 'findmnt',
+                       'case "$*" in "-n /boot/efi") exit 1 ;; "-n -o FSTYPE /boot") echo vfat ;; esac\nexit 0\n')
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup
+                 + 'ESP=/boot/efi\nBOOT=/boot\ncheck_system\necho "ESP=$ESP GRUB_EFI=$GRUB_EFI"\n'],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('ESP=/boot GRUB_EFI=/boot/EFI/BOOT/BOOTAA64.EFI', r.stdout)
+
+    def test_upgrade_verifies_aurora_stage2_from_the_new_generation(self):
+        for writes, ok in ((True, True), (False, False)):
+            with self.subTest(writes=writes), tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                nixdir = tmp / 'nixos'
+                nixdir.mkdir()
+                (nixdir / 'flake.nix').write_text('{ }\n')
+                esp = tmp / 'esp'
+                (esp / 'm1n1').mkdir(parents=True)
+                (esp / 'm1n1' / 'boot.bin').write_bytes(b'ASAHI-M1N1+UBOOT')
+                stage2 = tmp / 'stage2'
+                stage2.mkdir()
+                (stage2 / 'aura.bin').write_bytes(b'AURA')
+                body = (f'printf "AURA-DTBS-UBOOT" > "{esp}/m1n1/boot.bin"\n' if writes else '')
+                env = nixos_env(tmp, rebuild_body=body, nix_body=f'echo "{stage2}"\n')
+                r = nixos_run(tmp, nixdir, 'upgrade_nixos_system\necho "S2=$STAGE2 JUST=$STAGE2_JUST_UPDATED"',
+                              env, source='aurora-nixos', extra=f'ESP="{esp}"\n')
+                if ok:
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertIn(f'S2={esp}/m1n1/boot.bin JUST=1', r.stdout)
+                    self.assertIn('build --no-link --print-out-paths', (tmp / 'nix.log').read_text())
+                    self.assertIn('config.system.build.auroraStage2', (tmp / 'nix.log').read_text())
+                else:
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertIn("is not Aurora's Stage 2", r.stderr)
 
 
 class StubHandoffTests(unittest.TestCase):
@@ -994,7 +1326,7 @@ class StubHandoffTests(unittest.TestCase):
             )
             return subprocess.check_output(['/bin/sh', '-c', cmd], text=True)
 
-    def test_case1_stub_below_27_2_offers_upgrade_stub(self):
+    def test_case1_stub_below_27_2_stays_and_asks_nothing(self):
         for chosen in (
             {'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2', 'asahi,m1n1-stage1-version': 'v1.4.14'},
             {'os-fw-version': '26.6.2', 'system-fw-version': '27.2', 'm1n1-stage1-version': 'v1.6.1'},
@@ -1002,11 +1334,35 @@ class StubHandoffTests(unittest.TestCase):
         ):
             with self.subTest(chosen=chosen):
                 out = self.run_handoff(chosen)
-                self.assertIn('STATE=upgrade-stub|CMD=sudo aurora-stub upgrade-stub|', out)
-                self.assertIn('sudo aurora-stub upgrade-stub', out)
+                self.assertIn('STATE=keep|CMD=|', out)
+                self.assertIn('there is nothing you need to do', out)
+                self.assertNotIn('aurora-stub', out)
                 self.assertNotIn('upgrade-aura', out)
-                if chosen.get('aurora,system-fw-version') == '26.6.2':
-                    self.assertIn('Update macOS first', out)
+                for alarm in ("isn't available", 'new install', 'Installer', 'Update macOS'):
+                    self.assertNotIn(alarm, out)
+
+    def test_question_comes_last_and_says_what_y_does(self):
+        # The firmware note must not look like a refusal: what happens comes
+        # first, the note after it, and the question names the upgrade.
+        with tempfile.TemporaryDirectory() as tmp:
+            dt = pathlib.Path(tmp)
+            (dt / 'asahi,os-fw-version').write_bytes(b'13.5\x00')
+            (dt / 'asahi,system-fw-version').write_bytes(b'27.2\x00')
+            for distro in ('fedora', 'alarm', 'debian', 'nixos'):
+                with self.subTest(distro=distro):
+                    cmd = (script_body() + f'\nDT_CHOSEN="{dt}"\nDISTRO={distro} SOURCE=x YES=0 FEDORA=45\n'
+                           + 'detect_stub_handoff\nconfirm\n')
+                    run = subprocess.run(['setsid', '-w', '/bin/sh', '-c', cmd], text=True,
+                                         capture_output=True)
+                    out = run.stdout
+                    order = [out.index(t) for t in (
+                        'This upgrades your system to Aurora now. Your files and settings stay.',
+                        '[3/4 & 4/4] Next', "Don't use the system until", 'stays on macOS 13.5 for now',
+                        'Upgrade to Aurora now? [y/N]')]
+                    self.assertEqual(order, sorted(order))
+                    self.assertEqual(out.count('stays on macOS 13.5 for now'), 1)
+                    self.assertNotIn('Continue?', out)
+                    self.assertNotEqual(run.returncode, 0)
 
     def test_case2_stub_27_2_with_older_aura_offers_upgrade_aura_beta(self):
         for chosen in (
@@ -1048,15 +1404,15 @@ class StubHandoffTests(unittest.TestCase):
             'aurora,os-fw-version': '26.6.2',
             'aurora,system-fw-version': '27.3 beta',
         })
-        self.assertIn('STATE=upgrade-stub|CMD=sudo aurora-stub upgrade-stub|', out)
-        self.assertNotIn('Update macOS first', out)
+        self.assertIn('STATE=keep|CMD=|', out)
+        self.assertNotIn('Update macOS to 27.2 or newer first', out)
 
-        # 27.2 beta stub is pre-27.2 release -> upgrade-stub.
+        # 27.2 beta stub is pre-27.2 release -> stays.
         out = self.run_handoff({
             'aurora,os-fw-version': '27.2 beta',
             'aurora,system-fw-version': '27.2',
         })
-        self.assertIn('STATE=upgrade-stub|CMD=sudo aurora-stub upgrade-stub|', out)
+        self.assertIn('STATE=keep|CMD=|', out)
 
         # Unparseable / empty firmware versions stay silent (unknown) with zero stderr.
         for bad in ('unknown', '27.', '.2', '27..2', '27.beta'):
@@ -1361,12 +1717,13 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
             self.assertLess(i_fix, i_inst)
 
     def test_grub_snippet_puts_newest_aurora_kernel_first(self):
-        # Asahi's 7.3.8/7.3.9 kernels sort above Aurora's 7.3.0-N-aurora in Debian's GRUB.
+        # Asahi's 7.3.8/7.3.9 kernels sort above Aurora's 7.3.0-N-aurora in Debian's GRUB,
+        # and Aurora's 7.4 kernels are named 7.4.0-auroraN.
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
             bin_dir = tmp / 'bin'
             bin_dir.mkdir()
-            for tool in ('cat', 'install', 'mktemp', 'rm', 'ls', 'sort', 'sed'):
+            for tool in ('cat', 'grep', 'install', 'mktemp', 'rm', 'ls', 'sort', 'sed', 'test'):
                 (bin_dir / tool).symlink_to(subprocess.check_output(['which', tool], text=True).strip())
             subprocess.run(
                 ['/bin/sh', '-c', script_body() + f'\nSUDO=\nGRUB_DEFAULT_D="{tmp}/grub.d"\ninstall_grub_aurora_first\n'],
@@ -1377,18 +1734,48 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
             boot.mkdir()
             for k in ('7.3.8+deb14-asahi', '7.3.9+deb14-asahi', '7.3.0-9-aurora', '7.3.0-10-aurora'):
                 (boot / f'vmlinuz-{k}').touch()
+                (boot / f'initrd.img-{k}').touch()
             probe = snippet.replace('/boot/', f'{boot}/') + '\nprintf "%s" "$GRUB_TOP_LEVEL"\n'
             r = subprocess.run(['/bin/sh', '-c', probe], env={'PATH': str(bin_dir)}, capture_output=True, text=True)
             self.assertEqual(r.stdout, f'{boot}/vmlinuz-7.3.0-10-aurora')
+            # 7.4.0-auroraN (with initrd) beats 7.3.0-10-aurora, and a kernel without initrd is skipped.
+            (boot / 'vmlinuz-7.4.0-aurora27').touch()
+            (boot / 'initrd.img-7.4.0-aurora27').touch()
+            (boot / 'vmlinuz-7.4.0-aurora28').touch()  # no initrd -> skipped
+            (boot / 'vmlinuz-7.4.0-aurora27-debug').touch()  # non-numeric suffix -> ignored
+            (boot / 'initrd.img-7.4.0-aurora27-debug').touch()
+            r = subprocess.run(['/bin/sh', '-c', probe], env={'PATH': str(bin_dir)}, capture_output=True, text=True)
+            self.assertEqual(r.stdout, f'{boot}/vmlinuz-7.4.0-aurora27')
+            # Release beats its own -rc.
+            (boot / 'vmlinuz-7.5.0-rc1-aurora1').touch()
+            (boot / 'initrd.img-7.5.0-rc1-aurora1').touch()
+            (boot / 'vmlinuz-7.5.0-aurora1').touch()
+            (boot / 'initrd.img-7.5.0-aurora1').touch()
+            r = subprocess.run(['/bin/sh', '-c', probe], env={'PATH': str(bin_dir)}, capture_output=True, text=True)
+            self.assertEqual(r.stdout, f'{boot}/vmlinuz-7.5.0-aurora1')
             # An administrator's own GRUB_TOP_LEVEL wins.
             r = subprocess.run(['/bin/sh', '-c', 'GRUB_TOP_LEVEL=/boot/vmlinuz-x\n' + probe],
                                env={'PATH': str(bin_dir)}, capture_output=True, text=True)
             self.assertEqual(r.stdout, '/boot/vmlinuz-x')
             # No Aurora kernel yet: leave GRUB's order alone.
-            for k in ('7.3.0-9-aurora', '7.3.0-10-aurora'):
-                (boot / f'vmlinuz-{k}').unlink()
+            for p in boot.glob('*aurora*'):
+                p.unlink()
             r = subprocess.run(['/bin/sh', '-c', probe], env={'PATH': str(bin_dir)}, capture_output=True, text=True)
             self.assertEqual(r.stdout, '')
+            # Already-current update-aura conffile is preserved untouched; an older -aurora-only snippet is updated.
+            cfg_file = tmp / 'grub.d/49-aurora-kernel-first.cfg'
+            cfg_file.write_text('# custom update-aura conffile -aurora[0-9]*$\n')
+            subprocess.run(
+                ['/bin/sh', '-c', script_body() + f'\nSUDO=\nGRUB_DEFAULT_D="{tmp}/grub.d"\ninstall_grub_aurora_first\n'],
+                env={'PATH': str(bin_dir)}, check=True,
+            )
+            self.assertIn('# custom update-aura conffile', cfg_file.read_text())
+            cfg_file.write_text('ls -1 /boot/vmlinuz-*-aurora\n')
+            subprocess.run(
+                ['/bin/sh', '-c', script_body() + f'\nSUDO=\nGRUB_DEFAULT_D="{tmp}/grub.d"\ninstall_grub_aurora_first\n'],
+                env={'PATH': str(bin_dir)}, check=True,
+            )
+            self.assertIn('-aurora[0-9]*$', cfg_file.read_text())
 
     GRUB_CFG_OLD_GRUB = (
         "### BEGIN /etc/grub.d/10_linux ###\n"
@@ -1474,6 +1861,446 @@ class DebianUbuntuSwarmFixes(unittest.TestCase):
         r, log = self.run_prefer([('pipewire', '1.6.13-1')], '')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("package index was not found", r.stderr)
+
+
+def run_alarm_shell(tmp, body, *, pacman_script='', extra_bins=None, tools=()):
+    """Run upgrade.sh's functions with PATH doubles; return CompletedProcess."""
+    bin_dir = tmp / 'bin'
+    bin_dir.mkdir(exist_ok=True)
+    for tool in ('awk', 'cat', 'cp', 'cut', 'find', 'grep', 'mktemp', 'printf', 'rm', 'sed', 'test', 'tr') + tuple(tools):
+        found = subprocess.run(['which', tool], capture_output=True, text=True).stdout.strip()
+        if found and not (bin_dir / tool).exists():
+            (bin_dir / tool).symlink_to(found)
+    (tmp / 'calls.log').touch()
+    write_exec(bin_dir / 'pacman', pacman_script or 'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+    for name in ('pacman-key', 'mkinitcpio', 'grub-install', 'grub-mkconfig', 'limine-update', 'systemctl'):
+        write_exec(bin_dir / name, f'printf "{name} %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+    write_exec(bin_dir / 'curl', 'printf "FAKEKEY\\n" > "$3"\n')
+    for name, script in (extra_bins or {}).items():
+        write_exec(bin_dir / name, script)
+    env = {'PATH': str(bin_dir), 'TEST_ROOT': str(tmp), 'HOME': str(tmp)}
+    return subprocess.run(['/bin/sh', '-c', script_body() + '\nSUDO=\n' + body], env=env, capture_output=True, text=True)
+
+
+class AuroraAlarmAndOmarchySources(unittest.TestCase):
+    """Older Aurora ALARM / Aurora Omarchy installs and Omarchy Mac take the upgrade path (G2, G3)."""
+
+    def detect(self, os_release, **kw):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        setup, env = make_system_fixture(
+            tmp, os_release=os_release, has_dnf=False, has_rpm=False, has_pacman=True,
+            chosen={'asahi,os-fw-version': '13.5', 'asahi,system-fw-version': '27.2'}, **kw)
+        return subprocess.run(
+            ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+            env=env, capture_output=True, text=True)
+
+    def test_older_aurora_alarm_image_is_upgraded_not_refused(self):
+        r = self.detect(
+            'NAME="Arch Linux ARM"\nID=archarm\nPRETTY_NAME="Arch Linux ARM"\n',
+            pacman_pkgs=['linux-aurora', 'aura', 'base'],
+            pacman_conf='[options]\n\n[aurora]\nServer = https://aurorasilicon.org/alarm-aurora/testing/aarch64\n\n[core]\n',
+            extra_files={'image-layout': 'v1\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: aurora-alarm', r.stdout)
+        self.assertNotIn('sudo pacman -Syu', r.stdout + r.stderr)
+        self.assertIn('there is nothing you need to do', r.stdout)
+        self.assertNotIn('aurora-stub upgrade-stub', r.stdout)
+
+    def test_aurora_omarchy_and_omarchy_mac_are_detected(self):
+        omarchy = 'NAME="Omarchy"\nPRETTY_NAME="Omarchy"\nID=omarchy\nID_LIKE=arch\n'
+        r = self.detect(
+            omarchy, pacman_pkgs=['linux-aurora', 'omarchy'],
+            pacman_conf='[options]\n[aurora]\nServer = https://aurorasilicon.org/alarm-aurora/testing/aarch64\n[omarchy-aurora]\n[omarchy]\n[asahi-alarm]\n[core]\n',
+            extra_files={'image-layout': 'v1\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: aurora-omarchy (Omarchy)', r.stdout)
+
+        r = self.detect(
+            omarchy, pacman_pkgs=['linux-asahi', 'asahi-meta', 'omarchy', 'omarchy-mac'],
+            pacman_conf='[options]\n[omarchy]\n[asahi-alarm]\n[core]\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: asahi-omarchy (Omarchy)', r.stdout)
+
+        r = self.detect(omarchy, pacman_pkgs=['omarchy'], pacman_conf='[options]\n[omarchy]\n[core]\n')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('Asahi Arch Linux ARM', r.stderr)
+
+    def test_existing_aurora_section_moves_ahead_of_every_repository(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text(
+            '[options]\nHoldPkg = pacman glibc\nIgnorePkg = foo\n\n'
+            '[omarchy]\nSigLevel = Required DatabaseOptional\nServer = https://pkgs.omarchy.org/edge/aarch64\n\n'
+            '[asahi-alarm]\nServer = https://github.com/asahi-alarm/asahi-alarm/releases/download/$arch\n\n'
+            '[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n'
+            '[aurora]\nSigLevel = Required DatabaseRequired\nServer = https://aurorasilicon.org/alarm-aurora/testing/aarch64\n\n'
+            '# local comment\n#[custom]\n')
+        body = f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-omarchy\nadd_alarm_repository >/dev/null\ncp "{pconf}" "{tmp}/first"\nadd_alarm_repository >/dev/null\n'
+        r = run_alarm_shell(tmp, body)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = pconf.read_text()
+        self.assertEqual(text, (tmp / 'first').read_text(), 'second run must not change pacman.conf')
+        sections = re.findall(r'^\[([^\]]+)\]$', text, re.M)
+        self.assertEqual(sections, ['options', 'aurora', 'omarchy-aurora', 'omarchy', 'asahi-alarm', 'core', 'extra'])
+        self.assertEqual(text.count('Server = https://aurorasilicon.org/alarm-aurora/testing/aarch64'), 1)
+        self.assertIn('[omarchy-aurora]\nSigLevel = Required DatabaseRequired\nServer = https://aurorasilicon.org/omarchy-aurora/testing/aarch64\n', text)
+        self.assertIn('IgnorePkg = foo', text)
+        self.assertTrue(text.rstrip().endswith('# local comment\n#[custom]'))
+
+    def test_foreign_aurora_server_is_replaced_and_plain_alarm_gets_no_omarchy_repo(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n\n[core]\nInclude = m\n\n[aurora]\nServer = https://example.invalid/old\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-alarm\nadd_alarm_repository >/dev/null\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = pconf.read_text()
+        self.assertNotIn('example.invalid', text)
+        self.assertNotIn('omarchy', text)
+        self.assertLess(text.index('[aurora]'), text.index('[core]'))
+
+    def test_stock_builds_newer_than_aurora_forks_are_replaced(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n[aurora]\n[omarchy-aurora]\n[omarchy]\n[core]\n')
+        pacman = (
+            'case "$1 $2" in\n'
+            '"-Sl aurora") printf "aurora pipewire 1:1.4.9-1.1 [installed: 1:1.5.0-1]\\n'
+            'aurora mesa-aurora 26.0-1 [installed]\\naurora udisks2 2.11-1.2 [installed: 2.11.1-1]\\naurora aura 1.0-1\\n" ;;\n'
+            '"-Sl omarchy-aurora") printf "omarchy-aurora omarchy 4.6.1-1.182 [installed: 4.7.0-1]\\n" ;;\n'
+            '*) printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log" ;;\n'
+            'esac\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nreinstall_aurora_forks >/dev/null\n', pacman_script=pacman)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((tmp / 'calls.log').read_text().strip(),
+                         'pacman -S --noconfirm --ask=4 aurora/pipewire aurora/udisks2 omarchy-aurora/omarchy')
+
+    def test_asahi_metapackages_are_removed_before_the_swap(self):
+        # Real asahi-base 2026-12-18: asahi-meta requires asahi-fwextract, which
+        # Aurora's packages conflict with -> "could not satisfy dependencies".
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (tmp / 'installed').write_text('asahi-meta\nasahi-fwextract\nlinux-asahi\n')
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n[aurora]\n[asahi-alarm]\n[core]\n')
+        pacman = (
+            'if [ "$1" = -Q ]; then grep -qx "$2" "$TEST_ROOT/installed"; exit $?; fi\n'
+            'if [ "$1" = -Qlq ] || [ "$1" = -Sl ]; then exit 0; fi\n'
+            'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=asahi-alarm\nswitch_alarm_packages >/dev/null\n', pacman_script=pacman)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (tmp / 'calls.log').read_text().splitlines()
+        self.assertEqual(calls[0], 'pacman -R --noconfirm asahi-meta')
+        self.assertTrue(calls[1].startswith('pacman -Syu --noconfirm --needed --ask=4 '))
+
+    def test_foreign_stage2_is_replaced_once_with_allow_downgrade(self):
+        # Real asahi-base: update-aura holds Asahi's Stage 2 ("the U-Boot in
+        # m1n1/boot.bin (2026.07) is of unknown source ... --allow-downgrade").
+        # Shared Stage 2 path (Fedora, Debian and ALARM alike), decided from
+        # the bytes: live == *.pre-aurora and that copy has no ##aura_ver##.
+        asahi = b'm1n1 ##m1n1_ver##v1.4.21 u-boot 2026.07'
+        aura = b'aura ##aura_ver##v1.0.0b18 u-boot 2026.07'
+        for distro, origin, live, backup, expect in (
+            ('alarm', 'asahi-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('alarm', 'gravity-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('fedora', 'asahi-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('fedora', 'gravity-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('debian', 'asahi-debian', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('debian', 'gravity-debian', asahi, asahi, 'update-aura --allow-downgrade'),
+            # rerun after an interrupted run: [aurora] + linux-aurora already
+            # there, so the source reads aurora-*, but the Stage 2 is Asahi's
+            ('alarm', 'aurora-alarm', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('fedora', 'aurora-fedora', asahi, asahi, 'update-aura --allow-downgrade'),
+            ('debian', 'aurora-debian', asahi, asahi, 'update-aura --allow-downgrade'),
+            # already moved: live is Aurora's
+            ('alarm', 'asahi-alarm', aura, asahi, 'update-aura'),
+            ('debian', 'asahi-debian', aura, asahi, 'update-aura'),
+            # an Aurora install's own Stage 2 is never forced
+            ('alarm', 'aurora-alarm', aura, aura, 'update-aura'),
+            ('fedora', 'aurora-fedora', aura, aura, 'update-aura'),
+            ('debian', 'aurora-debian', aura, aura, 'update-aura'),
+        ):
+            with self.subTest(origin=origin, live=live[:4], backup=backup[:4]):
+                tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+                (tmp / 'boot.bin').write_bytes(live)
+                (tmp / 'boot.bin.pre-aurora').write_bytes(backup)
+                origin_file = tmp / 'state' / 'upgrade-origin'
+                body = (f'UPGRADE_ORIGIN="{origin_file}"\nDISTRO={distro}\nSOURCE={origin}\nrecord_upgrade_origin\n'
+                        f'SOURCE=aurora-{distro}\nrecord_upgrade_origin\n'
+                        f'STAGE2="{tmp}/boot.bin"\nBACKUP="{tmp}/boot.bin.pre-aurora"\nrun_stage2_updater\n')
+                r = run_alarm_shell(tmp, body, extra_bins={'update-aura': 'printf "update-aura %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'},
+                                    tools=('cmp', 'mkdir', 'tee'))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((tmp / 'calls.log').read_text().strip(), expect)
+                self.assertEqual(origin_file.read_text(), origin + '\n', 'the first origin is never overwritten')
+
+    def test_aurora_section_using_include_keeps_its_mirrorlist(self):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pconf = tmp / 'pacman.conf'
+        pconf.write_text('[options]\n\n[core]\nInclude = m\n\n[aurora]\nSigLevel = Required DatabaseRequired\nInclude = /etc/pacman.d/aurora-mirrorlist\n')
+        r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-alarm\nadd_alarm_repository >/dev/null\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = pconf.read_text()
+        self.assertIn('[aurora]\nSigLevel = Required DatabaseRequired\nInclude = /etc/pacman.d/aurora-mirrorlist\n', text)
+        self.assertNotIn('testing/aarch64', text)
+        self.assertLess(text.index('[aurora]'), text.index('[core]'))
+    def test_omarchy_shadowing_packages_never_fight_aurora_ones(self):
+        # Real Aurora Omarchy 2026-11-18: omarchy/aurora-scripts and
+        # aurora/update-aura both replace asahi-scripts -> "unresolvable
+        # package conflicts". With [omarchy] configured it is ignored.
+        for conf, expect in (('[options]\n[aurora]\n[omarchy-aurora]\n[omarchy]\n[core]\n', True),
+                             ('[options]\n[aurora]\n[asahi-alarm]\n[core]\n', False)):
+            with self.subTest(omarchy=expect):
+                tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+                pconf = tmp / 'pacman.conf'
+                pconf.write_text(conf)
+                pacman = ('if [ "$1" = -Q ] || [ "$1" = -Qlq ] || [ "$1" = -Sl ]; then exit 1; fi\n'
+                          'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+                r = run_alarm_shell(tmp, f'PACMAN_CONF="{pconf}"\nSOURCE=aurora-omarchy\nswitch_alarm_packages >/dev/null\n', pacman_script=pacman)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                syu = [c for c in (tmp / 'calls.log').read_text().splitlines() if c.startswith('pacman -Syu')][0]
+                self.assertEqual('--ignore aurora-scripts,speakerguardd' in syu, expect, syu)
+
+    def test_legacy_speaker_daemons_are_removed_after_the_swap(self):
+        # Real Aurora Omarchy 2026-11-18: [omarchy] upgraded speakersafetyd to
+        # 3.0.0, which aurora-audio does not replace; SGV2 is the only stack.
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (tmp / 'installed').write_text('speakersafetyd\nspeakerguardd-v2\n')
+        pacman = ('if [ "$1" = -Q ]; then grep -qx "$2" "$TEST_ROOT/installed"; exit $?; fi\n'
+                  'printf "pacman %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+        r = run_alarm_shell(tmp, 'remove_legacy_speaker_daemons >/dev/null\nremove_legacy_speaker_daemons >/dev/null\n', pacman_script=pacman)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (tmp / 'calls.log').read_text()
+        self.assertIn('systemctl disable --now speakersafetyd.service', calls)
+        self.assertIn('pacman -Rns --noconfirm speakersafetyd\n', calls)
+        self.assertNotIn('speakerguardd-v2', calls)
+
+    def boot_chain(self, *, source, esp_files, limine_update=False):
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        esp = tmp / 'esp'
+        boot = tmp / 'boot'
+        (boot / 'grub').mkdir(parents=True)
+        (boot / 'grub' / 'grub.cfg').write_text('old\n')
+        (boot / 'vmlinuz-linux-aurora').write_text('k')
+        (boot / 'initramfs-linux-aurora.img').write_text('i')
+        for rel, content in esp_files.items():
+            f = esp / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(content)
+        upd = tmp / 'aurora-limine-update'
+        if limine_update:
+            write_exec(upd, 'printf "aurora-limine-update\\n" >> "$TEST_ROOT/calls.log"\n'
+                       f'printf "/Aurora/limine/linux-aurora/linux.efi\\n" > "{esp}/limine.conf"\n')
+        pacman = 'if [ "$1" = -Q ]; then [ "$2" = linux-aurora ] || exit 1; echo "linux-aurora 7.3.0-1"; exit 0; fi\n'
+        mkconfig = f'printf "grub-mkconfig %s\\n" "$*" >> "$TEST_ROOT/calls.log"\necho "linux /vmlinuz-linux-aurora" > "{boot}/grub/grub.cfg"\n'
+        body = (f'ESP="{esp}"\nBOOT="{boot}"\nGRUB_EFI="{esp}/EFI/BOOT/BOOTAA64.EFI"\nGRUB_CFG="{boot}/grub/grub.cfg"\n'
+                f'AURORA_LIMINE_UPDATE="{upd}"\nSOURCE={source}\n'
+                'stage2_hash() { :; }\nrun_stage2_updater() { :; }\nverify_stage2_written() { :; }\n'
+                'check_alarm_boot_chain >/dev/null\n')
+        takeover = tmp / 'omarchy-boot'
+        write_exec(takeover, 'printf "omarchy-boot %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n')
+        body = f'OMARCHY_BOOT="{takeover}"\n' + body
+        r = run_alarm_shell(tmp, body, pacman_script=pacman, extra_bins={'grub-mkconfig': mkconfig})
+        return r, (tmp / 'calls.log').read_text()
+
+    def test_omarchy_on_grub_with_limine_hook_is_taken_over_to_limine(self):
+        # Real Aurora Omarchy 2026-11-18 (GRUB): omarchy-aurora 4.6 pulls in
+        # limine-mkinitcpio-hook, which drops the linux-aurora preset and the
+        # /boot kernel; GRUB would boot nothing. upgrade.sh runs Omarchy's own
+        # takeover, then refreshes and checks Limine.
+        tmp = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        esp, boot = tmp / 'esp', tmp / 'boot'
+        (esp / 'EFI' / 'BOOT').mkdir(parents=True)
+        (esp / 'EFI' / 'BOOT' / 'BOOTAA64.EFI').write_text('GRUB')
+        (boot / 'grub').mkdir(parents=True)
+        (boot / 'grub' / 'grub.cfg').write_text('old\n')
+        takeover = tmp / 'omarchy-boot'
+        write_exec(takeover, 'printf "omarchy-boot %s\\n" "$*" >> "$TEST_ROOT/calls.log"\n'
+                   f'printf "Limine bootloader" > "{esp}/EFI/BOOT/BOOTAA64.EFI"\n'
+                   f'printf "path: boot():/EFI/Linux/omarchy_linux-aurora.efi\\n" > "{esp}/limine.conf"\n')
+        pacman = 'if [ "$1" = -Q ]; then case "$2" in linux-aurora) echo "linux-aurora 7.3.0-82";; limine-mkinitcpio-hook) ;; *) exit 1;; esac; exit 0; fi\n'
+        body = (f'ESP="{esp}"\nBOOT="{boot}"\nGRUB_EFI="{esp}/EFI/BOOT/BOOTAA64.EFI"\nGRUB_CFG="{boot}/grub/grub.cfg"\n'
+                f'OMARCHY_BOOT="{takeover}"\nAURORA_LIMINE_UPDATE="{tmp}/none"\nSOURCE=aurora-omarchy\n'
+                'stage2_hash() { :; }\nrun_stage2_updater() { :; }\nverify_stage2_written() { :; }\n'
+                'check_alarm_boot_chain >/dev/null\n')
+        r = run_alarm_shell(tmp, body, pacman_script=pacman,
+                            extra_bins={'limine-mkinitcpio': 'printf "limine-mkinitcpio\\n" >> "$TEST_ROOT/calls.log"\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (tmp / 'calls.log').read_text().splitlines()
+        self.assertEqual(calls[0], 'omarchy-boot takeover')
+        self.assertIn('limine-mkinitcpio', calls)
+        self.assertNotIn('mkinitcpio -p linux-aurora', '\n'.join(calls))
+        self.assertFalse(any(c.startswith('grub-install') for c in calls))
+
+    def test_limine_loader_is_never_replaced_by_grub(self):
+        r, calls = self.boot_chain(
+            source='aurora-alarm', limine_update=True,
+            esp_files={'Aurora/limine/state': 'native\n', 'EFI/BOOT/BOOTAA64.EFI': 'LIMINE', 'limine.conf': 'old\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('grub-install', calls)
+        self.assertIn('aurora-limine-update', calls)
+
+        r, calls = self.boot_chain(
+            source='aurora-omarchy',
+            esp_files={'EFI/BOOT/BOOTAA64.EFI': 'Limine 9 bootloader', 'EFI/BOOT/limine.conf': '/EFI/Linux/omarchy_linux-aurora.efi\n'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('grub-install', calls)
+        self.assertIn('limine-update', calls)
+
+    def test_grub_reinstalled_only_for_asahi_and_gravity_sources(self):
+        grub = {'EFI/BOOT/BOOTAA64.EFI': 'GRUB'}
+        r, calls = self.boot_chain(source='aurora-alarm', esp_files=grub)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('grub-install', calls)
+        self.assertIn('grub-mkconfig -o', calls)
+        self.assertNotIn('omarchy-boot', calls)
+        # No limine-mkinitcpio-hook installed: never a loader takeover, on any source.
+        for source in ('asahi-alarm', 'gravity-alarm', 'asahi-omarchy', 'aurora-omarchy'):
+            r, calls = self.boot_chain(source=source, esp_files=grub)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            if not source.startswith('aurora-'):
+                self.assertIn('grub-install --target=arm64-efi', calls)
+            self.assertNotIn('omarchy-boot', calls)
+            self.assertIn('mkinitcpio -p linux-aurora', calls)
+        r, calls = self.boot_chain(
+            source='aurora-alarm', esp_files={'Aurora/limine/state': 'pending\n', 'EFI/BOOT/BOOTAA64.EFI': 'GRUB', 'limine.conf': 'x'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('grub-mkconfig -o', calls)
+        self.assertNotIn('limine', calls)
+
+
+class FedoraSourceUpgrade(unittest.TestCase):
+    def check(self, os_release, rpms):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            setup, env = make_system_fixture(
+                tmp,
+                os_release=os_release,
+                compatible=b'apple,j314s\x00apple,t6000\x00apple,arm-platform\x00',
+                chosen={'asahi,os-fw-version': '13.5', 'asahi,m1n1-stage1-version': 'v1.4.21'},
+                rpms=rpms,
+            )
+            r = subprocess.run(
+                ['/bin/sh', '-c', script_body() + '\n' + setup + '\ncheck_system\ndry_run_summary\n'],
+                env=env, capture_output=True, text=True,
+            )
+            return r, (tmp / 'dnf.log').read_text()
+
+    def test_fedora_asahi_43_gets_the_release_upgrade_steps(self):
+        # The Asahi installer (alx.sh) still installs Fedora Asahi Remix 43.
+        r, dnf = self.check(
+            'ID=fedora\nVERSION_ID=43\nPRETTY_NAME="Fedora Linux 43 (Forty Three)"\n',
+            ['fedora-asahi-remix-release', 'asahi-repos', 'kernel-16k'],
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('upgrade to Fedora 44 first', r.stderr)
+        self.assertIn('dnf system-upgrade download --releasever=44', r.stderr)
+        self.assertIn('then run this script again', r.stderr)
+        self.assertEqual(dnf, '')
+
+    def test_fedora_asahi_remix_detected_by_package_with_plain_fedora_id(self):
+        # Fedora Asahi Remix 44 images ship ID=fedora; the release package identifies them.
+        r, dnf = self.check(
+            'ID=fedora\nVERSION_ID=44\nPRETTY_NAME="Fedora Linux Asahi Remix 44 (Forty Four)"\n',
+            ['fedora-asahi-remix-release', 'asahi-repos', 'kernel-16k'],
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('Source install: asahi-fedora', r.stdout)
+        self.assertIn('fedora-aurora/44/testing/aarch64', r.stdout)
+        self.assertEqual(dnf, '')
+
+
+    @staticmethod
+    def switch_rpmqa(installed, source_kind):
+        """switch_packages with an rpm double that also answers `rpm -qa --qf ... GLOB`."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            (tmp / 'installed').write_text(''.join(name + '\n' for name in installed))
+            (tmp / 'dnf.log').touch()
+            write_exec(tmp / 'rpm', '''
+if [ "$1" = -qa ]; then
+    pat=$4
+    while read -r n; do case $n in $pat) echo "$n" ;; esac; done < "$TEST_ROOT/installed"
+    exit 0
+fi
+[ "$1" = -q ] && grep -qx "$2" "$TEST_ROOT/installed"
+''')
+            write_exec(tmp / 'dnf', 'printf "%s\\n" "$*" >> "$TEST_ROOT/dnf.log"\n')
+            write_exec(tmp / 'systemctl', 'exit 0\n')
+            env = dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}', TEST_ROOT=str(tmp))
+            prefix = f'\nSUDO=\nSOURCE={source_kind!r}\nswitch_packages >/dev/null\n'
+            subprocess.run(['sh', '-c', script_body() + prefix], env=env, check=True)
+            return (tmp / 'dnf.log').read_text().splitlines()
+
+    def test_asahi_release_is_replaced_in_the_install_transaction_for_every_flavour(self):
+        # The identity packages own /usr/lib/os-release; installing aurora-release
+        # next to them failed in rpm with a file conflict (real F44 Minimal image).
+        flavours = {
+            'minimal': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                        'fedora-asahi-remix-release-identity-basic'],
+            'kde': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                    'fedora-asahi-remix-release-kde', 'fedora-asahi-remix-release-identity-kde'],
+            'gnome': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                      'fedora-asahi-remix-release-workstation', 'fedora-asahi-remix-release-identity-workstation'],
+            'server': ['fedora-asahi-remix-release', 'fedora-asahi-remix-release-common',
+                       'fedora-asahi-remix-release-server', 'fedora-asahi-remix-release-identity-server'],
+        }
+        for flavour, release in flavours.items():
+            with self.subTest(flavour=flavour):
+                log = self.switch_rpmqa(['asahi-repos', 'kernel-16k', 'fedora-repos', *release], 'asahi-fedora')
+                swap = [line for line in log if ' do ' in f' {line} ']
+                self.assertEqual(len(swap), 1, log)
+                self.assertIn('--allowerasing --action=install', swap[0])
+                self.assertIn(' aurora-release ', f' {swap[0]} ')
+                removed = swap[0].split('--action=remove ', 1)[1].split()
+                self.assertEqual(sorted(removed), sorted(release))
+                self.assertNotIn('fedora-repos', removed)
+                self.assertNotIn('kernel-16k', removed)
+                self.assertFalse(any(line.startswith('-y --refresh install') for line in log), log)
+                self.assertIn('-y remove asahi-repos', log)
+                self.assertEqual(log[-1], '-y upgrade')
+
+    def test_aurora_fedora_rerun_keeps_the_plain_install(self):
+        log = switch(['aurora-release', 'aurora-repos', 'kernel-aurora'], 'aurora-fedora')
+        self.assertTrue(any(line.startswith('-y --refresh install --allowerasing') for line in log), log)
+        self.assertFalse(any(' do ' in f' {line} ' for line in log), log)
+
+
+    def run_default_kernel_type(self, content):
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = pathlib.Path(tmp) / 'kernel'
+            if content is not None:
+                conf.write_text(content)
+            subprocess.run(['sh', '-c', script_body() + f'\nSUDO=\nSYSCONFIG_KERNEL="{conf}"\nset_fedora_default_kernel_type\n'],
+                           check=True)
+            backup = pathlib.Path(str(conf) + '.pre-aurora')
+            return (conf.read_text() if conf.exists() else None,
+                    backup.read_text() if backup.exists() else None)
+
+    def test_asahi_default_kernel_type_moves_to_kernel_aurora(self):
+        # DEFAULTKERNEL=kernel-16k-core makes 20-grub.install keep GRUB on the old
+        # kernel for every kernel-aurora update (version lacks "16k").
+        asahi = '# UPDATEDEFAULT specifies ...\nUPDATEDEFAULT=yes\n\nDEFAULTKERNEL=kernel-16k-core\n'
+        new, backup = self.run_default_kernel_type(asahi)
+        self.assertIn('DEFAULTKERNEL=kernel-aurora-core\n', new)
+        self.assertIn('UPDATEDEFAULT=yes\n', new)
+        self.assertNotIn('kernel-16k', new)
+        self.assertEqual(backup, asahi)
+        # Idempotent: a rerun changes nothing and keeps the original backup.
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = pathlib.Path(tmp) / 'kernel'
+            conf.write_text(asahi)
+            for _ in range(2):
+                subprocess.run(['sh', '-c', script_body() + f'\nSUDO=\nSYSCONFIG_KERNEL="{conf}"\nset_fedora_default_kernel_type\n'],
+                               check=True)
+            self.assertEqual(pathlib.Path(str(conf) + '.pre-aurora').read_text(), asahi)
+
+    def test_aurora_and_stock_default_kernel_types_are_left_alone(self):
+        for value in ('kernel-core', 'kernel-aurora-core'):
+            with self.subTest(value=value):
+                text = f'UPDATEDEFAULT=yes\nDEFAULTKERNEL={value}\n'
+                new, backup = self.run_default_kernel_type(text)
+                self.assertEqual(new, text)
+                self.assertIsNone(backup)
+        self.assertEqual(self.run_default_kernel_type(None), (None, None))
 
 
 if __name__ == '__main__':

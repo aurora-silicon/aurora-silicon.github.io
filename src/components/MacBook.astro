@@ -1,5 +1,4 @@
 <div class="macbook">
-  <div class="macbook-stage">
   <div class="macbook-hinge">
   <div class="macbook-shell" aria-hidden="true"></div>
   <div class="macbook-lid">
@@ -7,7 +6,6 @@
       <div class="macbook-notch" aria-hidden="true"><span></span></div>
       <div class="screen-content"><slot /></div>
     </div>
-  </div>
   </div>
   </div>
   <!-- Base front, measured from Apple's closed front view: 24 units tall for a
@@ -27,7 +25,6 @@
 <noscript><style>.macbook-hinge { transform: none !important; }.screen-content { opacity: 1 !important; }.macbook-screen::after { display: none !important; }</style></noscript>
 <script>
   const laptop = document.querySelector<HTMLElement>('.macbook');
-  const stage = laptop?.querySelector<HTMLElement>('.macbook-stage');
   const hinge = laptop?.querySelector<HTMLElement>('.macbook-hinge');
   const hero = laptop?.closest<HTMLElement>('.hero');
   const header = document.querySelector<HTMLElement>('.site-header');
@@ -155,7 +152,7 @@
     shell.innerHTML = faces.join('');
   }
   function measure() {
-    if (!laptop || !stage || !hinge) return;
+    if (!laptop || !hinge) return;
     const baseWidth = laptop.clientWidth;
     const lidWidth = hinge.offsetWidth;
     const lidHeight = hinge.offsetHeight;
@@ -166,7 +163,7 @@
     const closedWidth = baseWidth * 638 / 640;
     const radius = 10.9 * lidWidth / 640;
     const distance = (lidHeight - radius) * closedWidth / Math.max(1, closedWidth - lidWidth);
-    stage.style.perspective = `${distance}px`;
+    laptop.style.setProperty('--lid-distance', `${distance}px`);
     // Lid sizes are in units of 1/640 of the lid's width, matching the
     // 640-unit base once the lid is shut.
     laptop.style.setProperty('--u', `${lidWidth / 640}px`);
@@ -217,11 +214,12 @@
 </script>
 <style>
   .macbook { --laptop-seam: color-mix(in srgb, var(--laptop-base-bottom) 40%, #000); position: sticky; top: var(--macbook-pin-top, 0); width: min(100%, 1000px); margin-inline: auto; }
-  /* Dedicated non-sticky perspective stage around only the lid so its bottom
-     edge (100%) is always the exact hinge line without relying on var() in
-     perspective-origin (which Safari/WebKit previously fell back to 50% 50%). */
-  .macbook-stage { perspective: 5000px; perspective-origin: 50% 100%; }
-  .macbook-hinge { position: relative; width: 80%; margin-inline: auto; transform-origin: center bottom; transform-style: preserve-3d; transform: rotateX(var(--lid-angle, -90deg)); }
+  /* The perspective is part of the hinge's own transform, so the vanishing point
+     is always the hinge line. Don't use the perspective property here: Firefox
+     before 154 shifts its origin by the sticky offset of .macbook (bug 2053507)
+     and WebKit can lose a var() in perspective-origin. Either one swings the
+     closing lid down through the base. */
+  .macbook-hinge { position: relative; width: 80%; margin-inline: auto; transform-origin: center bottom; transform-style: preserve-3d; transform: perspective(var(--lid-distance, 5000px)) rotateX(var(--lid-angle, -90deg)); }
   /* Lid, measured from Apple's open front view: 80% of the base's width, a
      1.55% bezel with a deeper chin, and a thin aluminium rim in the base's
      finish. Its bottom sits in the hinge, so the display meets the base in black. */
