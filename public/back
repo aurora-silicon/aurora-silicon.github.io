@@ -1,0 +1,585 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Aurora Silicon contributors
+#
+# Puts back the graphics driver from before the update of January 2027:
+#
+#   curl -fL https://aurorasilicon.org/back | sudo bash              go back
+#   curl -fL https://aurorasilicon.org/back | sudo bash -s forward   allow the new driver again
+#
+# Only packages that are installed are replaced. Every file is checked against
+# the SHA-256 below before anything changes, and one package manager run does
+# the change, so it happens completely or not at all. The new version is blocked
+# for every installed graphics package, also for one that hadn't been updated yet.
+# Only that version is blocked where the package manager can do it: a later,
+# repaired driver still arrives with the normal updates.
+set -uo pipefail
+export LC_ALL=C
+
+MESA_COMMIT=6e98bc6c8765cdc25fcf0a51d140827123203449
+BASE=${AURORA_BACK_URL:-https://github.com/aurora-silicon/aurora-distributions/releases/download/graphics-20261229}
+# system package previous-version new-version sha256 file
+FILES='fedora aurora-flatpak-gl 0:27.0.0-21.fc45.aurora 0:27.0.0-22.fc45.aurora 3c46d2c3bad3a480897094f2f16adc7e8422fb8371a811209199d8ea59ead8a0 fedora-aurora-flatpak-gl.rpm
+fedora mesa-aurora-devel 1:27.0.0-21.fc45.aurora 1:27.0.0-22.fc45.aurora 4b6e2853f5d5ec46937e38e94a0731da9b4bba937e2bc050c7e8ef50b4103acc fedora-mesa-aurora-devel.rpm
+fedora mesa-aurora-dri-drivers 1:27.0.0-21.fc45.aurora 1:27.0.0-22.fc45.aurora 13bb18f794b768b504cb7963b9010ecf3adb80d3cec67257bd4e07469e3ad183 fedora-mesa-aurora-dri-drivers.rpm
+fedora mesa-aurora-fex-guest 1:27.0.0-21.fc45.aurora 1:27.0.0-22.fc45.aurora 00e4093c1624d0fe9b560ab4304f63987b612368934a3be7b30a2676f7f02fe6 fedora-mesa-aurora-fex-guest.rpm
+fedora mesa-aurora-filesystem 1:27.0.0-21.fc45.aurora 1:27.0.0-22.fc45.aurora 595c57540b9ae9a32d5c3ca3811d4bb806b643b4c55aff7e2391f7339c3e4c58 fedora-mesa-aurora-filesystem.rpm
+fedora mesa-aurora-libOpenCL-devel 1:27.0.0-21.fc45.aurora 1:27.0.0-22.fc45.aurora 83f6c03d6201eadd1e24192148ade3ecdc8850e528a1a299abbb9ad765fb3d9e fedora-mesa-aurora-libOpenCL-devel.rpm
+fedora mesa-aurora-libOpenCL 1:27.0.0-21.fc45.aurora 1:27.0.0-22.fc45.aurora cbe3dfb0b209ea7aba9f98f33d279223cc5e48557f74271b4260acf10c539d29 fedora-mesa-aurora-libOpenCL.rpm
+fedora mesa-aurora-va-drivers 1:27.0.0-21.fc45.aurora 1:27.0.0-22.fc45.aurora fb2e8143e1ee0342116313ad24ef2f280189d6a5a9bea0f2eac6ed8e0fa4cd18 fedora-mesa-aurora-va-drivers.rpm
+fedora mesa-aurora-vulkan-drivers 1:27.0.0-21.fc45.aurora 1:27.0.0-22.fc45.aurora b9531a5db1295155d4fefb50c6fc57008f27f90a5c8aaab9a15092c9a065b1f7 fedora-mesa-aurora-vulkan-drivers.rpm
+fedora mesa-aurora-vulkan-lavapipe 1:27.0.0-21.fc45.aurora 1:27.0.0-22.fc45.aurora 5c0bebe3af686af4c97aa18ae725a880ea14c9bca0893497826ac7b3de643298 fedora-mesa-aurora-vulkan-lavapipe.rpm
+arch aurora-flatpak-gl-x86_64 1:27.0.0_devel.202612232225.6e98bc6c876-1 1:27.0.0_devel.202612310853.2529224ca88-1 8a272afb0022fea7f6f978bb8976f41758bc2058b93a48eb6dc32e55c97e2b22 arch-aurora-flatpak-gl-x86_64.pkg.tar.zst
+arch aurora-flatpak-gl 1:27.0.0_devel.202612232225.6e98bc6c876-1 1:27.0.0_devel.202612310853.2529224ca88-1 0217ee20254c52579fda4b44b319fd9320ec1ca2d17bd3379195d9a261f48d71 arch-aurora-flatpak-gl.pkg.tar.xz
+arch mesa-aurora-fex-guest 1:27.0.0_devel.202612232225.6e98bc6c876-1 1:27.0.0_devel.202612310853.2529224ca88-1 0274d456a270da66e21d9ccdf2d8b3062179b09d55a21515bd1ac747a4b738dc arch-mesa-aurora-fex-guest.pkg.tar.zst
+arch mesa-aurora 1:27.0.0_devel.202612232225.6e98bc6c876-1 1:27.0.0_devel.202612310853.2529224ca88-1 9127b0c68da2a2137ae5f317cf4e5b5f6167ff6e8f3fae84295b5a3e63682ee4 arch-mesa-aurora.pkg.tar.xz
+arch opencl-rusticl-aurora 1:27.0.0_devel.202612232225.6e98bc6c876-1 1:27.0.0_devel.202612310853.2529224ca88-1 c74d48c4be91fce67717041c02c16fe712f88bffa1707ffe3fe07b9170ad350a arch-opencl-rusticl-aurora.pkg.tar.xz
+arch vulkan-aurora 1:27.0.0_devel.202612232225.6e98bc6c876-1 1:27.0.0_devel.202612310853.2529224ca88-1 2b6eb7eeec0f665b667aef0f906d2cb1d27af669bfa0eed0b17b6404459621e6 arch-vulkan-aurora.pkg.tar.xz
+arch vulkan-lavapipe-aurora 1:27.0.0_devel.202612232225.6e98bc6c876-1 1:27.0.0_devel.202612310853.2529224ca88-1 068b9c03e949943bd4418aec07185b3d3eb104d444ec35b71f0023d876ee521b arch-vulkan-lavapipe-aurora.pkg.tar.xz
+debian aurora-flatpak-gl 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 cb7f25dff9b6ce3989a871c94ecba2f05cbb7008ff3dd96f6b3a2b37a7cc32fc debian-aurora-flatpak-gl.deb
+debian libegl-mesa0 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 5b5efaad8f4d167ba6528a5a21544ef7f590615d7ddf69bc07ba8a04f4fe706b debian-libegl-mesa0.deb
+debian libegl1-mesa-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 78e013c3fd8d5d23f4d32812cc8ce013f10180e58459660764dbdb485832c54f debian-libegl1-mesa-dev.deb
+debian libgbm-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 8d705af7581667919fde8c2e8ba12b0542dd454b5698e432f0fdc7f8fc0ef9ef debian-libgbm-dev.deb
+debian libgbm1 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 e9095b731b1090af44d478e5e829487ccc188c14826c344939bdecd8eaec0ca9 debian-libgbm1.deb
+debian libgl1-mesa-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 3e4010dc128e0709448a681d1838f403a969192f5b698844abf0b830a78cd21f debian-libgl1-mesa-dev.deb
+debian libgl1-mesa-dri 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 af8ad8fecbca4fdeeafcbdc28a7c923ae961a473fc77993d785542f5f1c7d55b debian-libgl1-mesa-dri.deb
+debian libgles2-mesa-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 6bb5c5f917f701a034a90ab2c0553f2151854e8b13ca65c555a8ad3f79900270 debian-libgles2-mesa-dev.deb
+debian libglx-mesa0 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 ffd3596bc9aa324d9b2ad3567cfb6efc96f50e43766352728d07c384b47642b0 debian-libglx-mesa0.deb
+debian mesa-aurora-fex-guest 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 a16acceb3d876b436aae58dbb811b1645996951c238e6bad37a497bf65c8dece debian-mesa-aurora-fex-guest.deb
+debian mesa-common-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 088cf2b0c8641dfc68db333ace25ed979dd360ae1a745709fc6062ac8d4d26d9 debian-mesa-common-dev.deb
+debian mesa-libgallium 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 f2ed5704b6b51a5013d53ea4832a94d792134921f5b972cddc648d09370b7013 debian-mesa-libgallium.deb
+debian mesa-opencl-icd 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 8ea6d21e1c9ebbf10321d4d7ae1ad83a57d7d77b1329ae6f0f5c808e017d6f44 debian-mesa-opencl-icd.deb
+debian mesa-va-drivers 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 fd552027ced6e907f7b2b69cc41da029c92219bfaa9a511762db9db5f41f1401 debian-mesa-va-drivers.deb
+debian mesa-vdpau-drivers 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 584e0f9dd00eb332d11a89b0ded3198e520ac7a0866a8683d87c4afa48fb9808 debian-mesa-vdpau-drivers.deb
+debian mesa-vulkan-drivers 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 90d56985edd013e2add230524a0b6f1b35a3f2b83e99960a5591e378287b688c debian-mesa-vulkan-drivers.deb
+ubuntu aurora-flatpak-gl 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 f71678f49e75bbb82fa5fc73e712a88d3f31301b8d21be8c855c66e8fa6ea096 ubuntu-aurora-flatpak-gl.deb
+ubuntu libegl-mesa0 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 698d146a296be096bc6d8ef50b743f507fe98b1cf561c34f4bb4ca399d4db30d ubuntu-libegl-mesa0.deb
+ubuntu libegl1-mesa-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 2f1286a1f91c46c27aaa3199cbe410e3f81fae70590366de99ecae79ee294219 ubuntu-libegl1-mesa-dev.deb
+ubuntu libgbm-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 5579a8ba74835e2bc3b5b30691011ea373c71e52501403db98b3e74d0e7ce69f ubuntu-libgbm-dev.deb
+ubuntu libgbm1 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 764e3c81377ca6770ab0c9dbe14dc31f01a2da21f6c91e403151bd5a7f55c210 ubuntu-libgbm1.deb
+ubuntu libgl1-mesa-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 d5b22c695cec6544cdc042161cb66760107064673f7e0d3ed1f25d1ad98d7b28 ubuntu-libgl1-mesa-dev.deb
+ubuntu libgl1-mesa-dri 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 96c95da33171c06d74c3d2c427969e6661ca7e8fe47ca92e2aca97871c8aaeef ubuntu-libgl1-mesa-dri.deb
+ubuntu libgles2-mesa-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 4f70bc73bc529bff616904088bbe32c2d7bdddf379fd0b67f4c34a821bd414fd ubuntu-libgles2-mesa-dev.deb
+ubuntu libglx-mesa0 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 709dd8307350e2f59c21ec68d373c8fdba56b65320265ac8e9bb96b5283ed75d ubuntu-libglx-mesa0.deb
+ubuntu mesa-aurora-fex-guest 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 3c9e180564e77a2ffa872bb1c8b25bf2da5e928aa2eff93b63cee4d3f2f4052b ubuntu-mesa-aurora-fex-guest.deb
+ubuntu mesa-common-dev 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 fa75ab3092b935634c8559cdefbca2d977171c5c8821e4b97847aa170c41ccb9 ubuntu-mesa-common-dev.deb
+ubuntu mesa-libgallium 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 4b5f7902be4b80debcec59f88f9de1f6e35dc57854c6fe06187e245b45be5708 ubuntu-mesa-libgallium.deb
+ubuntu mesa-opencl-icd 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 a9d4b141da1105f01dd00006d9bb5b86c10fbb692593d321d628fc2ed1e98059 ubuntu-mesa-opencl-icd.deb
+ubuntu mesa-va-drivers 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 c363f5d434e0f22b3ed1ae7a75f743d4ae0c9c0cedb4ab8ca9805ed334b4f565 ubuntu-mesa-va-drivers.deb
+ubuntu mesa-vdpau-drivers 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 0415bac47c8fb7561398cb0375e7afbd475b56c7f323546a3701e53c2461ba39 ubuntu-mesa-vdpau-drivers.deb
+ubuntu mesa-vulkan-drivers 27.0.0~devel.202612232225.6e98bc6c876-1 27.0.0~devel.202612310853.2529224ca88-1 d0f0b19da0a98c290188089e21135992f0abb1ac015028c2cb4852c2efd62583 ubuntu-mesa-vulkan-drivers.deb'
+
+say() { printf '%s\n' "$*"; }
+die() { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
+
+detect() {
+	local ID='' VERSION_ID=''
+	# shellcheck source=/dev/null
+	. "${AURORA_BACK_OS_RELEASE:-/etc/os-release}"
+	if [[ -e /etc/NIXOS || $ID == nixos ]]; then
+		say 'On NixOS go back with:  sudo nixos-rebuild switch --rollback'
+		say 'or choose the previous generation in the start menu.'
+		exit 0
+	elif [[ $ID == fedora ]]; then
+		[[ $VERSION_ID == 45 ]] || die "this is for Fedora 45, and this is Fedora $VERSION_ID, which didn't get the new driver."
+		system=fedora
+	elif [[ $ID == ubuntu || $ID == debian ]]; then
+		system=$ID
+	elif command -v pacman >/dev/null; then
+		system=arch
+	else
+		die "this system isn't known here ($ID)."
+	fi
+}
+
+# After an update that was cut off, rpm can have two versions installed (take
+# the newer one) and dpkg can have one that is unpacked but not set up.
+version_of() {
+	case $system in
+	fedora) rpm -q --qf '%{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' "$1" 2>/dev/null | grep '^[0-9]*:' | sort -V | tail -n 1 ;;
+	arch) pacman -Q "$1" 2>/dev/null | cut -d' ' -f2 ;;
+	*) dpkg-query -W -f '${db:Status-Status} ${Version}\n' "$1" 2>/dev/null | sed -nE 's/^(installed|unpacked|half-configured|half-installed|triggers-[a-z]+) //p' | head -n 1 ;;
+	esac
+}
+
+# settled PACKAGE: dpkg can have the right version unpacked, but not set up.
+settled() {
+	[[ $system == fedora || $system == arch ]] ||
+		[[ $(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null) == installed ]]
+}
+
+# newer A B: is A newer than B?
+newer() {
+	case $system in
+	fedora) [[ $(rpm --eval "%{lua: print(rpm.vercmp('${1/:/.}', '${2/:/.}'))}") == 1 ]] ;;
+	arch) [[ $(vercmp "$1" "$2") == 1 ]] ;;
+	*) dpkg --compare-versions "$1" gt "$2" ;;
+	esac
+}
+
+# pacman leaves its lock behind when it is cut off, and then refuses to work.
+# Wait while a program has the lock open, and remove it when none does.
+arch_unlock() {
+	local lock=/var/lib/pacman/db.lck tries
+	for tries in {1..60}; do
+		[[ -e $lock ]] || return 0
+		# Not find's exit code: it is an error whenever a process ends meanwhile.
+		if [[ -z $(find /proc/[0-9]*/fd -lname "$lock" 2>/dev/null) ]]; then
+			rm -f "$lock"
+			return 0
+		fi
+		(( tries > 1 )) || say 'Waiting for another update to finish'
+		sleep 5
+	done
+	return 1
+}
+
+# change FILE...: put these packages in place of the installed ones.
+# Never removes another package: if something needs the new driver, stop and say so.
+change() {
+	case $system in
+	fedora)
+		# rpm, not dnf: it also drops a second version that a cut-off update
+		# left behind, of these packages only, and in the same run. The files
+		# have been checked against their SHA-256 already.
+		local out rc
+		for _ in {1..60}; do
+			out=$(rpm -U --oldpackage --replacepkgs --nosignature "$@" 2>&1)
+			rc=$?
+			[[ $out == *'transaction lock'* ]] || break
+			sleep 5
+		done
+		printf '%s\n' "$out"
+		return $rc ;;
+	arch)
+		arch_unlock || { say 'Another update is still running.'; return 1; }
+		pacman -U --noconfirm "$@" ;;
+	*)
+		export DEBIAN_FRONTEND=noninteractive
+		# A local file can turn an automatic dependency into a manual
+		# install. Remember only the packages we are naming to apt.
+		local auto
+		local -a packages=("${want[@]}" "${same[@]}") saved=()
+		if auto=$(apt-mark showauto "${packages[@]%%=*}"); then
+			if [[ -n $auto ]]; then mapfile -t saved <<<"$auto"; fi
+		else
+			mark_warning=1
+		fi
+		dpkg --configure -a
+		# Name the packages that are right already, too: otherwise apt may
+		# refuse when they need exactly this version of the others.
+		apt-get -o DPkg::Lock::Timeout=300 install -y --no-remove --allow-downgrades --only-upgrade "$@" "${same[@]}" || return $?
+		if (( ${#saved[@]} )); then
+			apt-mark auto "${saved[@]}" || mark_warning=1
+		fi ;;
+	esac
+}
+
+pins=/etc/apt/preferences.d/00aurora-graphics-back
+locks=/etc/dnf/versionlock.toml
+note='aurora-graphics-back: keep the previous graphics driver'
+
+unblock() {
+	case $system in
+	fedora)
+		# Drop our own entries only, each from [[packages]] to the next one.
+		[[ -f $locks ]] || return 0
+		awk -v note="$note" '
+			function flush() { if (!index(entry, note)) printf "%s", entry; entry = "" }
+			/^\[\[packages\]\]/ { flush() }
+			{ entry = entry $0 "\n" }
+			END { flush() }' "$locks" >"$locks.new" && cat "$locks.new" >"$locks"
+		rm -f "$locks.new" ;;
+	arch) sed -i "/^# $note\$/,+1d" /etc/pacman.conf ;;
+	*) rm -f "$pins" ;;
+	esac
+}
+
+# block 'PACKAGE=VERSION [VERSION]'...: keep exactly these versions away.
+block() {
+	local pair version
+	case $system in
+	fedora)
+		# "dnf versionlock exclude" only takes versions a feed still offers,
+		# and says yes to others too. So write its entries and ask dnf.
+		# One entry for each package: two entries would allow each other's version.
+		local listed expect
+		[[ -s $locks ]] || printf 'version = "1.0"\n' >"$locks"
+		for pair; do
+			printf '\n[[packages]]\nname = "%s"\ncomment = "%s"\n' "${pair%%=*}" "$note"
+			for version in ${pair#*=}; do
+				printf '\n[[packages.conditions]]\nkey = "evr"\ncomparator = "!="\nvalue = "%s"\n' "$version"
+			done
+		done >>"$locks"
+		listed=$(dnf versionlock list 2>/dev/null)
+		for pair; do
+			expect="Package name: ${pair%%=*}"
+			for version in ${pair#*=}; do expect+=$'\n'"evr != $version"; done
+			[[ $listed == *"$expect"* ]] || return 1
+		done ;;
+	arch)
+		# pacman can only hold a package, not one version of it.
+		sed -i "0,/^\[options\]/s//[options]\n# $note\nIgnorePkg = ${*%%=*}/" /etc/pacman.conf &&
+			grep -qxF "# $note" /etc/pacman.conf ;;
+	*)
+		for pair; do
+			for version in ${pair#*=}; do
+				printf '%s\n' "Explanation: $note" "Package: ${pair%%=*}" \
+					"Pin: version $version" 'Pin-Priority: -1' ''
+			done
+		done >"$pins" ;;
+	esac
+}
+
+# The packages' own setup refuses an older Flatpak driver, so name the exact one.
+flatpak_back() {
+	command -v flatpak >/dev/null || return 0
+	local ref url rev dir rc=0
+	url=$(flatpak remotes --system --columns=name,url 2>/dev/null | awk '$1 == "aurora-gl" {print $2}')
+	[[ $url == file://* ]] || return 0
+	while read -r ref; do
+		[[ -n $ref ]] || continue
+		ref=runtime/$ref
+		dir=$(flatpak info --system --show-location "$ref") || { rc=1; continue; }
+		[[ $(cat "$dir/files/.aurora-mesa-commit" 2>/dev/null) != "$MESA_COMMIT" ]] || continue
+		rev=$(cat "${url#file://}/refs/heads/$ref" 2>/dev/null)
+		[[ $rev =~ ^[0-9a-f]{64}$ ]] || { rc=1; continue; }
+		flatpak update --system --noninteractive -y --no-deps --no-related --commit="$rev" "$ref" >/dev/null || rc=1
+		dir=$(flatpak info --system --show-location "$ref") &&
+			[[ $(cat "$dir/files/.aurora-mesa-commit" 2>/dev/null) == "$MESA_COMMIT" ]] || rc=1
+	done < <(flatpak list --system --runtime --columns=ref | grep '^org\.freedesktop\.Platform\.GL\.aurora/')
+	return $rc
+}
+
+main() {
+	local system old new name sum file have work rc mark_warning=0
+	local -a want=() same=() paths=() bad=()
+	(( EUID == 0 )) || die 'please run it with sudo.'
+	detect
+	if [[ ${1-} == games || ${1-} == speakers ]]; then
+		(( $# == 1 )) || die 'choose just games or speakers.'
+		command -v python3 >/dev/null || die 'Python 3 is needed to restore these packages.'
+		python3 -I - "$system" "$1" "$BASE" <<'AURORA_RETURN'
+"""Restore a single installed group from signed distribution archives."""
+import hashlib
+import lzma
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+MANIFEST = {"arch": [{"games": {"aurora-proton": ["11.9-19", "11.9-27", "alarm-aurora-proton.pkg.tar.xz"], "aurora-steam-native": ["1:0.r202612202008.048670c2edc-2", "1:0.r202612290830.4d4e948f911-4", "alarm-aurora-steam-native.pkg.tar.xz"], "fex-emu": ["2610.r202612240314.aa9bc3c5009-1", "2611.1.r202612290113.5e6559c6aab-1", "alarm-fex-emu.pkg.tar.xz"], "fex-emu-steam": ["2610.r202612240314.aa9bc3c5009-1", "2611.1.r202612290113.5e6559c6aab-1", "alarm-fex-emu-steam.pkg.tar.xz"], "steam": ["1:0.r202612202008.048670c2edc-2", "1:0.r202612290830.4d4e948f911-4", "alarm-steam.pkg.tar.xz"]}, "speakers": {"aurora-speaker-upgrade": ["0.1-0.63", "0.1-0.64", "alarm-aurora-speaker-upgrade.pkg.tar.xz"], "speakerguardd-v2": ["1.0.0alpha.2-48", "1.0.0alpha.2-49", "alarm-speakerguardd-v2.pkg.tar.xz"]}}, {"alarm-aurora-proton.pkg.tar.xz": "8cb19ac9a1481fbcde12792fcce7c771b3f8b26e9dae11b76c630c3ce9048629", "alarm-aurora-proton.pkg.tar.xz.sig": "9583b6999c2ff60d5605eda15a824c614313598d8abb6a9a6c974aeb1de16968", "alarm-aurora-speaker-upgrade.pkg.tar.xz": "83aea50e5beb0b726a94f2fb9ff5dd6898865c4ca5487e30e064e8368539dec2", "alarm-aurora-speaker-upgrade.pkg.tar.xz.sig": "81709186779af1edc11b46c2b82a368544385c385da41ab609e1c9013fba700d", "alarm-aurora-steam-native.pkg.tar.xz": "38032489da93571bc34d1d464e3bbc870ac0fedca52e4b360785336b0b40e655", "alarm-aurora-steam-native.pkg.tar.xz.sig": "cdbdac4fb0fc30a22a2560c71faf40b41d0a8864ce78fb5371e0e943502b7afe", "alarm-fex-emu-steam.pkg.tar.xz": "42172eefc173f90543bf37a6a11c7c2917e62912d07744e87bfae5c4d170f953", "alarm-fex-emu-steam.pkg.tar.xz.sig": "197c2f9c2074db39f541171b8a195ad2bd876378de21ec18682aff9b519e39d1", "alarm-fex-emu.pkg.tar.xz": "c5351ac7c14e73613f1b18da94a318e96e76a369516b00dd679de23d9d5b6654", "alarm-fex-emu.pkg.tar.xz.sig": "f2b60e10f501980b6cc3d8fed11e1c774e57c3e1b12e29d848c55f4348d9128c", "alarm-speakerguardd-v2.pkg.tar.xz": "f4f5ff9b67fcf3a22740f46431956dbb43bd01bdba44cea98b605a4f9da92ed8", "alarm-speakerguardd-v2.pkg.tar.xz.sig": "d831f9a3e30c67dc975876fa638397098e73cc0e381759cf0d3125bf10c1be8f", "alarm-steam.pkg.tar.xz": "6be2f57b93ecddeabb5e69dfb9998fcd94816d2fbb66b589186bf3c67c16e63d", "alarm-steam.pkg.tar.xz.sig": "0a33dd0c20622781df686a2f4c72ad9611521004eadb0990517abe07604fd6ab"}], "debian": [{"games": {"aurora-proton": ["11.9+aurora8", "11.9+aurora13", "debian-aurora-proton.deb"], "aurora-steam-native": ["1:0+git202612202008.048670c2edc-1", "1:0+git202612290830.4d4e948f911-3", "debian-aurora-steam-native.deb"], "fex-emu": ["2610+git202612240314.aa9bc3c5009-1", "2610+git202612290113.5e6559c6aab-1", "debian-fex-emu.deb"], "fex-emu-config": ["2610+git202612240314.aa9bc3c5009-1", "2610+git202612290113.5e6559c6aab-1", "debian-fex-emu-config.deb"], "fex-emu-steam": ["2610+git202612240314.aa9bc3c5009-1", "2610+git202612290113.5e6559c6aab-1", "debian-fex-emu-steam.deb"], "steam": ["1:0+git202612202008.048670c2edc-1", "1:0+git202612290830.4d4e948f911-3", "debian-steam.deb"]}, "speakers": {"aurora-speaker-upgrade": ["0.1-35", "0.1-36", "debian-aurora-speaker-upgrade.deb"], "speakerguardd-v2": ["1.0.0~alpha.2-33", "1.0.0~alpha.2-34", "debian-speakerguardd-v2.deb"]}}, {"debian-InRelease": "5abbeb9d2580b6035a0ec97d796bf3f6dd3e2b28a8ce547bbe2e7d284b096af3", "debian-Packages.xz": "574846433fd602a25ab8156d79e518754814358676a3973a2ecca092ba45fe43", "debian-all.xz": "9feaa99d05e8918ff077a45a07a197cf7dd0cf1b57f88bc15b65363c45d16228", "debian-aurora-proton.deb": "8aeeaa71fe6d8787d9c500e8ab8910d7e9b04613d00731d93989d6537dd90b00", "debian-aurora-speaker-upgrade.deb": "20ff2f4d3977ad7e16858f3d3457115a98e2f6113046bfb0fca6a40180cefa6b", "debian-aurora-steam-native.deb": "607f001a86fe01445649588d748ec3b6dcf9050f1fbf9a75159b5090c986cdb6", "debian-fex-emu-config.deb": "eb8cefcfe2aa094304c69708cc30de93d53ec665e585d7b67725e3170976ac78", "debian-fex-emu-steam.deb": "5b1e3b1c0e3b56f70f536f1121c46d303b6023cf24a4fb5e514acfe682b867ad", "debian-fex-emu.deb": "d512cb03cd667e1cd608ed5b54f8caea52b9a52382fd071246b866f37d158089", "debian-speakerguardd-v2.deb": "123392714b608d5b5226dd5a691aa240fb6182765d49ae9448ded701131cf711", "debian-steam.deb": "188f60c67479571bc2c1509e609a33f4abadbd526ea2f56e1a77dda9d7854e91"}], "fedora": [{"games": {"aurora-proton": ["0:11.9-19.fc45", "0:11.9-28.fc45", "fedora-aurora-proton.rpm"], "aurora-steam-native": ["0:0-19.git7bec4f5.fc45", "0:0-25.git4d4e948f.fc45", "fedora-aurora-steam-native.rpm"], "fex-emu": ["0:2610-25.fc45.aurora", "0:2610-32.fc45.aurora", "fedora-fex-emu.rpm"], "fex-emu-devel": ["0:2610-25.fc45.aurora", "0:2610-32.fc45.aurora", "fedora-fex-emu-devel.rpm"], "fex-emu-filesystem": ["0:2610-25.fc45.aurora", "0:2610-32.fc45.aurora", "fedora-fex-emu-filesystem.rpm"], "fex-emu-steam": ["0:2610-25.fc45.aurora", "0:2610-32.fc45.aurora", "fedora-fex-emu-steam.rpm"], "fex-emu-thunks": ["0:2610-25.fc45.aurora", "0:2610-32.fc45.aurora", "fedora-fex-emu-thunks.rpm"], "fex-emu-utils": ["0:2610-25.fc45.aurora", "0:2610-32.fc45.aurora", "fedora-fex-emu-utils.rpm"], "steam": ["0:0-19.git7bec4f5.fc45", "0:0-25.git4d4e948f.fc45", "fedora-steam.rpm"]}, "speakers": {"aurora-speaker-upgrade": ["0:0.1-0.62.20261224git2be6c1831cd5.fc45", "0:0.1-0.63.20261229gitaada1a356c87.fc45", "fedora-aurora-speaker-upgrade.rpm"], "speakerguardd-v2": ["0:1.0.0~alpha.2-0.96.20261224git2be6c1831cd5.fc45", "0:1.0.0~alpha.2-0.97.20261229gitaada1a356c87.fc45", "fedora-speakerguardd-v2.rpm"], "speakerguardd-v2-selinux": ["0:1.0.0~alpha.2-0.96.20261224git2be6c1831cd5.fc45", "0:1.0.0~alpha.2-0.97.20261229gitaada1a356c87.fc45", "fedora-speakerguardd-v2-selinux.rpm"]}}, {"fedora-aurora-proton.rpm": "f5037b870d3d6cfec5e9b60f54df8e7813830c2cf01ba96f39f4ddbc38d85e2e", "fedora-aurora-speaker-upgrade.rpm": "030a9b87aa2e5f1a2c1b43f5a41a969c9d5dbac3bfdcc5c5c3d5340ee4b0b17d", "fedora-aurora-steam-native.rpm": "ff80e74e398fed6add35519a81d53427954821dc73ec0d992e19954aa0ebfa74", "fedora-fex-emu-devel.rpm": "b32edd547c39515435897f95602a0ed804251504725458e8b675ff6958a8daff", "fedora-fex-emu-filesystem.rpm": "017bdd26533772395c9a56cec2108601aa699f275ae9d6f1c7278c40133fd153", "fedora-fex-emu-steam.rpm": "20af4980e14540344593058122763d4e35ef72e792a8c7428b9af589f6203077", "fedora-fex-emu-thunks.rpm": "0f7f9aaa0aa6056eb9e5f051d593e763cb49f3d428f41c6bc816279d01ac0b1b", "fedora-fex-emu-utils.rpm": "bda2be00fb26ff786664f7b32859e1ad071abc5f5c4fa86509551ea155875ffd", "fedora-fex-emu.rpm": "eb6dbfcbf80431b8cd348a2b3852a0688c321e405ea0e5e6d52867a8f148e738", "fedora-speakerguardd-v2-selinux.rpm": "a6aa8d992c0cf1aa113803fd1340ebe52451d3db14096f991de63a34242417b3", "fedora-speakerguardd-v2.rpm": "6f9aca501366ec972cc720a871b3fe6dab8daf39906d63b605f6125ac79b6c79", "fedora-steam.rpm": "3a34ed89483fab39c1c27b168c30659e87f05ed3cb7ebb9c3ccd56dfe9fca4ac"}], "ubuntu": [{"games": {"aurora-proton": ["11.9+aurora8", "11.9+aurora11", "ubuntu-aurora-proton.deb"], "aurora-steam-native": ["1:0+git202612132157.5f0eff14ef8-2", "1:0+git202612290830.4d4e948f911-3", "ubuntu-aurora-steam-native.deb"], "fex-emu": ["2610+git202612240314.aa9bc3c5009-2", "2610+git202612290113.5e6559c6aab-1", "ubuntu-fex-emu.deb"], "fex-emu-config": ["2610+git202612240314.aa9bc3c5009-2", "2610+git202612290113.5e6559c6aab-1", "ubuntu-fex-emu-config.deb"], "fex-emu-steam": ["2610+git202612240314.aa9bc3c5009-2", "2610+git202612290113.5e6559c6aab-1", "ubuntu-fex-emu-steam.deb"], "steam": ["1:0+git202612132157.5f0eff14ef8-2", "1:0+git202612290830.4d4e948f911-3", "ubuntu-steam.deb"]}, "speakers": {"aurora-speaker-upgrade": ["0.1-35", "0.1-36", "ubuntu-aurora-speaker-upgrade.deb"], "speakerguardd-v2": ["1.0.0~alpha.2-31", "1.0.0~alpha.2-32", "ubuntu-speakerguardd-v2.deb"]}}, {"ubuntu-InRelease": "0ce99d70ce6ce21d62fd981276fb0badbd40837ed32b71d486214987898e6b8f", "ubuntu-Packages.xz": "0b8e5aa2f15a36a71168cbcfb9a3a797c318425ff0eeeec9954f3aab3521bd40", "ubuntu-all.xz": "e53db3f4a02b51df5e1fc2d001c55fc704489dd5b800c2a801d6e9a68546a06d", "ubuntu-aurora-proton.deb": "0cd2295b7156f5092e0891764cabdaadfeb3d708a28232d676dfb2c72d903eaa", "ubuntu-aurora-speaker-upgrade.deb": "cf3821129cc426670a736f91c2bb9fb660e682c97c7ab26b454340f52a8587d2", "ubuntu-aurora-steam-native.deb": "ec36109198b1539694991774e2f2bb28e387f85be8e23102da380c386aa25cad", "ubuntu-fex-emu-config.deb": "03b9f96746b7478563182c8c4d61a78af7c6cb6eacdf5ddb922b918075ede4c7", "ubuntu-fex-emu-steam.deb": "3034285e9ce2237d1482a4aa4a25d23702475671d614e22f226ea52fbf718b81", "ubuntu-fex-emu.deb": "ce0e6591a38eb69c04b90de6d23b708aef213d84d726b364c32be1431c9b95e3", "ubuntu-speakerguardd-v2.deb": "0afaabd1fd384971295069faf0d65113b1a00b551f6a96c3d061e3f4fafc9004", "ubuntu-steam.deb": "2f9c7dcbc96e6a74c0f995aeb17c2759cbf8a4c5a1eed92806495b4e8ab34b29"}]}
+GUARD = 'speakerguardd-v2.service'
+KEYRING = '/usr/share/keyrings/aurora-archive-keyring.gpg'
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def run(*argv):
+    proc = subprocess.run(argv, stdout=subprocess.PIPE, text=True, stdin=subprocess.DEVNULL,
+                          stderr=subprocess.PIPE, timeout=180)
+    require(proc.returncode == 0, f'{argv[0]} could not complete its check')
+    return proc.stdout
+
+
+def inventory(system):
+    if system == 'fedora':
+        text = run('rpm', '-qa', '--qf', r'%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n')
+    elif system == 'arch':
+        text = run('pacman', '-Q')
+    else:
+        require(not run('dpkg', '--audit').strip(), 'run sudo dpkg --configure -a before retrying')
+        text = run('dpkg-query', '-W', '-f', r'${Package} ${Version} ${db:Status-Abbrev}\n')
+    versions = {}
+    for line in text.splitlines():
+        if system in ('debian', 'ubuntu'):
+            fields = line.split()
+            if len(fields) != 3 or fields[2] in ('rc', 'un', 'pn'):
+                continue
+            name, version, status = fields
+            if status != 'ii':
+                version = 'held or incomplete'
+        else:
+            name, version = line.split()
+        versions[name] = version if name not in versions else 'multiple versions'
+    require(versions, 'the installed package list is empty')
+    return versions
+
+
+def select(rows, installed):
+    result = {}
+    for name, (old, new, filename) in rows.items():
+        if name not in installed or installed[name] == old:
+            continue
+        require(installed[name] == new, f'{name} does not match this update')
+        result[name] = (old, filename)
+    if result and 'speakerguardd-v2' in rows:
+        require('speakerguardd-v2' in installed, 'speaker protection is missing')
+    return result
+
+
+def checksum(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def fetch(base, name, hashes, root):
+    path = root / name
+    run('curl', '--disable', '--proto', '=https', '--proto-redir', '=https', '--max-time', '150',
+        '--fail', '--silent', '--show-error', '--location', '--output', path, base + '/' + name)
+    require(checksum(path) == hashes[name], f'wrong checksum for {name}')
+    return path
+
+
+def apt_proof(system, download, root):
+    # Verify the frozen archive receipt as a historical document, never as an
+    # active apt source. Every file including the receipt is pinned by digest.
+    receipt = download(system + '-InRelease')
+    verified = root / 'signed'
+    if shutil.which('sqv'):
+        run('sqv', '--keyring', KEYRING, '--cleartext', '--output', verified, receipt)
+    else:
+        run('gpgv', '--keyring', KEYRING, '--output', verified, receipt)
+    lines = [line.split() for line in verified.read_text().splitlines()]
+    accepted = set()
+    for suffix, arch in [('Packages.xz', 'arm64'), ('all.xz', 'all')]:
+        index = download(system + '-' + suffix)
+        row = [checksum(index), str(index.stat().st_size), f'main/binary-{arch}/Packages.xz']
+        require(row in lines, 'unsigned package index')
+        content = lzma.decompress(index.read_bytes()).decode()
+        accepted.update(re.findall(r'^SHA256: ([0-9a-f]{64})$', content, re.M))
+    return accepted
+
+
+def apt_command(files, expected, approved):
+    for name, path in files.items():
+        require(checksum(path) in approved and run('dpkg-deb', '-f', path, 'Package').strip() == name
+                and run('dpkg-deb', '-f', path, 'Version').strip() == expected[name],
+                f'unverified archive for {name}')
+    plan = run('apt-get', '-s', 'install', '--no-remove', '--allow-downgrades', '--only-upgrade',
+               '--no-install-recommends', *files.values())
+    changes = {}
+    for line in plan.splitlines():
+        words = line.split()
+        if not words or words[0] not in ('Inst', 'Remv', 'Purg', 'Conf'):
+            continue
+        name = words[1].split(':')[0]
+        require(name in expected and words[0] in ('Inst', 'Conf'), 'another package would change')
+        if words[0] == 'Inst':
+            changes[name] = line.partition('(')[2].split()[0]
+    require(changes == expected, 'the transaction differs from the requested return')
+    # Install only the verified local archives, with no second dependency solve.
+    options = ['--force-confdef', '--force-confold', '--install']
+    run('dpkg', '--no-act', *options, *files.values())
+    return ['dpkg', *options, *files.values()]
+
+
+def rpm_command(files, expected, installed):
+    for name, path in files.items():
+        proof = run('rpmkeys', '--checksig', '--verbose', path)
+        require(re.search(r'signature.*:\s*OK\s*$', proof, re.I | re.M),
+                f'signature verification failed for {name}')
+        label = run('rpm', '-qp', '--qf', '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}', path)
+        require(label == f'{name} {expected[name]}', f'unexpected version of {name}')
+        for row in run('rpm', '-qp', '--obsoletes', path).splitlines():
+            require(row.split()[0] not in installed, 'another package could be replaced')
+    cmd = ['rpm', '-F', '--oldpackage', *files.values()]
+    run(*cmd, '--test')
+    return cmd
+
+
+def arch_command(files, expected, download, root):
+    for path in files.values():
+        run('pacman-key', '--verify', download(path.name + '.sig'), path)
+    plan = run('pacman', '-Up', '--noconfirm', '--print-format', '%n %v', *files.values())
+    require(dict(line.split() for line in plan.splitlines()) == expected,
+            'another package would change')
+    # Check again under pacman's transaction lock. Installation of an extra
+    # dependency and removal of an installed package both abort the transaction.
+    guard = root / 'scope.py'
+    guard.write_text('import sys\nsys.exit(set(sys.stdin.read().split()) != ' + repr(set(files)) + ')\n')
+    for op, command in [('Upgrade', f'/usr/bin/python3 -I {guard}'),
+                        ('Install\nOperation = Remove', '/usr/bin/false')]:
+        hook = root / ('00-aurora-' + op.splitlines()[0] + '.hook')
+        hook.write_text(f'[Trigger]\nOperation = {op}\nType = Package\nTarget = *\n\n'
+                        f'[Action]\nWhen = PreTransaction\nExec = {command}\n'
+                        'NeedsTargets\nAbortOnFail\n')
+    return ['pacman', '--hookdir', root, '-U', '--noconfirm', *files.values()]
+
+
+class GuardUnavailable(ValueError):
+    """Package versions are correct but speaker protection is unconfirmed."""
+
+
+def guard_running():
+    try:
+        text = run('systemctl', 'show', '--property=LoadState,ActiveState,SubState,MainPID', GUARD)
+        state = dict(line.split('=', 1) for line in text.splitlines())
+        if state['LoadState'] == 'loaded':
+            if state['ActiveState'] == 'inactive':
+                return False
+            if (state['ActiveState'] == 'active' and state['SubState'] == 'running'
+                    and int(state['MainPID']) > 0):
+                return True
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError):
+        pass
+    raise ValueError(f'cannot verify {GUARD}. Keep the speakers muted and check the service')
+
+
+def guard_needed():
+    # Only a positively inactive unit should be left alone. A crash loop or
+    # unavailable manager must not prevent installation of the working version.
+    try:
+        return guard_running()
+    except ValueError:
+        return True
+
+
+def check_guard(was_running):
+    if was_running:
+        # A package script can queue a nonblocking try-restart. A synchronous
+        # start waits for the notify service without stopping a healthy process.
+        try:
+            run('systemctl', 'start', GUARD)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            raise ValueError(f'could not start {GUARD}. Keep the speakers muted and check the service') from exc
+    # systemctl start can succeed even when a unit condition prevented startup.
+    require(guard_running(), f'{GUARD} is not running. Keep the speakers muted and check the service')
+
+
+def restore(system, group, base):
+    groups, hashes = MANIFEST[system]
+    before = inventory(system)
+    selected = select(groups[group], before)
+    if not selected:
+        if group == 'speakers' and 'speakerguardd-v2' in before:
+            try:
+                check_guard(False)
+            except ValueError as exc:
+                raise GuardUnavailable(f'No packages needed restoring. {exc}') from exc
+        print('No installed packages in this group need restoring.')
+        return
+    with tempfile.TemporaryDirectory(prefix='aurora-return-', dir='/var/lib') as tmp:
+        root = Path(tmp)
+
+        def download(name):
+            return fetch(base, name, hashes, root)
+
+        expected = {name: old for name, (old, _) in selected.items()}
+        files = {name: download(filename) for name, (_, filename) in selected.items()}
+        if system == 'fedora':
+            cmd = rpm_command(files, expected, before)
+        elif system == 'arch':
+            cmd = arch_command(files, expected, download, root)
+        else:
+            cmd = apt_command(files, expected, apt_proof(system, download, root))
+        require(inventory(system) == before, 'another package transaction ran during verification')
+        was_running = group == 'speakers' and guard_needed()
+        transaction_error = None
+        print('Restoring ' + ', '.join(sorted(expected)) + '.', flush=True)
+        # Leave the native transaction in control of its own locks and timing.
+        try:
+            subprocess.run(cmd, check=True, stdin=subprocess.DEVNULL)
+            require(inventory(system) == {**before, **expected},
+                    'the package manager finished with unexpected versions')
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            advice = ('run sudo dpkg --configure -a, then repeat the same recovery command'
+                      if system in ('debian', 'ubuntu') else 'repeat the same recovery command')
+            if group == 'speakers':
+                advice = 'keep sound muted and ' + advice
+            transaction_error = f'the package transaction did not finish, {advice}'
+            raise ValueError(transaction_error) from exc
+        finally:
+            if group == 'speakers':
+                try:
+                    check_guard(was_running)
+                except ValueError as exc:
+                    if transaction_error:
+                        raise ValueError(f'{transaction_error}. {exc}') from exc
+                    msg = 'The previous packages are back.'
+                    if not was_running:
+                        msg += ' Speaker protection was already inactive before recovery.'
+                    raise GuardUnavailable(f'{msg} {exc}') from exc
+    if group == 'speakers':
+        print('Restart now before using the speakers.')
+    print('Restored the previous packages. The next update may offer the newer packages again.')
+
+
+if __name__ == '__main__':
+    try:
+        restore(*sys.argv[1:])
+    except GuardUnavailable as exc:
+        sys.exit(f'{exc}.')
+    except (ValueError, OSError, KeyError, IndexError, lzma.LZMAError, subprocess.SubprocessError) as exc:
+        sys.exit(f'Stopped. {exc}.')
+AURORA_RETURN
+		return $?
+	fi
+	case ${1-} in
+	'') ;;
+	forward)
+		unblock
+		say 'The new graphics driver is allowed again. It comes with your next normal update.'
+		exit 0 ;;
+	*) die "unknown word: $1" ;;
+	esac
+
+	work=$(mktemp -d /var/tmp/aurora-graphics-back.XXXXXX) || die 'no room for the download.'
+	# shellcheck disable=SC2064
+	trap "rm -rf '$work'" EXIT
+	chmod 755 "$work"
+
+	while read -r on name old new sum file; do
+		[[ $on == "$system" ]] || continue
+		have=$(version_of "$name")
+		[[ -n $have ]] || continue
+		if ! newer "$have" "$old" && settled "$name"; then
+			bad+=("$name=$new")
+			[[ $have != "$old" ]] || same+=("$name=$old")
+			continue
+		fi
+		# Another version than the one of the update is blocked as well.
+		if newer "$have" "$old" && [[ $have != "$new" ]]; then new="$new $have"; fi
+		bad+=("$name=$new")
+		want+=("$name=$old")
+		say "Fetching $name"
+		curl -fsSL --retry 3 -o "$work/$file" "$BASE/$file" || die "the download of $file failed. Is the network up? Nothing was changed."
+		sha256sum --status -c - <<<"$sum  $work/$file" || die "$file isn't the file it should be. Nothing was changed."
+		paths+=("$work/$file")
+	done <<<"$FILES"
+
+	if (( ${#bad[@]} )); then
+		unblock
+		block "${bad[@]}" || say "Note: the new driver could not be blocked. Don't install updates until we write."
+	fi
+	if (( ${#want[@]} )); then
+		say 'Putting the previous graphics driver back. This can take a few minutes.'
+		change "${paths[@]}" >"$work/log" 2>&1 </dev/null
+		rc=$?
+		if (( mark_warning )); then
+			say 'Warning: could not preserve APT automatic installation marks. Check them before removing any packages.'
+		fi
+		for name in "${want[@]}" "${same[@]}"; do
+			[[ $(version_of "${name%%=*}") == "${name#*=}" ]] && settled "${name%%=*}" || rc=1
+		done
+		(( rc == 0 )) || { unblock; tail -n 20 "$work/log" >&2; die 'the package manager refused. See the lines above.'; }
+	else
+		say 'The graphics packages are already the previous ones.'
+	fi
+	flatpak_back || say 'Note: apps from Flathub may still use the new driver.'
+	say '' 'Done. Please restart now:  sudo reboot'
+	if [[ $system == arch ]]; then
+		say 'Your updates skip the graphics driver from now on. When we write that a repair is out,'
+		say 'run the same line again with  -s forward  at the end, then update.'
+	else
+		say 'Updates are fine: they skip the version that made trouble and bring a later one.'
+	fi
+}
+
+main "$@"
