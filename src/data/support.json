@@ -1480,6 +1480,14 @@
       }
     },
     "j715": {
+      "Passkeys": {
+        "state": "works",
+        "note": "Opt in. A J715 owner registered a passkey and signed in with Aurora Touch ID on Fedora 45 (reported 2026-12-31)."
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "Opt in. A J715 owner confirmed Secure Enclave-backed disk unlock at startup on Fedora 45 (reported 2026-12-31)."
+      },
       "Wake-on-WLAN": {
         "state": "works",
         "note": "Wake by magic packet over Wi-Fi on supported suspend modes. Support confirmed by Aurora (2026-12-08)."
