@@ -1479,6 +1479,16 @@
         "note": "M5 Pro, Max and Ultra support, per Aurora, 2026-11-14"
       }
     },
+    "j713": {
+      "Passkeys": {
+        "state": "works",
+        "note": "Opt in. Reported working on Fedora Remix Aurora on a 13-inch M4 MacBook Air (2027-01-01)."
+      },
+      "Encrypted disk unlock": {
+        "state": "works",
+        "note": "Opt in. Reported working on Fedora Remix Aurora on a 13-inch M4 MacBook Air (2027-01-01)."
+      }
+    },
     "j715": {
       "Wake-on-WLAN": {
         "state": "works",
