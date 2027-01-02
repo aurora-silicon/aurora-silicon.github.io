@@ -51,4 +51,4 @@ Explain the problem, the change or observation, and how you verified it. Make li
 
 If generative AI contributed to a submission, disclose that involvement in the pull request, as required by the project policies: end its description with a plain `Assisted-by:` line naming the model or tool, for example `Assisted-by: LLM (Claude:Opus 5.5)`. Commits carry your identity only, with no AI co-author or similar trailers. You remain responsible for the submitted content.
 
-Keep project-derived findings, patches, and related technical discussion within Aurora-controlled spaces. Do not send them to upstream projects.
+Keep project-derived findings, patches, and related technical discussion within Aurora-controlled spaces. Do not send Aurora-derived work to Asahi Linux or NT-for-ASi. Coordinated Linux kernel upstreaming to LKML is the exception: contact the team on Discord first, and follow the receiving project's contribution and AI disclosure rules. See the [project policies](/docs/policies/#do-not-send-aurora-work-to-asahi-linux-or-nt-for-asi).

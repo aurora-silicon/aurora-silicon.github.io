@@ -84,25 +84,31 @@ where appropriate, further action being taken by the project administrators.
 If an AI generated it under your direction, treat it as your contribution and
 your responsibility — and disclose it.
 
-## Do not contact upstream projects
+## Do not send Aurora work to Asahi Linux or NT-for-ASi
 
 Do not, under any circumstances, report bugs, submit issues, open pull requests,
-make suggestions, or otherwise send project-derived findings to upstream
-repositories or their maintainers.
+make suggestions, or otherwise send project-derived findings to Asahi Linux
+or NT-for-ASi repositories or their maintainers.
 
 Our approach to LLM usage and decompilation differs significantly from both
 Asahi Linux and NT-for-ASi. Content produced by Aurora Silicon — or produced as
 a result of work conducted within this project — should be treated as unusable
 from the perspective of those upstream projects.
 
-:::caution[Do not upstream our work]
+:::caution[Do not send Aurora work to Asahi Linux or NT-for-ASi]
 Keep Aurora Silicon development, findings, patches, reverse-engineering work
-and related technical discussion within Aurora Silicon-controlled spaces.
+and related technical discussion within Aurora Silicon-controlled spaces,
+except for coordinated Linux kernel upstreaming described below.
 :::
 
 This is not about credit or secrecy. We depend heavily on the projects listed
 under [the project repositories](https://github.com/aurora-silicon), and this rule exists to protect their work
 from contamination by ours — not to keep ours to ourselves.
+
+Upstreaming Linux kernel changes to LKML is a separate effort and we welcome
+help with it. Get in touch with our team on Discord to coordinate submissions,
+and follow the receiving project's contribution and AI disclosure rules. This
+exception does not permit sending Aurora-derived work to Asahi Linux or NT-for-ASi.
 
 ## If you are unsure
 

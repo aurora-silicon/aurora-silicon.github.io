@@ -86,6 +86,7 @@ export default defineConfig({
           { label: 'Support records', slug: 'docs/hardware' },
         ] },
         { label: 'Linux', slug: 'docs/linux' },
+        { label: 'Platform Security', slug: 'docs/platform-security' },
         { label: 'Contribute', items: [
           { label: 'Getting involved', slug: 'docs/contributing' },
           { label: 'Policies & guidelines', slug: 'docs/policies' },
