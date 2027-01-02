@@ -78,6 +78,7 @@ export default defineConfig({
           { label: 'Download', slug: 'docs/download' },
           { label: 'Finish in Recovery', slug: 'docs/recovery' },
           { label: 'Troubleshooting', slug: 'docs/troubleshooting' },
+          { label: 'FAQ', slug: 'docs/faq' },
           { label: 'Project overview', slug: 'docs/project' },
           { label: 'Attribution', slug: 'docs/attribution' },
         ] },
@@ -86,6 +87,7 @@ export default defineConfig({
           { label: 'Support records', slug: 'docs/hardware' },
         ] },
         { label: 'Linux', slug: 'docs/linux' },
+        { label: 'Platform Security', slug: 'docs/platform-security' },
         { label: 'Contribute', items: [
           { label: 'Getting involved', slug: 'docs/contributing' },
           { label: 'Policies & guidelines', slug: 'docs/policies' },
