@@ -71,15 +71,13 @@ Aurora exposes a dedicated, read-only attestation character device rather than t
 | ioctl | Purpose |
 | --- | --- |
 | `ATTEST_INFO_CMD` | Reports ABI version, SEP service readiness, machine-reference-key availability, whether the boot handoff exists, CSR lock state, measured-boot-log length, CSR slot UUID, flags and SHA-384 digest. These fields describe available evidence; they are not themselves a signed attestation. |
-| `ATTEST_OSKA_DAK_CMD` | Requests the raw DAK-backed attestation of the driver's cached machine reference key using a caller-provided fresh challenge of 16–32 bytes. Userspace supplies a nonce and output buffer, not a private key or arbitrary attestation request. |
+| `ATTEST_OSKA_DAK_CMD` | Requests the raw DAK-backed attestation of the driver's cached machine reference key using a caller-provided fresh challenge of 16–32 bytes. Userspace supplies a nonce and output buffer. |
 | `ATTEST_PNON_RO_CMD` | Retrieves permitted read-only LocalPolicy-related records, including the Owner Identity Certificate (OIC) and booted LocalPolicy. It accepts only the allowlisted selectors, not arbitrary commands or policy modifications. |
 | `ATTEST_MBL_READ_CMD` | Reads the measured-boot log from the recorded boot handoff at a caller-specified byte offset, returning the number of bytes copied; zero bytes at the end of the log. |
 
-The DAK and PNON operations return the original firmware records for verification in userspace. The caller supplies an output buffer and its capacity; the ABI returns the actual length or an error. There is no TPM command passthrough, generic signing API or private-key export in this interface. A missing handoff, unavailable SEP service, rejected challenge or failed request is not successful attestation.
+The DAK and PNON operations return the original firmware records for verification in userspace. The caller supplies an output buffer and its capacity; the ABI returns the actual length or an error.
 
 For remote verification, use a fresh verifier-issued nonce, validate the Apple certification chain against trusted pinned roots, and check the expected machine and boot measurements against independently approved reference values. A measured-boot log alone is not proof: the verifier must validate its relationship to the signed hardware evidence and reject missing or mismatched measurements. The [Aurora attestation reference verifier](https://github.com/aurora-silicon/aurora-platform/tree/main/attestation) documents the supported SEP CSR and CoRIM profiles, and the [kernel implementation](https://github.com/aurora-silicon/linux/blob/9a13b0f009c125d7077fddde33f5e1a4610bc32a/drivers/soc/apple/attest.rs) documents the exact ABI behavior.
-
-Availability depends on the kernel, SEP firmware and successful boot handoff. The reference verifier is an opt-in development integration and does not establish game entitlement or universal anti-cheat support. Attestation records can identify a device; share raw blobs only with an intended trusted verifier, not in public diagnostic reports.
 
 ## Attestation trust model
 
@@ -102,9 +100,9 @@ Trusted verifier                            Mac being checked
   Missing or mismatched evidence -> no approval
 ```
 
-The nonce prevents replay when the verifier issues unpredictable challenges and consumes them once. The certification chain and independently pinned reference values establish what the verifier is willing to trust, not what the client claims. A result only covers the evidence and policy checked by that profile; it does not establish the absence of all runtime compromise, DMA isolation, or entitlement to an anti-cheat service.
+The nonce prevents replay when the verifier issues unpredictable challenges and consumes them once. The certification chain and independently pinned reference values establish what the verifier is willing to trust, not what the client claims.
 
-See the [Stage 1 SEP DAK verifier and threat model](https://github.com/aurora-silicon/aurora-platform/blob/db67f0f98d17b2e26beeca008a277bd49693c23c/attestation/sep_stage1/README.md) and the [opt-in SEP CSR/CoRIM reference service](https://github.com/aurora-silicon/aurora-platform/blob/db67f0f98d17b2e26beeca008a277bd49693c23c/attestation/README.md). The reference service is not a claim of production fleet enrollment or universal platform certification.
+See the [Stage 1 SEP DAK verifier and threat model](https://github.com/aurora-silicon/aurora-platform/blob/db67f0f98d17b2e26beeca008a277bd49693c23c/attestation/sep_stage1/README.md) and the [opt-in SEP CSR/CoRIM reference service](https://github.com/aurora-silicon/aurora-platform/blob/db67f0f98d17b2e26beeca008a277bd49693c23c/attestation/README.md).
 
 ## What ships today
 
