@@ -15,6 +15,7 @@ We invite anyone with their agents to come and contribute. Make PRs, they're val
 
 - [Download](/docs/download/)
 - [Device support](/devices/)
+- [FAQ](/docs/faq/)
 - [Linux development](/docs/linux/)
 - [Platform Security](/docs/platform-security/)
 - [Contributing](/docs/contributing/)

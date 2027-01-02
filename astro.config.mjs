@@ -78,6 +78,7 @@ export default defineConfig({
           { label: 'Download', slug: 'docs/download' },
           { label: 'Finish in Recovery', slug: 'docs/recovery' },
           { label: 'Troubleshooting', slug: 'docs/troubleshooting' },
+          { label: 'FAQ', slug: 'docs/faq' },
           { label: 'Project overview', slug: 'docs/project' },
           { label: 'Attribution', slug: 'docs/attribution' },
         ] },
