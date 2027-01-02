@@ -1,0 +1,89 @@
+name: Live upgrade.sh check
+
+# Daily check of the published https://aurorasilicon.org/upgrade.sh against
+# the live Aurora package repositories (Fedora 45/44, ALARM, Debian, Ubuntu, NixOS).
+# Runs package transactions and kernel-name lookups for real on arm64 so repo/script
+# drift (file conflicts, kernel version naming changes) is caught within a day.
+
+on:
+  schedule:
+    - cron: '15 6 * * *'
+  workflow_dispatch:
+    inputs:
+      script_url:
+        description: 'URL of upgrade.sh to test (or "local" to test public/upgrade.sh from this ref)'
+        required: false
+        default: 'https://aurorasilicon.org/upgrade.sh'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upgrade-live-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fedora:
+    name: Fedora Asahi Remix ${{ matrix.release }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['45', '44']
+    container:
+      image: registry.fedoraproject.org/fedora:${{ matrix.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run live upgrade transaction and kernel check
+        env:
+          SCRIPT_URL: ${{ inputs.script_url || 'https://aurorasilicon.org/upgrade.sh' }}
+        run: bash scripts/check-upgrade-live.sh fedora "${{ matrix.release }}"
+
+  alarm:
+    name: Asahi Arch Linux ARM
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    container:
+      image: menci/archlinuxarm:base-devel
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run live upgrade transaction and kernel check
+        env:
+          SCRIPT_URL: ${{ inputs.script_url || 'https://aurorasilicon.org/upgrade.sh' }}
+        run: bash scripts/check-upgrade-live.sh alarm
+
+  debian:
+    name: Asahi ${{ matrix.distro }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: debian
+            image: debian:testing
+          - distro: ubuntu
+            image: ubuntu:26.04
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run live upgrade transaction and kernel check
+        env:
+          SCRIPT_URL: ${{ inputs.script_url || 'https://aurorasilicon.org/upgrade.sh' }}
+        run: bash scripts/check-upgrade-live.sh "${{ matrix.distro }}"
+
+  nixos:
+    name: NixOS on Apple Silicon
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    container:
+      image: nixos/nix:latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run live upgrade flake rewrite and eval check
+        env:
+          SCRIPT_URL: ${{ inputs.script_url || 'https://aurorasilicon.org/upgrade.sh' }}
+        run: sh scripts/check-upgrade-live.sh nixos
