@@ -45,10 +45,15 @@ Your macOS installation stays untouched.
 
 Prefer **System Settings > General > Startup Disk** for normal use. If you need the command-line equivalent for an already completed and approved Linux installation, list APFS volumes with `diskutil apfs list` and inspect the intended Aurora **System** volume with `diskutil info /dev/diskXsY`. Confirm the exact volume and APFS volume group, especially if more than one Linux installation exists. Do not use a Data, Preboot, Recovery, whole-disk or Linux filesystem identifier.
 
-On Apple Silicon, the installer uses the following form of `bless`. Replace `diskXsY` and `your-owner-short-name` with the verified System volume identifier and the macOS volume owner's short account name. The example uses Bash to collect the owner password without displaying it or passing it in the command arguments:
+On Apple Silicon, the installer uses the following form of `bless`. Replace `diskXsY` and `your-owner-short-name` with the verified System volume identifier and the macOS volume owner's short account name. The example uses Bash to collect the owner password without displaying it or passing it in the command arguments. First enter Bash by running this command on its own:
 
 ```bash
 /bin/bash
+```
+
+Once the Bash prompt appears, paste the next block separately. Type the volume owner password when prompted:
+
+```bash
 # Replace both placeholders before continuing.
 target=/dev/diskXsY
 owner=your-owner-short-name
@@ -64,8 +69,9 @@ if sudo -v && IFS= read -r -s -p 'Volume owner password: ' owner_password; then
         printf 'Startup volume selection failed; do not restart.\n' >&2
     fi
 fi
-exit
 ```
+
+After the command finishes, type `exit` manually to return to your previous shell. Do not paste it with the password prompt.
 
 This changes the default startup selection.
 
